@@ -77,6 +77,7 @@ export async function projectConsumerUpgradeFiles(
           cohort,
         }),
         cohort.runtime.node,
+        input.current.schemaVersion === 3 && cohort.schemaVersion === 3,
       ),
       nodeVersion: Buffer.from(
         `${

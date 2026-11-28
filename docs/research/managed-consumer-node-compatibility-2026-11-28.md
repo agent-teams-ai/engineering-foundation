@@ -1,7 +1,7 @@
 # Managed transition preserving consumer Node compatibility
 
-Date: 2026-11-28. Status: implementation plan after two independent critique
-rounds; final review of source-install preflight pending.
+Date: 2026-11-28. Status: implementation plan approved after three independent
+critique rounds; implementation and qualification in progress.
 Producer base: 30857ab66d6b87a66210798f4ca4335c0f624e0a.
 
 ## Outcome and ownership
@@ -35,8 +35,9 @@ with >=26.12.1 <27 removes the latter promised lane.
    Preserve all existing frozen/offline, ignored-script, store-integrity,
    process-ownership and prior-installation restoration behavior. The ordinary
    legacy install route remains unchanged.
-4. During preparation, first perform a strict frozen SOURCE installation under
-   actual selected controller Node24.22.3 and the original exact source pnpm in
+4. During preparation, after validating the selected target lock, perform a
+   strict frozen SOURCE installation under its exact physical cohort runtime
+   (controller Node24.22.3 for forward2-to3) and the original exact source pnpm in
    the disposable source archive. Capture its inventory before installation and
    require unchanged source files afterward; recheck the admitted source
    manifest/lock/assets. Ignore lifecycle scripts and never execute the old
@@ -86,6 +87,11 @@ Round2 requested one correction: strict original restoration would newly refuse
 a declared Node26-only source after forward publication. The added disposable
 strict frozen SOURCE installation makes that precondition executable before
 consumer CAS. Review this amendment before production edits.
+
+Round3 approved the amended design: authenticate the source archive, capture
+inventory, strictly install its frozen original graph, require zero file delta
+and re-prove the snapshot before target staging. This is design approval only;
+source, artifact and consumer qualification still require their actual evidence.
 
 ## Required evidence
 

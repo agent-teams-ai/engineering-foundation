@@ -118,7 +118,7 @@ function fixtureSourceImages(
         packageManager: "pnpm@11.20.0",
         engines: {
           node: {
-            "24.21.0\n": current.cohort.runtime.node,
+            "24.21.0\n": ">=24.21.0 <25 || >=26.12.1 <27",
             "26.11.1\n": ">=24.21.0 <25 || >=26.11.1 <27",
             "26.12.1\n": ">=24.22.3 <25 || >=26.12.1 <27",
           }[sourceNodePin],
@@ -219,6 +219,17 @@ export async function retainedFixture(
     manifest,
     profile: originals.get(INTEGRATION_PROFILE_PATH)!,
   });
+  const originalManifest: unknown = JSON.parse(manifest.toString("utf8"));
+  const targetManifest: unknown = JSON.parse(Buffer.from(projected.manifest).toString("utf8"));
+  assert.ok(
+    typeof originalManifest === "object" &&
+      originalManifest !== null &&
+      "engines" in originalManifest,
+  );
+  assert.ok(
+    typeof targetManifest === "object" && targetManifest !== null && "engines" in targetManifest,
+  );
+  assert.deepEqual(targetManifest.engines, originalManifest.engines);
   const postimages = new Map(originals);
   postimages.set(INTEGRATION_PROFILE_PATH, Buffer.from(projected.profile));
   postimages.set("package.json", Buffer.from(projected.manifest));

@@ -80,6 +80,46 @@ controller continues to use its genuine anonymous authority requests; observed
 API rate limits are respected before launching operations, without retrying
 managed operations or treating available request budget as authority.
 
+### Finite evidence budgets
+
+Each refusal local snapshot has a 128 MiB aggregate budget and retains every raw
+name, including both names of a completed known-file journal. Its 64 MiB file,
+2,048 entry and depth-16 limits remain. Activation's two owned-local snapshots use
+the same terminal-name reader while retaining their original 64 MiB aggregate
+budget, `root/...` paths, entry schema and 32 MiB file limit. Their public idle-barrier
+admission excludes an active canonical journal; that journal receives no two-link
+exception. The generic empty-store observer remains at 32 MiB per file and 64 MiB
+total and still rejects files with more than one link.
+
+Owned-local file identity and mode come from the same checked descriptor as the
+raw bytes. Identities outside the safe numerical range reject, and the selected
+file pathname must be canonical both before and after its read. Activation keeps
+its existing observation of static symlink entries without following them.
+
+The failed original [run 46186854784, attempt 1](https://github.com/agent-teams-ai/extension-foundation/actions/runs/46186854784)
+stopped in the O completed-republish observer before invoking the public CLI.
+Its artifact contains 112 retired journal files totaling 49,579,970 bytes, across
+two real plans with 56 generations each. The published repository-mutation 0.5.2
+archive (`7232f641ad670abccd1af40262c2a49aa699d3dca1eea0598523c7c316e41ceb`)
+retains a second name for each completed generation. The resulting complete
+two-transaction snapshot projects to 99,160,416 bytes including the observed
+small records. Raw capture crossed the old 64 MiB budget while visiting those
+names; identical contents are not deduplicated or omitted.
+
+The whole-artifact census has an explicit 1280 MiB budget. The finite O/C refusal
+and M1/M2 activation before/after captures retain sixteen transaction-equivalents.
+Rounding each of 56 journal generations to 512 KiB and counting both retained names
+gives 56 MiB per transaction, or 896 MiB across these copies. The remaining budget
+allows 256 MiB of other evidence and 128 MiB of headroom. Each M1/M2 local snapshot
+contains one completed transaction and stays within its original 64 MiB aggregate
+bound. These are sizing projections for this fixed campaign, not observations of
+future successful cases or guarantees about arbitrary owner histories. Exceeding
+any selected budget still fails. The census keeps its 32 MiB file, 20,000 file,
+40,000 entry and depth-16 limits; selected log transport remains 64 MiB before
+compression and 16 MiB compressed. Regression fixtures exercise paired raw
+captures at exactly 128 MiB for refusals and 64 MiB for activation and the actual
+reporter at exactly 1280 MiB, then require rejection of one additional byte.
+
 All new maintained TypeScript, including copied observers and orchestration, is
 enrolled in the required strict typecheck route. Node type stripping only executes
 the fixture. It is not typechecking evidence. No compiler or parser older than
@@ -101,5 +141,8 @@ protected-main freshness, immutable commit/tree binding and refusal of malformed
 or changed observations without network or managed operations. It belongs to the
 required EF70 strict project and canonical test shard 1. This new suite has no
 historical measured shard timing; all existing test assignments are preserved.
+The private `tools/ef70-managed-campaign/local-evidence.test.ts` suite exercises the
+raw observer boundaries and is included by the same strict project and explicitly
+executed alongside the 33 authority and observer regressions in the required source preflight.
 The ordinary required producer checks and later actual seven-chain campaign
 remain separate evidence.

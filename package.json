@@ -169,7 +169,8 @@
   "overrides": {
     "brace-expansion": "5.0.12",
     "smol-toml": "1.9.0",
-    "undici": "7.29.1"
+    "undici": "7.30.2",
+    "qs": "6.16.2"
   },
   "engines": {
     "node": "^24.18.0 || ^26.0.0",

@@ -1,3 +1,4 @@
+import { assertGeneratedSdkPublicApi } from "./packed-sdk-generation.ts";
 import { verifyInstalledHistoricalMarkdown } from "./packed-documentation-local-references.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -465,6 +466,7 @@ export async function verifyPackedConsumer(input) {
   const fixture = input.fixture;
   await assertRemovedFoundationPackagePathsRejected(fixture);
   await assertSdkGrowthAuthorityPublicApi(fixture);
+  await assertGeneratedSdkPublicApi(fixture);
   await assertAdrPromotion(fixture);
   await assertPackedLegacyPublicApiBaseline(fixture, expectedCapabilityIds);
   await assertCapabilityCheck(fixture);

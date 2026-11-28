@@ -38,6 +38,7 @@ import {
   installedState,
   processTable,
   treeState,
+  localTreeState,
 } from "./activation-observation.ts";
 
 type ActivationContext = Awaited<ReturnType<typeof context>>;
@@ -312,10 +313,7 @@ export async function admitActivationFailure(inputPath: string) {
   evidence("cold/interruption.json", cold.bytes);
   evidence("cold/receipt-at-stop.json", coldReceipt.bytes);
   evidence("cold/processes-at-stop.json", coldProcesses.bytes);
-  jsonEvidence(
-    "before-local-evidence.json",
-    treeState(join(c.consumer, ".agent-teams-local"), "before-local", true),
-  );
+  jsonEvidence("before-local-evidence.json", localTreeState(c.consumer, "before-local"));
   const installedBefore = installedState(c.consumer, "before");
   requireEqual(
     object(installedBefore["modules"], "prior module root")["kind"],

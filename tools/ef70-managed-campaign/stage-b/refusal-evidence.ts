@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,7 +12,7 @@ import {
 } from "../stage-a/io.ts";
 import { bytes, equal } from "./context.ts";
 import { keys, type RefusalCase } from "./refusal-contracts.ts";
-import { readStableLocalEvidenceFile } from "./local-evidence-file.ts";
+import { captureRefusalLocalEvidence } from "./local-evidence-tree.ts";
 
 export function optionalFile(path: string, label: string): JsonRecord {
   if (!existsSync(path)) {
@@ -30,45 +30,9 @@ export function optionalFile(path: string, label: string): JsonRecord {
   };
 }
 export function localEvidence(root: string, label: string): readonly JsonRecord[] {
-  const directory = join(root, ".agent-teams-local");
-  if (!existsSync(directory)) {
-    return [{ path: ".agent-teams-local", state: "absent" }];
-  }
-  const entries: JsonRecord[] = [];
-  let total = 0;
-  function visit(path: string, name: string, depth: number): void {
-    if (depth > 16 || entries.length >= 2048) {
-      throw new Error("Local owner evidence exceeds capture bounds.");
-    }
-    const stat = lstatSync(path);
-    if (stat.isSymbolicLink()) {
-      throw new Error("Local owner evidence contains a symlink.");
-    }
-    if (stat.isDirectory()) {
-      entries.push({ path: name, state: "directory", mode: stat.mode & 0o777 });
-      for (const child of readdirSync(path).toSorted()) {
-        visit(join(path, child), `${name}/${child}`, depth + 1);
-      }
-    } else {
-      const observed = readStableLocalEvidenceFile(path, name);
-      const content = observed.bytes;
-      total += content.length;
-      if (total > 128 * 1024 * 1024) {
-        throw new Error("Local owner evidence exceeds byte bound.");
-      }
-      evidence(`${label}/${name}`, content);
-      entries.push({
-        path: name,
-        state: "file",
-        mode: observed.mode,
-        links: observed.links,
-        bytes: content.length,
-        sha256: digest(content),
-      });
-    }
-  }
-  visit(directory, ".agent-teams-local", 0);
-  return entries;
+  return captureRefusalLocalEvidence(root, (name, content) =>
+    evidence(`${label}/${name}`, content),
+  );
 }
 
 export interface LocalEvidenceObservation {

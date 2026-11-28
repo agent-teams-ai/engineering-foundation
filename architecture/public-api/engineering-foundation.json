@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/engineering-foundation",
-  "packageVersion": "4.1.0",
+  "packageVersion": "4.2.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -3491,6 +3491,109 @@
           "parentReference": "@agent-teams/engineering-foundation!",
           "parentKind": "EntryPoint",
           "signature": "export declare function runScaffoldCrashQualification(consumerRoot: string, plan: ScaffoldPlan, onPhase: ScaffoldQualificationPhaseCallback): Promise<ScaffoldReceipt>;"
+        }
+      ]
+    },
+    {
+      "exportPath": "./sdk-generation",
+      "items": [
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput#expectedRoot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly expectedRoot: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput#regeneratedRoot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly regeneratedRoot: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput#signal:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signal?: AbortSignal;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDirectoryInput:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface GeneratedSdkDirectoryInput"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift#changedPaths:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift:interface",
+          "parentKind": "Interface",
+          "signature": "readonly changedPaths: readonly string[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift#generationDrift:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift:interface",
+          "parentKind": "Interface",
+          "signature": "readonly generationDrift: GenerationDriftEvidence;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift#missingPaths:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift:interface",
+          "parentKind": "Interface",
+          "signature": "readonly missingPaths: readonly string[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift#unexpectedPaths:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift:interface",
+          "parentKind": "Interface",
+          "signature": "readonly unexpectedPaths: readonly string[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GeneratedSdkDrift:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface GeneratedSdkDrift"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GenerationDriftEvidence#expectedGeneratedOutputDigest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GenerationDriftEvidence:interface",
+          "parentKind": "Interface",
+          "signature": "readonly expectedGeneratedOutputDigest: Sha256Digest;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GenerationDriftEvidence#observedGeneratedOutputDigest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!GenerationDriftEvidence:interface",
+          "parentKind": "Interface",
+          "signature": "readonly observedGeneratedOutputDigest: Sha256Digest;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!GenerationDriftEvidence:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface GenerationDriftEvidence"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!Sha256Digest:type",
+          "kind": "TypeAlias",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export type Sha256Digest = `sha256:${string}`;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!compareGeneratedSdkDirectories:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function compareGeneratedSdkDirectories(input: GeneratedSdkDirectoryInput): Promise<GeneratedSdkDrift>;"
         }
       ]
     },

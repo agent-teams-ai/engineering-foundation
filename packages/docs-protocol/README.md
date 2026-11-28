@@ -73,7 +73,10 @@ docs-protocol new --type adr --id ADR-0001 --title "Portable documentation" \
   --apply --expect sha256:NEW_PLAN_DIGEST_FROM_PREVIEW --json
 ```
 
-Add the returned `markdownLink` to the returned `indexPath`, then verify:
+Add the returned `markdownLink` to the returned `indexPath`. Start discovery with
+`docs-protocol find "portable documentation" --json`, which searches literal
+text in headings and bodies as well as IDs, titles and summaries. For approximate
+metadata suggestions and a bounded navigation index, use the optional fuzzy mode:
 
 ```bash
 docs-protocol find "portable documentation" --fuzzy --json
@@ -84,6 +87,41 @@ docs-protocol check --json
 Fuzzy ranking and context are disposable advice; identity, metadata, paths,
 collision checks, and writes come from the canonical catalog. The public Node
 API exposes the same operations without a terminal.
+
+### Choose the query you need
+
+| Operation | Selection and result |
+| --- | --- |
+| `find --text QUERY` | Case-insensitive literal substring search over ID, title, summary, headings and Markdown body; results use binary ID/path order |
+| `find --text QUERY --fuzzy` | Advisory lexical ranking over ID, title, summary, path, owner, type, status and relation IDs; document bodies are not indexed by fuzzy mode |
+| `context --text QUERY` | Selects with exact text search, then emits summaries, metadata and repository-relative source links |
+| `context --text QUERY --fuzzy` | Uses fuzzy metadata selection for the same bounded navigation projection |
+
+Context does not include document bodies or establish that prose is current.
+Open the referenced Markdown and its owner evidence before acting. Default
+context limits are 64 documents and 262144 UTF-8 bytes; `--max-documents` and
+`--max-bytes` set explicit bounds and omissions are reported. Neither query mode
+is semantic search; zero matches in a valid catalog do not prove that a concept
+is absent under another term.
+
+### V2 query failure compatibility
+
+Current source rejects an incomplete catalog instead of returning a successful
+partial or empty search. The frozen default V2 envelope reports
+`execution-failure`, exit 3 and an empty result with catalog diagnostics. V3 fuzzy
+find retains `violation`, exit 1 and no matches. MCP retains a structured
+projection with `source.outcome: "violation"`, `source.exitCode: 1` and no
+documents; this is not an instruction to terminate the stdio server. Complete
+zero-match queries still succeed. This correction must be present in the selected released
+artifact; the canonical installation guide retains its separately qualified
+coordinates until a release is qualified.
+
+The V2 Node return type now includes its already-valid empty failure result.
+Callers that previously assumed every resolved query contained documents must
+check the outcome and narrow the result to its `kind: "find"` shape before
+accessing `matches` or `documents`. Handle catalog failure by inspecting its
+diagnostics and repairing authority, not by treating the empty result as a
+successful search. No profile or persisted-data migration is needed.
 
 See the [community workflow](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/reference/open-source-docs-protocol.md)
 for the complete safety contract.
@@ -116,10 +154,15 @@ agent-teams-docs new --type adr --id ADR-0083 --title "Tenant isolation" \
   --blocked-by ADR-0082 --metadata evidence='["test:tenant-isolation"]' --dry-run
 ```
 
-All filters are combined with AND. Results use binary ID/path ordering and zero
-matches are success. `related`, `blocked_by`, and `code_anchors` are the stable
+All filters are combined with AND. Exact results use binary ID/path ordering and
+zero matches from a complete valid catalog are success. `related`, `blocked_by`, and `code_anchors` are the stable
 v1 vocabulary. Repeat `--code-anchor` with one strict JSON value. Repeat
 `--metadata key=<strict JSON>` for additional consumer-schema-validated data.
+
+`code_anchors` checks whether declared patterns match contained regular files.
+It does not prove that a document describes the code's behavior correctly or
+that prose stayed current after a code change. The consumer owns semantic
+validation and the independent checks that execute it.
 
 ## Profile routing
 

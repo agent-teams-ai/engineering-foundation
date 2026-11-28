@@ -1,6 +1,7 @@
 # Docs query correctness and adoption clarity
 
-Status: approved in two independent plan-review rounds; implementation not started. One draft pull request in
+Status: implementation complete; final installed qualification and independent
+implementation review pending in [PR #495](https://github.com/agent-teams-ai/engineering-foundation/pull/495). One pull request in
 `agent-teams-ai/engineering-foundation` owns this work. Source baseline:
 `30857ab66d6b87a66210798f4ca4335c0f624e0a`.
 
@@ -229,5 +230,25 @@ compatibility/observation duties without addressing the confirmed defect.
   The failure/packaging reviewer confirmed all requested corrections and added
   two nonblocking refinements, now applied: the full walkthrough path and no
   invented human match count for an empty failure. These are plan-only approvals.
-- Implementation, installed E2E, final independent review and complete native CI:
-  pending. This plan is not qualification evidence.
+- Implementation uses the existing evidence port and frozen V2 failure form,
+  with truthful failure-result typing and a minor Docs changeset. A small human
+  renderer helper escapes bounded diagnostic fields and includes their subjects.
+- Source regression evidence: the new suite first failed on malformed and
+  duplicate neighbors and missing human subjects, then passed after the fix.
+  Existing protocol/CLI/context/qualification tests and strict TypeScript checks
+  passed. Both the real built CLI and live stdio MCP workflows passed the new
+  body/heading, malformed/duplicate, repair and read-only snapshot cases.
+  These are source-built distributions, not registry installation evidence.
+- The actual bootstrap workflow rejected a repeated check command in new skill
+  guidance. The wording now refers to step 6, and the unchanged adoption validator
+  and repeated workflow pass. Narrow legacy `.mjs` fixture edits only align the
+  test doubles with existing evidence/kind contracts; all new test responsibility
+  is strictly checked `.ts`.
+- Environment failures were not counted as code passes: initial concurrent
+  preflights changed an observed temporary directory; the sequential fast check
+  passed. A full temporary volume interrupted fixture creation; moving the owned
+  checkout and regenerating its installed source-tool links restored the checks.
+  No dependency pins, locks, thresholds or assertions were weakened.
+- Final installed E2E, independent implementation review and complete exact-head
+  native CI are pending. Their final head-bound records belong in PR #495; a plan
+  or earlier green revision does not qualify later edits.

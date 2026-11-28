@@ -1,10 +1,11 @@
 # @agent-teams/engineering-foundation
 
-Development-only engineering foundation for Agent Teams repositories.
+Development-only engineering policy and tooling for repositories.
 
-The package exposes strict YAML configuration, deterministic policy checks,
-shared compiler/linter presets, and explicit local versus registry lifecycle
-tooling. It is not a production runtime dependency.
+The package exposes strict YAML configuration, deterministic policy checks and
+explicit local versus registry lifecycle tooling. Compiler, formatter and linter
+presets belong to the separate [`stack-toolchain`](../stack-toolchain/README.md)
+package. Foundation is not a production runtime dependency.
 
 It also exposes a closed deterministic scaffolding kernel through
 `@agent-teams/engineering-foundation/scaffolding`. Consumers provide strict
@@ -67,7 +68,7 @@ agent-teams-docs check --consumer /repo
 The canonical current workflow and JSON contract are in the
 [document authoring protocol](../../docs/architecture/document-authoring-protocol.md#canonical-agent-and-operator-cli).
 
-Consumer CI should run both policy gates:
+Consumer CI should run the policy and lifecycle gates:
 
 ```bash
 agent-teams-foundation check
@@ -106,8 +107,8 @@ findings baseline also has the commands `agent-teams-foundation baseline
 check|init|prune --config <file>`; see
 [findings baseline](../../docs/architecture/findings-baseline.md).
 
-Source-dependency schema v3 is pending combined validation and package
-qualification. Explicit `rootPackage: true` governs only declared root-owned
+Source-dependency schema v3 is available in the contract recorded by the
+[1.2.0 changelog](CHANGELOG.md). Explicit `rootPackage: true` governs only declared root-owned
 source scopes; overlapping package selectors retain direct-child selection and
 unique source ownership. Pure module-type markers preserve enclosing dependency
 authority, while other nested manifests fence it. Existing v1/v2 consumers and
@@ -136,7 +137,7 @@ commands or plugins, static `check` never executes scripts, and installation or
 upgrade never activates a profile. See the
 [quality gate runner reference](../../docs/reference/quality-gate-runner.md).
 
-The candidate next major introduces `quality-source-coverage/v5`. Consumers
+Foundation 4.0 introduced `quality-source-coverage/v5`. Consumers
 declare neutral source, package, test and tooling paths, one Stack Toolchain
 configuration and an invocation time budget. The checker observes those inputs
 once and rejects persistent file or configuration changes during execution.
@@ -145,8 +146,9 @@ Module Standard. FMS users can project their existing policy through the opt-in
 package's `./quality-topology` export. Upgrading from v1–v4 requires an explicit
 profile migration; their exported schema bytes remain available unchanged.
 See the [migration guide](../../docs/development/quality-v5-migration.md) for
-configuration, supported limits and rollout. Candidate qualification and
-publication remain separate from this source change.
+configuration, supported limits and rollout. A consumer must select an exact
+published version containing the contract and qualify its own configuration;
+installing Foundation does not migrate an existing profile.
 
 The root file is `foundation.config.yaml`. Use
 `agent-teams-foundation schema foundation-config/v1` for its canonical schema

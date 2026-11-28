@@ -7,6 +7,10 @@ import { pathToFileURL } from "node:url";
 import { ReadBuffer, serializeMessage } from "@modelcontextprotocol/server";
 
 import { runCommand } from "./pack-test-support.mjs";
+import {
+  qualifyInstalledDocsCliQueries,
+  qualifyInstalledDocsMcpQueries,
+} from "./registry-docs-query-qualification.ts";
 
 const COMMAND_TIMEOUT_MS = 120_000;
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -381,6 +385,7 @@ export async function verifyRegistryDocsProtocolCli(input) {
   assert.equal(checked.schemaVersion, 2);
   assert.equal(checked.command, "docs.check");
   assert.equal(checked.outcome, "success");
+  await qualifyInstalledDocsCliQueries(docsCli, consumerRoot, snapshotTree);
   assert.deepEqual(
     await snapshotTree(consumerRoot),
     before,
@@ -447,6 +452,9 @@ export async function verifyRegistryDocsProtocolMcp(input) {
     );
     assert.equal(context.result.format, "llms.txt");
     assert.ok(context.result.content.includes(expectedDocument.title));
+    await qualifyInstalledDocsMcpQueries(consumerRoot, snapshotTree, async (arguments_) =>
+      toolPayload(await client.request("tools/call", { name: "docs_find", arguments: arguments_ })),
+    );
   } finally {
     await client.close();
   }

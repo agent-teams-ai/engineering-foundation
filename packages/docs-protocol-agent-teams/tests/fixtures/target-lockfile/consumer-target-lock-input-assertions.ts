@@ -80,7 +80,10 @@ export async function assertRetainedTargetLockInput(): Promise<void> {
   }
 }
 
-export function assertFrozenTargetLockInstall(args: readonly string[] | undefined): void {
+export function assertFrozenTargetLockInstall(
+  args: readonly string[] | undefined,
+  strictEngines = false,
+): void {
   assert.deepEqual(args, [
     "pnpm",
     "install",
@@ -90,6 +93,7 @@ export function assertFrozenTargetLockInstall(args: readonly string[] | undefine
     "--ignore-scripts",
     "--ignore-pnpmfile",
     "--verify-store-integrity",
+    ...(strictEngines ? ["--engine-strict"] : []),
   ]);
 }
 

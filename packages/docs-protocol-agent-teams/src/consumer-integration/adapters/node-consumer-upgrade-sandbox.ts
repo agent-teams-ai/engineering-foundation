@@ -9,6 +9,7 @@ import {
 } from "./node-consumer-target-lockfile.js";
 import { consumerProcessEnvironment } from "./node-consumer-environment.js";
 import { isPreservedManagedNode26Pin } from "./managed-upgrade-runtime-profile.js";
+import { prepareManagedSourceInstallation } from "./managed-source-installation.js";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,6 +114,17 @@ async function projectUpgradeGeneration(
   }
 }
 
+interface ConsumerUpgradePreparation {
+  readonly selectedLock?: Uint8Array;
+  readonly authority: ConsumerUpgradeAuthority;
+  readonly consumerRoot: string;
+  readonly current: UpgradeDesiredState;
+  readonly expectedSourceRevision: string;
+  readonly expectedSourceSnapshot: ConsumerIntegrationSnapshot;
+  readonly managedPreimages?: ConsumerUpgradeManagedPreimagesV2;
+  readonly runtimeTransition?: true;
+}
+
 export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
   readonly #environment: () => NodeJS.ProcessEnv;
   readonly #verifyRetainedSource: RetainedGeneration2SourceVerifier | undefined;
@@ -125,16 +137,9 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
     this.#verifyRetainedSource = verifyRetainedSource;
   }
 
-  private async prepareGeneration(options: {
-    readonly selectedLock?: Uint8Array;
-    readonly authority: ConsumerUpgradeAuthority;
-    readonly consumerRoot: string;
-    readonly current: UpgradeDesiredState;
-    readonly expectedSourceRevision: string;
-    readonly expectedSourceSnapshot: ConsumerIntegrationSnapshot;
-    readonly managedPreimages?: ConsumerUpgradeManagedPreimagesV2;
-    readonly runtimeTransition?: true;
-  }): Promise<PreparedConsumerUpgradeV1> {
+  private async prepareGeneration(
+    options: ConsumerUpgradePreparation,
+  ): Promise<PreparedConsumerUpgradeV1> {
     const { selectedLock } = options;
     const head = await assertCleanGitRoot(options.consumerRoot);
     if (head !== options.expectedSourceRevision) {
@@ -169,6 +174,17 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
         options.current,
         beforeRoot,
       );
+      if (options.runtimeTransition === true) {
+        if (options.current.schemaVersion === 1) {
+          throw new Error("unreachable");
+        }
+        await prepareManagedSourceInstallation({
+          root: beforeRoot,
+          current: options.current,
+          expected: options.expectedSourceSnapshot,
+          environment: this.#environment,
+        });
+      }
       await Promise.all([
         writeProjectedFile(stagedRoot, INTEGRATION_PROFILE_PATH, projected.profile),
         writeProjectedFile(stagedRoot, "package.json", projected.manifest),
@@ -187,10 +203,12 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
         if (options.current.schemaVersion === 1 || options.authority.cohort.schemaVersion === 1) {
           throw new Error("unreachable");
         }
-        await managedUpgradeRuntime(options.current.cohort, beforeRoot, this.#environment);
         run = await managedUpgradeRuntime(options.authority.cohort, stagedRoot, this.#environment);
       }
-      await installCohort(stagedRoot, false, this.#environment, selectedLock !== undefined, run);
+      await installCohort(stagedRoot, false, this.#environment, selectedLock !== undefined, {
+        run,
+        strictEngines: options.runtimeTransition === true,
+      });
       await verifyConsumerTargetLockfile(validatedLock, stagedRoot);
       if (projected.targetWorkspace !== undefined) {
         await writeProjectedFile(stagedRoot, WORKSPACE_PATH, projected.targetWorkspace);
@@ -339,7 +357,10 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
       this.#environment,
       true,
     );
-    await installCohort(options.consumerRoot, true, this.#environment, true, run);
+    await installCohort(options.consumerRoot, true, this.#environment, true, {
+      run,
+      strictEngines: true,
+    });
     await assertInstalledIntegrationCurrent(options.consumerRoot, run);
   }
 
@@ -383,7 +404,10 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
       this.#environment,
       true,
     );
-    await installCohort(options.consumerRoot, true, this.#environment, true, run);
+    await installCohort(options.consumerRoot, true, this.#environment, true, {
+      run,
+      strictEngines: true,
+    });
     if (
       !sameConsumerFileObservation(
         sourcePin,

@@ -26,6 +26,7 @@
     "packages/docs-protocol-agent-teams/tests/public-managed-registry-canary-generation3-fixtures.ts",
     "tests/public-managed-registry-canary-generation3.test.mts",
     "packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3.test.ts",
+    "packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts",
     "packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts",
     "packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts",
     "packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts"

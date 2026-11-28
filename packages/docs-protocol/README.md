@@ -90,12 +90,12 @@ API exposes the same operations without a terminal.
 
 ### Choose the query you need
 
-| Operation | Selection and result |
-| --- | --- |
-| `find --text QUERY` | Case-insensitive literal substring search over ID, title, summary, headings and Markdown body; results use binary ID/path order |
-| `find --text QUERY --fuzzy` | Advisory lexical ranking over ID, title, summary, path, owner, type, status and relation IDs; document bodies are not indexed by fuzzy mode |
-| `context --text QUERY` | Selects with exact text search, then emits summaries, metadata and repository-relative source links |
-| `context --text QUERY --fuzzy` | Uses fuzzy metadata selection for the same bounded navigation projection |
+| Operation                      | Selection and result                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `find --text QUERY`            | Case-insensitive literal substring search over ID, title, summary, headings and Markdown body; results use binary ID/path order             |
+| `find --text QUERY --fuzzy`    | Advisory lexical ranking over ID, title, summary, path, owner, type, status and relation IDs; document bodies are not indexed by fuzzy mode |
+| `context --text QUERY`         | Selects with exact text search, then emits summaries, metadata and repository-relative source links                                         |
+| `context --text QUERY --fuzzy` | Uses fuzzy metadata selection for the same bounded navigation projection                                                                    |
 
 Context does not include document bodies or establish that prose is current.
 Open the referenced Markdown and its owner evidence before acting. Default

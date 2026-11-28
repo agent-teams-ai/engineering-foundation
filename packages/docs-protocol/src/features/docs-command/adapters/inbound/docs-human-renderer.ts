@@ -13,11 +13,14 @@ function display(value: unknown, fallback = "unknown"): string {
 }
 
 function diagnosticField(value: string, maximum: number): string {
-  const bounded = value.slice(0, maximum);
-  const escaped = bounded.replace(
-    /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/gu,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+  let escaped = "";
+  for (const character of value.slice(0, maximum)) {
+    const code = character.charCodeAt(0);
+    escaped +=
+      code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029
+        ? `\\u${code.toString(16).padStart(4, "0")}`
+        : character;
+  }
   return value.length > maximum ? `${escaped}…` : escaped;
 }
 

@@ -45,6 +45,17 @@ interface QueryObservation {
 type ReadQuery = (text: string, failed: boolean) => Promise<QueryObservation>;
 type Snapshot = (root: string) => Promise<unknown>;
 
+export type DocsQueryQualification = "current-candidate" | "published-baseline";
+
+/** The owner selects the evidence target; package versions never select assertions. */
+export function requireDocsQueryQualification(value: unknown): DocsQueryQualification {
+  assert.ok(
+    value === "current-candidate" || value === "published-baseline",
+    "Docs query qualification must explicitly select current-candidate or published-baseline.",
+  );
+  return value;
+}
+
 function array(value: unknown): readonly unknown[] {
   assert.ok(Array.isArray(value));
   return value;

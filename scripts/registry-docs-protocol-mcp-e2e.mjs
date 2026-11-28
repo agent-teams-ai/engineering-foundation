@@ -10,6 +10,7 @@ import { runCommand } from "./pack-test-support.mjs";
 import {
   qualifyInstalledDocsCliQueries,
   qualifyInstalledDocsMcpQueries,
+  requireDocsQueryQualification,
 } from "./registry-docs-query-qualification.ts";
 
 const COMMAND_TIMEOUT_MS = 120_000;
@@ -339,6 +340,7 @@ export async function prepareRegistryDocsProtocolMcpFixture(input, dependencies 
 }
 
 export async function verifyRegistryDocsProtocolCli(input) {
+  const queryQualification = requireDocsQueryQualification(input.queryQualification);
   const consumerRoot = input.consumerRoot;
   await mkdir(consumerRoot, { recursive: true });
   const docsCli = join(input.installedDocsRoot, "dist", "cli.js");
@@ -385,7 +387,9 @@ export async function verifyRegistryDocsProtocolCli(input) {
   assert.equal(checked.schemaVersion, 2);
   assert.equal(checked.command, "docs.check");
   assert.equal(checked.outcome, "success");
-  await qualifyInstalledDocsCliQueries(docsCli, consumerRoot, snapshotTree);
+  if (queryQualification === "current-candidate") {
+    await qualifyInstalledDocsCliQueries(docsCli, consumerRoot, snapshotTree);
+  }
   assert.deepEqual(
     await snapshotTree(consumerRoot),
     before,
@@ -395,11 +399,13 @@ export async function verifyRegistryDocsProtocolCli(input) {
 }
 
 export async function verifyRegistryDocsProtocolMcp(input) {
+  const queryQualification = requireDocsQueryQualification(input.queryQualification);
   const consumerRoot = join(input.consumerRoot, "docs-protocol-mcp-consumer");
   const mcpCli = join(input.installedMcpRoot, "dist", "cli.js");
   const expectedDocument = await verifyRegistryDocsProtocolCli({
     consumerRoot,
     installedDocsRoot: input.installedDocsRoot,
+    queryQualification,
   });
   const before = await snapshotTree(consumerRoot);
   const client = openJsonRpcClient(mcpCli, consumerRoot);
@@ -452,9 +458,13 @@ export async function verifyRegistryDocsProtocolMcp(input) {
     );
     assert.equal(context.result.format, "llms.txt");
     assert.ok(context.result.content.includes(expectedDocument.title));
-    await qualifyInstalledDocsMcpQueries(consumerRoot, snapshotTree, async (arguments_) =>
-      toolPayload(await client.request("tools/call", { name: "docs_find", arguments: arguments_ })),
-    );
+    if (queryQualification === "current-candidate") {
+      await qualifyInstalledDocsMcpQueries(consumerRoot, snapshotTree, async (arguments_) =>
+        toolPayload(
+          await client.request("tools/call", { name: "docs_find", arguments: arguments_ }),
+        ),
+      );
+    }
   } finally {
     await client.close();
   }

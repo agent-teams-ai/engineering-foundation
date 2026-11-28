@@ -252,3 +252,12 @@ compatibility/observation duties without addressing the confirmed defect.
 - Final installed E2E, independent implementation review and complete exact-head
   native CI are pending. Their final head-bound records belong in PR #495; a plan
   or earlier green revision does not qualify later edits.
+- Independent implementation review round 1 requested one correction at
+  `630803a2b3a1dc01d1b3cc446b10c81400a90f3d`: the shared installed harness also
+  serves immutable public artifacts, which cannot satisfy the new source
+  contract. Both verifier entrypoints now require an explicit evidence target.
+  Current candidate npm/pnpm CLI/MCP routes require the new scenarios; published
+  release, documented and canary routes retain their existing baseline checks.
+  Omitted or unknown targets reject before fixture I/O. No version guessing or
+  dual-outcome acceptance was introduced. Final re-review remains head-bound in
+  the PR record.

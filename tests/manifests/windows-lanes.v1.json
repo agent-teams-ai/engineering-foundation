@@ -29,6 +29,7 @@
       "tests/foundation-cleanup-transition.test.mjs",
       "tests/quality-gate-runner.test.mjs",
       "tests/registry-docs-protocol-mcp-e2e.test.mjs",
+      "tests/registry-docs-query-qualification.test.ts",
       "tests/test-manifests.test.mjs",
       "tests/json-schema-releases-dogfood.test.mjs",
       "tests/features/quality-coverage/explicit-unknown-scanner.test.mjs",

@@ -121,6 +121,7 @@
         "tests/public-api-promotion.test.mjs",
         "tests/quality-gate-runner.test.mjs",
         "tests/registry-docs-protocol-mcp-e2e.test.mjs",
+        "tests/registry-docs-query-qualification.test.ts",
         "tests/registry-install-policy.test.mjs",
         "tests/repository-mutation-owned-temporary-cleanup.test.mjs",
         "tests/test-manifests.test.mjs",

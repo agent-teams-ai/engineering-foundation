@@ -195,7 +195,10 @@ void test("human diagnostic fields are readable bounded single lines without cha
   assert.ok(output.includes("document.catalog.frontmatter-required"));
   assert.ok(output.includes("Missing frontmatter."));
   assert.equal(output.trimEnd().split("\n").length, 2);
-  assert.doesNotMatch(output.replaceAll("\n", ""), /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u);
+  for (const character of output.replaceAll("\n", "")) {
+    const code = character.charCodeAt(0);
+    assert.ok(code >= 0x20 && (code < 0x7f || code > 0x9f) && code !== 0x2028 && code !== 0x2029);
+  }
   assert.ok(output.length < 512);
   assert.equal(JSON.stringify(envelope), before);
   const oversized = renderDocsHumanV2({

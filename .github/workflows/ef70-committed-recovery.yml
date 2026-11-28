@@ -62,7 +62,7 @@ jobs:
       GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_PRODUCER_BASE: 4d61a25f867d617ec035535cb3fee3153de6071c
+      EF70_PRODUCER_BASE: 30857ab66d6b87a66210798f4ca4335c0f624e0a
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -147,6 +147,7 @@ jobs:
             tools/ef70-managed-adoption/configuration.ts \
             tools/ef70-managed-adoption/evidence.ts \
             tools/ef70-managed-adoption/files.ts \
+            tools/ef70-managed-adoption/local-evidence.test.ts \
             tools/ef70-managed-adoption/output.ts \
             tools/ef70-managed-adoption/prerequisites.ts \
             tools/ef70-managed-adoption/processes.ts \
@@ -184,6 +185,7 @@ jobs:
             tools/ef70-managed-campaign/stage-b/cold-process-observation.ts \
             tools/ef70-managed-campaign/stage-b/context.ts \
             tools/ef70-managed-campaign/stage-b/driver.ts \
+            tools/ef70-managed-campaign/stage-b/local-evidence-file.ts \
             tools/ef70-managed-campaign/stage-b/refusal-command.ts \
             tools/ef70-managed-campaign/stage-b/refusal-contracts.ts \
             tools/ef70-managed-campaign/stage-b/refusal-evidence.ts \
@@ -206,7 +208,7 @@ jobs:
           EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/adoption-test-guard.jsonl
         run: |
           set -Eeuo pipefail
-          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts --test --test-concurrency=1 tools/ef70-managed-adoption/admission.test.ts 2>&1 | tee "$EF70_QUALITY_ROOT/adoption-contracts.log"
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts --test --test-concurrency=1 tools/ef70-managed-adoption/admission.test.ts tools/ef70-managed-adoption/local-evidence.test.ts 2>&1 | tee "$EF70_QUALITY_ROOT/adoption-contracts.log"
       - name: Check committed recovery admission and intake contracts
         env:
           EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/recovery-test-guard.jsonl

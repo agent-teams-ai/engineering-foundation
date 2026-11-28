@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   closeSync,
   constants,
+  existsSync,
   fstatSync,
   lstatSync,
   mkdirSync,
@@ -18,6 +19,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { ownedDirectory } from "../ef70-managed-campaign/owned-root.ts";
 import { row, type Row, type SelectedFile } from "../ef70-managed-campaign/campaign-io.ts";
+import { readStableLocalEvidenceFile } from "../ef70-managed-campaign/stage-b/local-evidence-file.ts";
 
 export interface FileImage {
   readonly path: string;
@@ -132,7 +134,11 @@ function excluded(prefix: string, name: string): boolean {
     name === "node_modules" || (prefix === "" && (name === ".git" || name === ".agent-teams-local"))
   );
 }
-export function inventory(root: string, consumer = true): FileImage[] {
+function collectInventory(
+  root: string,
+  consumer: boolean,
+  readImage: (path: string) => FileImage,
+): FileImage[] {
   ownedDirectory(root);
   const result: FileImage[] = [];
   let totalBytes = 0;
@@ -163,7 +169,7 @@ export function inventory(root: string, consumer = true): FileImage[] {
         });
         continue;
       }
-      const image = regularImage(path);
+      const image = readImage(path);
       totalBytes += image.bytes;
       assert(totalBytes <= 128 * 1024 * 1024, "Inventory exceeds byte bound");
       result.push({ ...image, path: relativeName });
@@ -173,6 +179,28 @@ export function inventory(root: string, consumer = true): FileImage[] {
   return result.toSorted((left, right) =>
     left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
   );
+}
+export function inventory(root: string, consumer = true): FileImage[] {
+  return collectInventory(root, consumer, regularImage);
+}
+export function localEvidenceInventory(consumerRoot: string): FileImage[] {
+  ownedDirectory(consumerRoot);
+  const root = join(consumerRoot, ".agent-teams-local");
+  if (!existsSync(root)) {
+    return [];
+  }
+  return collectInventory(root, false, (path) => {
+    assert.equal(realpathSync(path), path, "Local evidence traverses an alias: " + path);
+    const image = readStableLocalEvidenceFile(path, relative(consumerRoot, path), 32 * 1024 * 1024);
+    assert.equal(realpathSync(path), path, "Local evidence traverses an alias: " + path);
+    return {
+      path,
+      kind: "file",
+      mode: image.mode,
+      bytes: image.bytes.length,
+      sha256: sha256(image.bytes),
+    };
+  });
 }
 export function installedFiles(root: string): Row[] {
   const images = inventory(root, false);

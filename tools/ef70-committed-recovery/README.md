@@ -27,7 +27,7 @@ every new TypeScript source and test. Source feedback is not consumer admission.
 
 F comes only from the real EF push `github.sha`.
 C and the target cohort come from the admitted original artifact. The artifact
-must bind the published H2 source `73c2e6b3faff21f1b9374748501f11edf28f40ec`,
+must bind the published H2 source `3ba06019e92aa2a5e1f3a1b823ac6b73ad92267a`,
 its actual successful preflight, the actual EF run/attempt and complete job/step
 census. Unknown future identities are not synthesized.
 

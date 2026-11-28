@@ -51,6 +51,7 @@
     "release-changelog-notes.ts",
     "release-candidate-*.ts",
     "packed-release-checks.ts",
+    "packed-sdk-generation.ts",
     "pack-quality-assets.ts",
     "packed-stack-toolchain-qualification.ts",
     "packed-eslint-syntax-qualification.ts",

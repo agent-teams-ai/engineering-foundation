@@ -1,18 +1,11 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  lstatSync,
-  readFileSync,
-  readdirSync,
-  readlinkSync,
-  realpathSync,
-} from "node:fs";
+import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import { join, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { row, type Row } from "../ef70-managed-campaign/campaign-io.ts";
 import { resolveInstalledPublicKernel } from "../ef70-managed-campaign/installed-public-kernel.ts";
 import { AdoptionEvidence, errorObservation, invoke } from "./evidence.ts";
-import { bytes, inventory, rootIdentity, sha256, text } from "./files.ts";
+import { bytes, localEvidenceInventory, rootIdentity, sha256, text } from "./files.ts";
 
 export interface ProcessIdentity {
   readonly pid: number;
@@ -178,8 +171,7 @@ export function retainedDebt(evidence: AdoptionEvidence): Row {
   const backups = readdirSync(consumer).filter((name) =>
     name.startsWith(".docs-consumer-upgrade-modules-"),
   );
-  const local = join(consumer, ".agent-teams-local");
-  const localImages = existsSync(local) ? inventory(local, false) : [];
+  const localImages = localEvidenceInventory(consumer);
   return {
     runtimeRecords,
     backups,

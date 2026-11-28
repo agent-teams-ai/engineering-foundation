@@ -1,3 +1,4 @@
+import { registerGeneratedSdkTests } from "./generated-sdk-observation-cases.ts";
 import { readContainedRegularFile } from "../packages/engineering-foundation/dist/source-inventory/node.js";
 import { parseStrictYamlSource } from "../packages/engineering-foundation/dist/features/configuration-input/yaml.js";
 import {
@@ -802,3 +803,5 @@ test("qualification observation cancellation precedes parsing and unknown parser
     (error) => error === sentinel,
   );
 });
+
+registerGeneratedSdkTests(qualificationModule.compareGeneratedSdkDirectories);

@@ -121,6 +121,7 @@
         "tests/public-api-promotion.test.mjs",
         "tests/quality-gate-runner.test.mjs",
         "tests/registry-docs-protocol-mcp-e2e.test.mjs",
+        "tests/registry-docs-query-qualification.test.ts",
         "tests/registry-install-policy.test.mjs",
         "tests/repository-mutation-owned-temporary-cleanup.test.mjs",
         "tests/test-manifests.test.mjs",
@@ -226,7 +227,8 @@
         "packages/engineering-foundation/tests/public-api-native-transition.test.ts",
         "tests/repository-release-runtime.test.mts",
         "tests/repository-ci-runtime.test.mts",
-        "packages/docs-protocol/tests/bounded-adoption-input.test.ts"
+        "packages/docs-protocol/tests/bounded-adoption-input.test.ts",
+        "packages/docs-protocol/tests/query-evidence.test.ts"
       ]
     },
     {

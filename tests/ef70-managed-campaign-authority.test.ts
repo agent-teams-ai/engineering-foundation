@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import filesystem, {
   linkSync,
   lstatSync,
@@ -16,7 +18,7 @@ import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveInstalledPublicKernel } from "../tools/ef70-managed-campaign/installed-public-kernel.ts";
 import { readStableLocalEvidenceFile } from "../tools/ef70-managed-campaign/stage-b/local-evidence-file.ts";
 import {
@@ -727,4 +729,172 @@ test("EF70 local evidence refuses an inode mutated during its descriptor read", 
     t.mock.restoreAll();
     syncBuiltinESMExports();
   }
+});
+
+const campaignTools = new URL("../tools/ef70-managed-campaign/", import.meta.url);
+const mebibyte = 1024 * 1024;
+
+function observationEnvironment(runner: string): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GITHUB_ACTIONS: "true",
+    GITHUB_REPOSITORY: "agent-teams-ai/extension-foundation",
+    GITHUB_REPOSITORY_ID: "1333298097",
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/docs/coordinated-module-foundation-20261126",
+    GITHUB_RUN_ID: "1",
+    GITHUB_RUN_ATTEMPT: "1",
+    RUNNER_TEMP: runner,
+    EF_CAMPAIGN_OUTPUT: join(runner, "ef70-evidence-1-1", "capture"),
+  };
+}
+
+function retainedJournalFixture(root: string, count: number): ReadonlyMap<string, string> {
+  const expected = new Map<string, string>();
+  // The original run captured 112 retired journals (largest: 443,761 bytes)
+  // before its local census failed. This independent fixture models both admitted
+  // terminal names for each journal at that size, not controller execution.
+  for (let index = 0; index < count; index += 1) {
+    const token = `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+    const names = [
+      `.agent-teams-local/.foundation-retired-evidence-/${token}/owned-temporary`,
+      `.agent-teams-local/scaffolding-transaction.json.completed-known-file-evidence/${token}/evidence`,
+    ];
+    const content = Buffer.from(
+      JSON.stringify({
+        schemaVersion: 6,
+        format: "agent-teams.repository-mutation.transaction-envelope/v1",
+        state: "APPLYING",
+        payloadKind: "agent-teams.repository-mutation.known-file-journal/v1",
+        payload: {
+          schemaVersion: 1,
+          operations: Array.from({ length: 6 }, (_, i) => ({ index: i })),
+        },
+        fixtureJournal: index,
+      }).padEnd(443_760, " ") + "\n",
+    );
+    assert.equal(content.length, 443_761);
+    const hash = `sha256:${createHash("sha256").update(content).digest("hex")}`;
+    for (const name of names) {
+      mkdirSync(dirname(join(root, name)), { recursive: true });
+      expected.set(name, hash);
+    }
+    writeFileSync(join(root, names[0]!), content, { mode: 0o600 });
+    linkSync(join(root, names[0]!), join(root, names[1]!));
+  }
+  return expected;
+}
+
+function captureLocalEvidence(runner: string, root: string) {
+  const initialize = new URL("owned-root.ts", campaignTools).href;
+  const observer = new URL("stage-b/refusal-evidence.ts", campaignTools).href;
+  // This isolated child invokes only the real read-only snapshot function.
+  // No controller, managed operation, provider or qualification is executed.
+  const source = [
+    `const { initializeCampaignRoots } = await import(${JSON.stringify(initialize)});`,
+    "initializeCampaignRoots();",
+    `const { localEvidence } = await import(${JSON.stringify(observer)});`,
+    `console.log(JSON.stringify(localEvidence(${JSON.stringify(root)}, "local-evidence-before")));`,
+  ].join("\n");
+  return spawnSync(process.execPath, ["--input-type=module", "--eval", source], {
+    env: observationEnvironment(runner),
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+    timeout: 60_000,
+  });
+}
+
+test("EF70 snapshots retained pairs at the observed 112-journal scale above 64 MiB", (t) => {
+  const runner = realpathSync(mkdtempSync(join(tmpdir(), "ef70-local-budget-")));
+  t.after(() => rmSync(runner, { recursive: true, force: true }));
+  const root = join(runner, "fixture");
+  const expected = retainedJournalFixture(root, 112);
+  const captured = captureLocalEvidence(runner, root);
+  assert.equal(captured.error, undefined);
+  assert.equal(captured.status, 0, captured.stderr);
+  const parsed: unknown = JSON.parse(captured.stdout);
+  assert(Array.isArray(parsed));
+  let bytes = 0;
+  const observed = new Map<string, string>();
+  for (const value of parsed) {
+    assert(value && typeof value === "object" && !Array.isArray(value));
+    const entry = value as Record<string, unknown>;
+    if (entry["state"] !== "file") continue;
+    assert.equal(entry["mode"], 0o600);
+    assert.equal(entry["links"], "2");
+    assert.equal(entry["bytes"], 443_761);
+    assert.equal(typeof entry["path"], "string");
+    assert.equal(typeof entry["sha256"], "string");
+    observed.set(entry["path"] as string, entry["sha256"] as string);
+    bytes += 443_761;
+  }
+  assert.deepEqual(observed, expected);
+  assert.equal(bytes, 99_402_464);
+  assert(bytes > 64 * mebibyte && bytes < 128 * mebibyte);
+});
+
+test("EF70 still refuses a retained-journal census above the finite 128 MiB budget", (t) => {
+  const runner = realpathSync(mkdtempSync(join(tmpdir(), "ef70-local-over-budget-")));
+  t.after(() => rmSync(runner, { recursive: true, force: true }));
+  const root = join(runner, "fixture");
+  retainedJournalFixture(root, 152);
+  const captured = captureLocalEvidence(runner, root);
+  assert.equal(captured.error, undefined);
+  assert.notEqual(captured.status, 0);
+  assert.match(captured.stderr, /Local owner evidence exceeds byte bound/u);
+});
+
+function sparseReportFixture(runner: string, count: number): string {
+  const root = join(runner, "ef70-evidence-1-1");
+  mkdirSync(root);
+  for (let index = 0; index < count; index += 1) {
+    const path = join(root, `retained-journal-${String(index).padStart(3, "0")}`);
+    writeFileSync(path, "");
+    truncateSync(path, 16 * mebibyte);
+    const stat = lstatSync(path);
+    assert(stat.isFile() && !stat.isSymbolicLink() && stat.nlink === 1);
+    assert(stat.blocks * 512 <= 4096, "Raw-budget fixtures must remain sparse");
+  }
+  writeFileSync(join(root, "observation.json"), '{"fixture":"raw-census-only"}\n');
+  return root;
+}
+
+function captureReport(runner: string, root: string) {
+  return spawnSync(process.execPath, [fileURLToPath(new URL("report.ts", campaignTools)), root], {
+    env: observationEnvironment(runner),
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+    timeout: 60_000,
+  });
+}
+
+test("EF70 reports more than 512 MiB raw evidence without expanding capsule selection", (t) => {
+  const runner = realpathSync(mkdtempSync(join(tmpdir(), "ef70-report-budget-")));
+  t.after(() => rmSync(runner, { recursive: true, force: true }));
+  const root = sparseReportFixture(runner, 72);
+  const captured = captureReport(runner, root);
+  assert.equal(captured.error, undefined);
+  assert.equal(captured.status, 0, captured.stderr);
+  const line = captured.stdout
+    .split("\n")
+    .find((value) => value.startsWith("EF70_EVIDENCE_CAPSULE "));
+  assert(line);
+  const metadata: unknown = JSON.parse(line.slice("EF70_EVIDENCE_CAPSULE ".length));
+  assert(metadata && typeof metadata === "object" && !Array.isArray(metadata));
+  const actual = metadata as Record<string, unknown>;
+  assert.equal(actual["fileCount"], 73);
+  assert.equal(actual["transportedFileCount"], 1);
+  assert.equal(actual["capturedBytes"], 72 * 16 * mebibyte + 30);
+  assert.equal(actual["selectedBytes"], 30);
+  assert.equal(actual["allCapturedMetadataUnchangedDuringRead"], true);
+});
+
+test("EF70 report still refuses more than 1280 MiB raw evidence", (t) => {
+  const runner = realpathSync(mkdtempSync(join(tmpdir(), "ef70-report-over-budget-")));
+  t.after(() => rmSync(runner, { recursive: true, force: true }));
+  const root = sparseReportFixture(runner, 81);
+  const captured = captureReport(runner, root);
+  assert.equal(captured.error, undefined);
+  assert.notEqual(captured.status, 0);
+  assert.match(captured.stderr, /Evidence census exceeds total byte bound/u);
 });

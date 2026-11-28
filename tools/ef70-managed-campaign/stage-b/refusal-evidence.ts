@@ -53,7 +53,7 @@ export function localEvidence(root: string, label: string): readonly JsonRecord[
       const observed = readStableLocalEvidenceFile(path, name);
       const content = observed.bytes;
       total += content.length;
-      if (total > 64 * 1024 * 1024) {
+      if (total > 128 * 1024 * 1024) {
         throw new Error("Local owner evidence exceeds byte bound.");
       }
       evidence(`${label}/${name}`, content);

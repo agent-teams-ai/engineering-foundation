@@ -71,6 +71,7 @@ See the [Feature Module Standard adoption](architecture/feature-module-standard.
 
 ## Active bounded delivery
 
+- [Docs query correctness and adoption clarity](development/docs-query-correctness-and-adoption-plan.md): one-PR plan to preserve failed-catalog evidence, improve query diagnostics and clarify existing portable workflows; two independent plan-review rounds complete; implementation pending.
 - [Optional Effect diagnostics integration](research/effect-diagnostics-integration-2026-11-25.md): plan for one optional Stack entry, installed GM/Effect consumers and a bounded compiler-cost sample; two plan-review rounds complete; implementation and qualification in progress.
 
 ## Document roles

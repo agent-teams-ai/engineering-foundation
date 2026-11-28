@@ -109,7 +109,7 @@ export class DocsProtocol {
       query: input.query,
       ...withSignal(input.signal),
     });
-    return execution("docs.find", "success", projection.result, projection.diagnostics);
+    return execution("docs.find", projection.outcome, projection.result, projection.diagnostics);
   }
 
   async findV3(input: {

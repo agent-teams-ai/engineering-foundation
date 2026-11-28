@@ -150,16 +150,21 @@ export function harness(options = {}) {
       calls.buildCatalog += 1;
       return value;
     },
-    async find() {
+    async findWithEvidence() {
       calls.find += 1;
-      return [
-        descriptor(),
-        descriptor({
-          id: "ADR-0004",
-          repositoryPath: "docs/decisions/0004-fourth.md",
-          related: [],
-        }),
-      ];
+      return {
+        catalogSemanticDigest: CATALOG_SEMANTIC_DIGEST,
+        catalogStatus: "complete",
+        diagnostics: [],
+        documents: [
+          descriptor(),
+          descriptor({
+            id: "ADR-0004",
+            repositoryPath: "docs/decisions/0004-fourth.md",
+            related: [],
+          }),
+        ],
+      };
     },
     async inspect() {
       return { schemaVersion: 1, state: "idle", diagnostics: [] };

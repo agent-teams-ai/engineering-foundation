@@ -1,11 +1,11 @@
 ---
-id: ADR-0077
+id: ADR-0078
 status: accepted
 supersedes: []
 superseded_by: []
 ---
 
-# ADR-0077: Preserve Declared Managed Consumer Node Compatibility
+# ADR-0078: Preserve Declared Managed Consumer Node Compatibility
 
 Date: 2026-11-28. Decision owner: Product owner. The owner renewed Runtime and
 Token documentation E2E delivery after this bounded upstream correction was

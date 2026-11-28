@@ -14,6 +14,7 @@ export async function assertFindFilters(protocol: DocsProtocolApi): Promise<void
     query: { type: "adr", related: "ADR-0001", blockedBy: "ADR-0003" },
   });
   assert.equal(found.exitCode, 0);
+  assert.ok(found.envelope.result.kind === "find");
   assert.deepEqual(
     found.envelope.result.documents.map(({ id }) => id),
     ["ADR-0002"],
@@ -24,6 +25,7 @@ export async function assertFindFilters(protocol: DocsProtocolApi): Promise<void
     query: { related: "ADR-9999" },
   });
   assert.equal(empty.exitCode, 0);
+  assert.ok(empty.envelope.result.kind === "find");
   assert.equal(empty.envelope.result.matches, 0);
 }
 

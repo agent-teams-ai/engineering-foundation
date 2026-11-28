@@ -77,7 +77,8 @@ export async function projectConsumerUpgradeFiles(
           cohort,
         }),
         cohort.runtime.node,
-        input.current.schemaVersion === 3 && cohort.schemaVersion === 3,
+        // This managed branch admits profile3 only when the target is cohort3.
+        input.current.schemaVersion === 3,
       ),
       nodeVersion: Buffer.from(
         `${

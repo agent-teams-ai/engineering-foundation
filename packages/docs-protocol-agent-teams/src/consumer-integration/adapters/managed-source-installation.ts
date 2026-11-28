@@ -21,7 +21,7 @@ export async function prepareManagedSourceInstallation(input: {
 }): Promise<void> {
   const before = await repositoryInventory(input.root);
   const run = await managedUpgradeRuntime(input.current.cohort, input.root, input.environment);
-  await installCohort(input.root, false, input.environment, true, run, true);
+  await installCohort(input.root, false, input.environment, true, { run, strictEngines: true });
   const changed = changedInventoryPaths(before, await repositoryInventory(input.root));
   if (changed.length !== 0) {
     throw new ConsumerIntegrationNodeError(

@@ -160,6 +160,12 @@ function fixtureSourceImages(
   return { manifest, originals, routeDigest, docsScriptsDigest };
 }
 
+function manifestEngines(bytes: Uint8Array): unknown {
+  const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
+  assert.ok(typeof value === "object" && value !== null && "engines" in value);
+  return value.engines;
+}
+
 export async function retainedFixture(
   t: TestContext,
   sourceNodePin: RetainedSourceNodePin = "24.21.0\n",
@@ -219,17 +225,6 @@ export async function retainedFixture(
     manifest,
     profile: originals.get(INTEGRATION_PROFILE_PATH)!,
   });
-  const originalManifest: unknown = JSON.parse(manifest.toString("utf8"));
-  const targetManifest: unknown = JSON.parse(Buffer.from(projected.manifest).toString("utf8"));
-  assert.ok(
-    typeof originalManifest === "object" &&
-      originalManifest !== null &&
-      "engines" in originalManifest,
-  );
-  assert.ok(
-    typeof targetManifest === "object" && targetManifest !== null && "engines" in targetManifest,
-  );
-  assert.deepEqual(targetManifest.engines, originalManifest.engines);
   const postimages = new Map(originals);
   postimages.set(INTEGRATION_PROFILE_PATH, Buffer.from(projected.profile));
   postimages.set("package.json", Buffer.from(projected.manifest));
@@ -359,6 +354,10 @@ export function retainedScenario(
   }
 }
 export async function assertRetainedImages(f: Fixture, target: boolean) {
+  assert.deepEqual(
+    manifestEngines(await readFile(join(f.root, "package.json"))),
+    manifestEngines(f.originals.get("package.json")!),
+  );
   for (const [path, bytes] of target ? f.postimages : f.originals) {
     assert.deepEqual(await readFile(join(f.root, path)), bytes, path);
   }

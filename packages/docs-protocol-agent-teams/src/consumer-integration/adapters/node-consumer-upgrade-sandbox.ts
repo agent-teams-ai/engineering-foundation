@@ -114,6 +114,17 @@ async function projectUpgradeGeneration(
   }
 }
 
+interface ConsumerUpgradePreparation {
+  readonly selectedLock?: Uint8Array;
+  readonly authority: ConsumerUpgradeAuthority;
+  readonly consumerRoot: string;
+  readonly current: UpgradeDesiredState;
+  readonly expectedSourceRevision: string;
+  readonly expectedSourceSnapshot: ConsumerIntegrationSnapshot;
+  readonly managedPreimages?: ConsumerUpgradeManagedPreimagesV2;
+  readonly runtimeTransition?: true;
+}
+
 export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
   readonly #environment: () => NodeJS.ProcessEnv;
   readonly #verifyRetainedSource: RetainedGeneration2SourceVerifier | undefined;
@@ -126,16 +137,9 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
     this.#verifyRetainedSource = verifyRetainedSource;
   }
 
-  private async prepareGeneration(options: {
-    readonly selectedLock?: Uint8Array;
-    readonly authority: ConsumerUpgradeAuthority;
-    readonly consumerRoot: string;
-    readonly current: UpgradeDesiredState;
-    readonly expectedSourceRevision: string;
-    readonly expectedSourceSnapshot: ConsumerIntegrationSnapshot;
-    readonly managedPreimages?: ConsumerUpgradeManagedPreimagesV2;
-    readonly runtimeTransition?: true;
-  }): Promise<PreparedConsumerUpgradeV1> {
+  private async prepareGeneration(
+    options: ConsumerUpgradePreparation,
+  ): Promise<PreparedConsumerUpgradeV1> {
     const { selectedLock } = options;
     const head = await assertCleanGitRoot(options.consumerRoot);
     if (head !== options.expectedSourceRevision) {
@@ -201,14 +205,10 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
         }
         run = await managedUpgradeRuntime(options.authority.cohort, stagedRoot, this.#environment);
       }
-      await installCohort(
-        stagedRoot,
-        false,
-        this.#environment,
-        selectedLock !== undefined,
+      await installCohort(stagedRoot, false, this.#environment, selectedLock !== undefined, {
         run,
-        options.runtimeTransition === true,
-      );
+        strictEngines: options.runtimeTransition === true,
+      });
       await verifyConsumerTargetLockfile(validatedLock, stagedRoot);
       if (projected.targetWorkspace !== undefined) {
         await writeProjectedFile(stagedRoot, WORKSPACE_PATH, projected.targetWorkspace);
@@ -357,7 +357,10 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
       this.#environment,
       true,
     );
-    await installCohort(options.consumerRoot, true, this.#environment, true, run, true);
+    await installCohort(options.consumerRoot, true, this.#environment, true, {
+      run,
+      strictEngines: true,
+    });
     await assertInstalledIntegrationCurrent(options.consumerRoot, run);
   }
 
@@ -401,7 +404,10 @@ export class NodeConsumerUpgradeSandbox implements ConsumerUpgradeSandboxPort {
       this.#environment,
       true,
     );
-    await installCohort(options.consumerRoot, true, this.#environment, true, run, true);
+    await installCohort(options.consumerRoot, true, this.#environment, true, {
+      run,
+      strictEngines: true,
+    });
     if (
       !sameConsumerFileObservation(
         sourcePin,

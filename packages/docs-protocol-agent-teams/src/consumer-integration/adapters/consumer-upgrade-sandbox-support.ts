@@ -266,8 +266,7 @@ export async function installCohort(
   offline: boolean,
   environment: () => NodeJS.ProcessEnv,
   frozen = offline,
-  run: typeof execute = execute,
-  strictEngines = false,
+  options: { readonly run?: typeof execute; readonly strictEngines?: boolean } = {},
 ): Promise<void> {
   // pnpm skips existing imports even in copy mode. Keep the prior installation
   // until a fresh import succeeds; --force also bypasses package installability.
@@ -296,10 +295,10 @@ export async function installCohort(
         "--ignore-scripts",
         "--ignore-pnpmfile",
         "--verify-store-integrity",
-        ...(strictEngines ? ["--engine-strict"] : []),
+        ...(options.strictEngines === true ? ["--engine-strict"] : []),
       ],
       environment,
-      run,
+      options.run ?? execute,
     );
   } catch (error) {
     try {

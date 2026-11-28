@@ -14,6 +14,8 @@ import { desired } from "./consumer-plan-v3-fixture.ts";
 import { manifest, selected, target } from "./consumer-upgrade-generation3-fixture.ts";
 
 const dualRange = ">=24.21.0 <25 || >=26.10.0 <27";
+const manifestFor = (node: string): string =>
+  `${JSON.stringify({ name: "TEST-engine-compatibility", private: true, packageManager: "pnpm@11.20.0", engines: { node } }, null, 2)}\n`;
 
 void test("forward managed projection preserves declared Node engine spelling and unrelated bytes", () => {
   for (const eol of ["\n", "\r\n"]) {
@@ -103,8 +105,6 @@ void test("managed strict installation enforces actual Node compatibility despit
     assert.equal(args[0], "pnpm");
     return execute(process.execPath, [pnpmEntry, ...args.slice(1)], cwd, codes, env);
   };
-  const manifestFor = (node: string): string =>
-    `${JSON.stringify({ name: "TEST-engine-compatibility", private: true, packageManager: "pnpm@11.20.0", engines: { node } }, null, 2)}\n`;
   await writeFile(join(root, "package.json"), manifestFor(dualRange));
   await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - .\nengineStrict: false\n");
   await writeFile(join(root, ".npmrc"), "engine-strict=false\n");
@@ -116,16 +116,16 @@ void test("managed strict installation enforces actual Node compatibility despit
     environment(),
   );
   const source = await repositoryInventory(root);
-  await installCohort(root, true, environment, true, run, true);
+  await installCohort(root, true, environment, true, { run, strictEngines: true });
   assert.deepEqual(await repositoryInventory(root), source);
 
   await writeFile(join(root, "package.json"), manifestFor(incompatibleRange));
   // The legacy default remains permissive; the managed strict option must override it.
-  await installCohort(root, true, environment, true, run);
+  await installCohort(root, true, environment, true, { run });
   await mkdir(join(root, "node_modules"), { recursive: true });
   await writeFile(join(root, "node_modules", "TEST-prior-installation"), "retained modules\n");
   const rejectedSource = await repositoryInventory(root);
-  await assert.rejects(installCohort(root, true, environment, true, run, true), {
+  await assert.rejects(installCohort(root, true, environment, true, { run, strictEngines: true }), {
     code: "DOCS_CONSUMER_UPGRADE_PROCESS_FAILED",
     message: /ERR_PNPM_UNSUPPORTED_ENGINE/u,
   });

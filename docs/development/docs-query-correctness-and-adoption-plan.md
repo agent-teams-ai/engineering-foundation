@@ -113,6 +113,10 @@ new feature to this PR.
    default body search, fuzzy metadata ranking and read-only behavior.
 5. Do not copy the catalog scanner, reparse Markdown, add a second authority read
    or turn metadata-only ranking into undocumented body search.
+6. Include the empty failure alternative in the public TypeScript return type,
+   update typed callers to narrow it and record the 0.x minor Changeset. Apply
+   ADR-0004's exact fingerprint approval through the narrow ADR-0077 decision;
+   preserve released API baselines and the compatibility algorithm.
 
 ### Phase 2 — make failures and daily usage actionable
 
@@ -205,9 +209,11 @@ Scores are ordinal judgments, not benchmarks or probabilities.
 | Maintained documentation and agent guidance | 5–30 | 0–40 | 0.25–0.75 | 9 / 8 / 2 |
 | Total non-overlapping planned code | 55–210 | 220–540 | 1.25–3.75 | Estimate confidence: medium |
 
-No architectural alternative requires a new owner decision: the existing
-evidence-bearing port and command-specific V2/V3 failure forms express the
-correction. A new body-search API would duplicate current exact search and enlarge
+The existing evidence-bearing port and command-specific V2/V3 failure forms
+express the correction without a new architectural abstraction. The honest
+public return union requires the exact ADR-backed compatibility approval under
+ADR-0004; the minor Changeset alone does not admit that signature change.
+A new body-search API would duplicate current exact search and enlarge
 compatibility/observation duties without addressing the confirmed defect.
 
 ## Review and delivery record
@@ -261,3 +267,11 @@ compatibility/observation duties without addressing the confirmed defect.
   Omitted or unknown targets reject before fixture I/O. No version guessing or
   dual-outcome acceptance was introduced. Final re-review remains head-bound in
   the PR record.
+- Full native CI at `cf9bc692867eaa33760011057b06363a51a2899a` rejected the
+  intentional public return-type correction until its exact compatibility
+  fingerprint has an accepted ADR. ADR-0077 records only the two changed
+  signatures (`docsFindV2` and `PortableQualificationProtocol.findV2`), the empty
+  failure-result alternative and caller narrowing. It adds no public symbol or
+  export path. The exact approval and append-only decision history preserve all
+  released baseline bytes and the compatibility check itself. This corrects the
+  original plan's assumption that the minor Changeset was sufficient.

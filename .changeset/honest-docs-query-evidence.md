@@ -13,7 +13,8 @@ when the search failed.
 The V2 public TypeScript return type now honestly includes its existing empty
 failure result. Callers must check outcome and narrow to `kind: "find"` before
 reading documents or matches; see the V2 query failure compatibility section in
-the package README. No schema, profile or persisted-data migration is required.
+the package README. ADR-0077 records the exact public signature correction.
+No schema, profile or persisted-data migration is required.
 
 Clarify existing exact body search, fuzzy metadata suggestions, bounded context
 and structural code-anchor limits in the portable guidance. Registry publication

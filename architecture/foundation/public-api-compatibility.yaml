@@ -124,6 +124,9 @@ packages:
     tsconfigPath: packages/docs-protocol/tsconfig.json
     releasedBaselinePath: architecture/public-api/docs-protocol.json
     approvedBreakingChanges:
+      # ADR-0077 exposes the existing empty V2 find failure result to typed callers.
+      - fingerprint: sha256:513d8555ac0a9268208c11b74b4ae19b99a8144d5b912513a3ba867085dfe1c5
+        decisionId: ADR-0077
       - fingerprint: sha256:827cd050444ab05940f024a174d78af44c902a7950c117fba68a900c83587def
         decisionId: ADR-0054
       - fingerprint: sha256:096e0026367471de807d7e73e7e1575f08f30a60eb94c497e557951d0fbd91fb

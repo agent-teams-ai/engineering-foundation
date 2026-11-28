@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
-import {
+import filesystem, {
   linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { resolveInstalledPublicKernel } from "../tools/ef70-managed-campaign/installed-public-kernel.ts";
@@ -608,4 +611,120 @@ test("EF70 snapshots only the exact retained owner hardlink without following li
   unlinkSync(observed);
   symlinkSync(retained, observed);
   assert.throws(() => readStableLocalEvidenceFile(observed, relativePath), /admitted link count/u);
+});
+
+test("EF70 snapshots both retained names of a published then completed known-file journal", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ef70-completed-evidence-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const localRoot = join(root, ".agent-teams-local");
+  const temporaryToken = "03ff0fcf-d214-45db-8e34-133558d5d236";
+  const completedToken = "da21b178-de3c-4e16-9fb3-c32a0ba2daed";
+  const temporaryName = `.agent-teams-local/.foundation-retired-evidence-/${temporaryToken}/owned-temporary`;
+  const completedName = `.agent-teams-local/scaffolding-transaction.json.completed-known-file-evidence/${completedToken}/evidence`;
+  mkdirSync(join(localRoot, ".foundation-retired-evidence-", temporaryToken), { recursive: true });
+  mkdirSync(
+    join(localRoot, "scaffolding-transaction.json.completed-known-file-evidence", completedToken),
+    { recursive: true },
+  );
+  const candidate = join(localRoot, "scaffolding-transaction.json.known-file.tmp");
+  const canonical = join(localRoot, "scaffolding-transaction.json");
+  const temporary = join(root, temporaryName);
+  const completed = join(root, completedName);
+  const content = "same completed journal inode bytes";
+  writeFileSync(candidate, content, { mode: 0o600 });
+  linkSync(candidate, canonical);
+  renameSync(candidate, temporary);
+  renameSync(canonical, completed);
+  assert.equal(
+    lstatSync(temporary, { bigint: true }).ino,
+    lstatSync(completed, { bigint: true }).ino,
+  );
+  for (const name of [temporaryName, completedName]) {
+    const snapshot = readStableLocalEvidenceFile(join(root, name), name);
+    assert.equal(snapshot.bytes.toString(), content);
+    assert.equal(snapshot.mode, 0o600);
+    assert.equal(snapshot.links, "2");
+    assert.deepEqual(readStableLocalEvidenceFile(join(root, name), name), snapshot);
+  }
+
+  const unrelated = join(localRoot, "unrelated");
+  linkSync(completed, unrelated);
+  for (const name of [temporaryName, completedName]) {
+    assert.throws(() => readStableLocalEvidenceFile(join(root, name), name), /"nlink":"3"/u);
+  }
+  unlinkSync(temporary);
+  assert.throws(
+    () => readStableLocalEvidenceFile(unrelated, ".agent-teams-local/unrelated"),
+    /"nlink":"2"/u,
+  );
+  unlinkSync(unrelated);
+  linkSync(completed, temporary);
+  unlinkSync(completed);
+  symlinkSync(temporary, completed);
+  assert.throws(() => readStableLocalEvidenceFile(completed, completedName), /"kind":"symlink"/u);
+});
+
+test("EF70 local evidence refuses oversized files with the selected path and observed metadata", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ef70-evidence-bounds-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "oversized");
+  const name = ".agent-teams-local/oversized";
+  writeFileSync(path, "");
+  truncateSync(path, 64 * 1024 * 1024 + 1);
+  assert.throws(() => readStableLocalEvidenceFile(path, name), {
+    message: `Local owner evidence is not one bounded regular file with an admitted link count: ${JSON.stringify({ path, name, kind: "file", nlink: "1", size: "67108865" })}`,
+  });
+});
+
+test("EF70 refuses two-link completed evidence outside the exact UUIDv4 terminal name", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ef70-evidence-names-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const retained = join(root, "retained");
+  writeFileSync(retained, "retained evidence");
+  const token = "da21b178-de3c-4e16-9fb3-c32a0ba2daed";
+  const terminalRoot =
+    ".agent-teams-local/scaffolding-transaction.json.completed-known-file-evidence";
+  for (const name of [
+    `.agent-teams-local/other.json.completed-known-file-evidence/${token}/evidence`,
+    `${terminalRoot}/${token.replace("-4e16-", "-5e16-")}/evidence`,
+    `${terminalRoot}/${token.replace("-9fb3-", "-7fb3-")}/evidence`,
+    `${terminalRoot}/${token.toUpperCase()}/evidence`,
+    `${terminalRoot}/${token}/owned-temporary`,
+    `${terminalRoot}/${token}/evidence.extra`,
+    `${terminalRoot}/${token}/nested/evidence`,
+  ]) {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    linkSync(retained, path);
+    assert.throws(() => readStableLocalEvidenceFile(path, name), /"nlink":"2"/u);
+    unlinkSync(path);
+  }
+});
+
+test("EF70 local evidence refuses an inode mutated during its descriptor read", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ef70-evidence-mutation-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "changing");
+  writeFileSync(path, "original");
+  const originalRead = filesystem.readSync;
+  let mutated = false;
+  t.mock.method(filesystem, "readSync", (...args: Parameters<typeof originalRead>) => {
+    const count = originalRead(...args);
+    if (!mutated) {
+      mutated = true;
+      writeFileSync(path, "changed after read");
+    }
+    return count;
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(
+      () => readStableLocalEvidenceFile(path, ".agent-teams-local/changing"),
+      /Local owner evidence changed during its read/u,
+    );
+    assert.equal(mutated, true);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
 });

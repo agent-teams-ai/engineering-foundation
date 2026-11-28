@@ -16,6 +16,8 @@ export interface StableLocalFile {
 
 const retainedAtomicTemporaryPath =
   /^\.agent-teams-local\/\.foundation-retired-evidence-\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/owned-temporary$/u;
+const completedKnownFileEvidencePath =
+  /^\.agent-teams-local\/scaffolding-transaction\.json\.completed-known-file-evidence\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/evidence$/u;
 
 function sameLocalFileIdentity(left: BigIntStats, right: BigIntStats): boolean {
   return (
@@ -40,20 +42,29 @@ function sameLocalFileSnapshot(left: BigIntStats, right: BigIntStats): boolean {
   );
 }
 
-// Retained atomic-publication evidence may legitimately have exactly two hard links:
-// the original destination and the quarantined owner copy. Ordinary evidence remains
+// Atomic publication retains the owned temporary as one of two hard links. Retiring
+// a completed known-file journal preserves the other link under its exact terminal
+// evidence name. Both retained names may have exactly two links; ordinary evidence remains
 // single-link only. This observer never follows symlinks or accepts a changing inode.
 export function readStableLocalEvidenceFile(path: string, name: string): StableLocalFile {
   const beforePath = lstatSync(path, { bigint: true });
-  const retainedAtomicTemporary = retainedAtomicTemporaryPath.test(name);
+  const retainedOwnerEvidence =
+    retainedAtomicTemporaryPath.test(name) || completedKnownFileEvidencePath.test(name);
   if (
     !beforePath.isFile() ||
     beforePath.isSymbolicLink() ||
     beforePath.size > 64n * 1024n * 1024n ||
-    (beforePath.nlink !== 1n && !(retainedAtomicTemporary && beforePath.nlink === 2n))
+    (beforePath.nlink !== 1n && !(retainedOwnerEvidence && beforePath.nlink === 2n))
   ) {
+    const kind = beforePath.isSymbolicLink()
+      ? "symlink"
+      : beforePath.isFile()
+        ? "file"
+        : beforePath.isDirectory()
+          ? "directory"
+          : "other";
     throw new Error(
-      "Local owner evidence is not one bounded regular file with an admitted link count.",
+      `Local owner evidence is not one bounded regular file with an admitted link count: ${JSON.stringify({ path, name, kind, nlink: beforePath.nlink.toString(), size: beforePath.size.toString() })}`,
     );
   }
   const noFollow = process.platform === "win32" ? 0 : constants.O_NOFOLLOW;

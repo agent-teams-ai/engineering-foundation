@@ -54,6 +54,13 @@ installation backup needs reconciliation, its captured identity must match befor
 an atomic rename; partial installations and backup shells remain quarantined as
 evidence. Process observations distinguish captured child identities from the
 limited same-user process census and never claim whole-host visibility.
+If resolving a proc cwd target is denied, the observer tries the existing proc
+link read and rechecks the PID/start identity before using that path. Both
+operations keep their normal operating-system permission checks. Failed reads
+retain the observed identity, directory UID, operation and error code. A live
+same-user process whose cwd remains inaccessible is unresolved debt; recorded
+children, occupied consumer paths and unresolved live processes still prevent
+recovery. A different process group or session is not evidence of release.
 
 ## Execution and custody
 
@@ -144,5 +151,10 @@ historical measured shard timing; all existing test assignments are preserved.
 The private `tools/ef70-managed-campaign/local-evidence.test.ts` suite exercises the
 raw observer boundaries and is included by the same strict project and explicitly
 executed alongside the 33 authority and observer regressions in the required source preflight.
+The private `cold-processes.test.ts` suite exercises permission failures,
+identity races, retained children and unresolved same-user processes. Its native
+Linux census uses a fresh empty consumer root and emits the observed process
+diagnostics on failure. These checks run before the complete committed-delta
+route, so an unreadable live process is discovered without waiting for that route.
 The ordinary required producer checks and later actual seven-chain campaign
 remain separate evidence.

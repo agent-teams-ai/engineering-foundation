@@ -58,7 +58,7 @@ function scenarioFixture(overrides = {}) {
     },
     async findV2(input) {
       calls.push(["find", input]);
-      return success({ documents: [{ id: "ADR-1" }] });
+      return success({ kind: "find", documents: [{ id: "ADR-1" }] });
     },
     async newDocumentV2(input) {
       calls.push(["preview", input]);

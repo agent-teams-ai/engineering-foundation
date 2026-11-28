@@ -95,10 +95,12 @@ export interface PortableQualificationProtocol {
     readonly signal?: AbortSignal;
   }) => Promise<{
     readonly envelope: {
-      readonly result: {
-        readonly kind: "find";
-        readonly documents: readonly { readonly id: string }[];
-      };
+      readonly result:
+        | { readonly kind?: never }
+        | {
+            readonly kind: "find";
+            readonly documents: readonly { readonly id: string }[];
+          };
     };
     readonly exitCode: 0 | 1 | 2 | 3 | 130;
   }>;

@@ -42,7 +42,7 @@ jobs:
       GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_PRODUCER_BASE: 30857ab66d6b87a66210798f4ca4335c0f624e0a
+      EF70_PRODUCER_BASE: a529023b50c7714e249056bb1b518c5143c788c1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -127,6 +127,7 @@ jobs:
             tools/ef70-managed-campaign/cold-chains.ts \
             tools/ef70-managed-campaign/cold-custody.ts \
             tools/ef70-managed-campaign/cold-processes.ts \
+            tools/ef70-managed-campaign/cold-processes.test.ts \
             tools/ef70-managed-campaign/compiler-guard.ts \
             tools/ef70-managed-campaign/compose-selected-lock.ts \
             tools/ef70-managed-campaign/installed-public-kernel.ts \
@@ -161,7 +162,10 @@ jobs:
       - name: Execute the exact EF70 authority and retained-evidence regressions
         run: |
           set -Eeuo pipefail
-          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --test --test-concurrency=1 tests/ef70-managed-campaign-authority.test.ts tools/ef70-managed-campaign/local-evidence.test.ts
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --test --test-concurrency=1 \
+            tests/ef70-managed-campaign-authority.test.ts \
+            tools/ef70-managed-campaign/local-evidence.test.ts \
+            tools/ef70-managed-campaign/cold-processes.test.ts
       - name: Qualify workflow security
         run: |
           set -Eeuo pipefail

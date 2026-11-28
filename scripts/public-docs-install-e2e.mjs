@@ -267,6 +267,7 @@ async function installAndQualify({
     await verifyRegistryDocsProtocolCli({
       consumerRoot: join(root, "cli-consumer"),
       installedDocsRoot: docsRoot,
+      queryQualification: "published-baseline",
     });
     return Object.freeze({ documented, root, userConfigPath });
   }
@@ -276,6 +277,7 @@ async function installAndQualify({
     installedDocsRoot: docsRoot,
     installedMcpRoot: mcpRoot,
     mcpVersion: coordinates.find(({ name }) => name === mcpName).version,
+    queryQualification: "published-baseline",
   });
   return Object.freeze({ documented, root, userConfigPath });
 }

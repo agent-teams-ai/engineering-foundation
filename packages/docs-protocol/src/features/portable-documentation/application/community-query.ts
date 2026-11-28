@@ -20,12 +20,14 @@ const LOWER_ID = /^[a-z0-9][a-z0-9._/-]*$/u;
 
 interface CommunityFindProjection {
   readonly diagnostics: readonly DocsDiagnostic[];
-  readonly outcome: "success" | "violation";
-  readonly result: Readonly<{
-    kind: "find";
-    matches: number;
-    documents: readonly DocsFindDocument[];
-  }>;
+  readonly outcome: "execution-failure" | "success";
+  readonly result:
+    | Readonly<{ kind?: never }>
+    | Readonly<{
+        kind: "find";
+        matches: number;
+        documents: readonly DocsFindDocument[];
+      }>;
 }
 
 interface CommunityFindProjectionV3 {
@@ -273,19 +275,26 @@ function projectDocuments(
 
 export async function projectLegacyFind(input: {
   readonly consumerRoot: string;
-  readonly foundation: DocumentAuthoringPortV2;
+  readonly foundation: DocumentAuthoringPortV3;
   readonly foundationProfilePath: string;
   readonly query: DocsFindQuery;
   readonly signal?: AbortSignal;
 }): Promise<CommunityFindProjection> {
   const query = normalizedLegacyQuery(input.query);
-  const documents = await input.foundation.find({
+  const evidence = await input.foundation.findWithEvidence({
     consumerRoot: input.consumerRoot,
     profilePath: input.foundationProfilePath,
     query: foundationQuery(query),
     ...signalOption(input.signal),
   });
-  const projection = projectDocuments(documents, query);
+  if (evidence.catalogStatus !== "complete" || evidence.diagnostics.length > 0) {
+    return Object.freeze({
+      diagnostics: catalogDiagnostics(evidence.diagnostics),
+      outcome: "execution-failure" as const,
+      result: Object.freeze({}),
+    });
+  }
+  const projection = projectDocuments(evidence.documents, query);
   return Object.freeze({
     diagnostics: projection.diagnostics,
     outcome: "success" as const,

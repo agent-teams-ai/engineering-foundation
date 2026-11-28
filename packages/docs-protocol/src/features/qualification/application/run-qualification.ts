@@ -39,6 +39,9 @@ export function createQualificationRunner(dependencies: {
         ...(request.signal === undefined ? {} : { signal: request.signal }),
       });
       requireSuccess("find", find);
+      if (find.envelope.result.kind !== "find") {
+        throw new Error("Docs Protocol qualification expected a successful find result.");
+      }
       const ids = find.envelope.result.documents.map(({ id }) => id);
       if (JSON.stringify(ids) !== JSON.stringify(request.scenario.find.expectedIds)) {
         throw new Error(`Docs Protocol qualification find mismatch: ${JSON.stringify(ids)}.`);

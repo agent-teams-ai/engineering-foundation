@@ -1,7 +1,8 @@
 # SDK engineering: three development profiles
 
-Status: proposed owner-directed delivery plan, 2026-11-28. This is a
-development-tooling workstream in Engineering Foundation, not a product
+Status: generated-output observation implemented, with bounded native fixture
+qualification recorded below, 2026-11-28. This is a development-tooling
+workstream in Engineering Foundation, not a product
 SDK runtime, new protocol, package admission, or release. The owner wants
 all three profiles designed now and implemented in useful bounded stages,
 in parallel with the separate Sync Foundation workstream.
@@ -308,8 +309,24 @@ ordinary feature construction.
   parity and packed evidence; independent Sync implementation need not
   wait for unused profiles.
 
-This branch contains the proposed plan only. No new generator, real
-generated artifacts, native call, source build, qualification, independent
-review, release, product adoption or E2E success is claimed. Local native
-toolchain/network access was unavailable at planning checkpoint; use a
-proper provisioned checkout for P0/P1 source changes and actual tests.
+The bounded implementation now exposes the development-only
+[`sdk-generation` observation API](../reference/sdk-generation.md) from the
+existing Protobuf qualification owner. The installed-consumer check imports
+that public subpath from the built archive. It observes complete generated
+output inventories and bytes; native generators remain consumer-owned.
+
+At candidate `e1c292e7472e5e4db2167c01c014cf2839e5db98`,
+[SDK generation qualification](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46144700959)
+passed actual pinned TS/Go generation against the retained Identity fixture
+and two independent Rust/Python UniFFI binding generations with actual native
+calls and typed errors. This is bounded fixture evidence, not service RPC
+semantic parity or completed Identity adoption. The existing embedded-library
+recipe, public API and pack routes remain the E1 mechanisms.
+
+[Full CI on that candidate](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46149202635)
+found that the new Foundation release also changes the exact development
+dependency in the packed Feature Module Standard manifest. The changeset now
+includes the required FMS patch release without changing its optional peer
+range. Final-head full CI and independent review remain merge gates. Supported
+publication, actual product migration and wider native platform qualification
+are separate outcomes and are not claimed by these fixture results.

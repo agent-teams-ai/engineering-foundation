@@ -97,6 +97,7 @@
     "feature-module-quality-topology.test.ts",
     "known-file-transaction-admission.test.ts",
     "pack-peer-release-cases.ts",
+    "generated-sdk-observation-cases.ts",
     "pack-manifest-authority-cases.ts",
     "pack-manifest-qualification-cases.ts",
     "local-mode.test.ts",

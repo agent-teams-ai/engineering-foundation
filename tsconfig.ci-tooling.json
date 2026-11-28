@@ -29,6 +29,8 @@
     "scripts/packaging-pnpm.ts",
     "scripts/public-docs-quickstart.ts",
     "scripts/sdk-generation-e2e.ts",
+    "scripts/packed-sdk-generation.ts",
+    "tests/generated-sdk-observation-cases.ts",
     "scripts/public-docs-documented-e2e.ts",
     "scripts/pack-quality-assets.ts",
     "tools/**/*.mts",

@@ -46,16 +46,17 @@ jobs:
             const plan = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8"));
             const specs = plan.specs;
             const tests = Array.isArray(specs) ? specs.flatMap((spec) => spec.tests ?? []) : [];
-            const test = tests.length === 1 && tests[0].testId === "docs-runtime-preflight" ? tests[0] : null;
+            const selected = tests.filter((entry) => entry.testId === "docs-runtime-preflight");
+            const test = selected.length === 1 ? selected[0] : null;
             const contexts = test?.contexts;
             const steps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
-            const expected = [...readFileSync(source, "utf8").matchAll(/```bash\\r?\\n([\\s\\S]*?)\\r?\\n```/g)].map((match) => match[1].trim());
+            const expected = readFileSync(source, "utf8").replaceAll("\\r\\n", "\\n").split("```bash\\n").slice(1).map((part) => part.split("\\n```")[0].trim());
             const actual = Array.isArray(steps) ? steps.map((step) =>
               step.runCode && typeof step.runCode === "object" && step.runCode.language === "bash"
                 ? String(step.runCode.code).trim()
                 : null
             ) : null;
-            console.log(JSON.stringify({ selectedTests: tests.map((entry) => entry.testId), expectedSteps: expected.length, actualSteps: actual?.length }, null, 2));
+            console.log(JSON.stringify({ allTestIds: tests.map((entry) => entry.testId), selectedTestCount: selected.length, expectedSteps: expected.length, actualSteps: actual?.length, actualCodes: actual }, null, 2));
             if (actual === null || actual.length !== 2 || expected.length !== 2 ||
                 actual.some((value, index) => value === null || value !== expected[index])) {
               throw new Error("Doc Detective must select exactly the original two Bash code fences and no other actions");

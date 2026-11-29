@@ -1,0 +1,156 @@
+name: Optional local documentation search benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-search-pilot-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'docs:search-pilot')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [qmd, grepai, local-rag]
+    env:
+      CI: "1"
+      DO_NOT_TRACK: "1"
+      HOME: ${{ runner.temp }}/docs-search-home
+      XDG_CONFIG_HOME: ${{ runner.temp }}/docs-search-config
+      XDG_DATA_HOME: ${{ runner.temp }}/docs-search-data
+      XDG_CACHE_HOME: ${{ runner.temp }}/docs-search-cache
+      OLLAMA_MODELS: ${{ runner.temp }}/docs-search-ollama-models
+      OLLAMA_HOST: "127.0.0.1:11434"
+      RAG_DEVICE: cpu
+      RAG_DTYPE: fp32
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.12.1"
+      - name: Prepare owned disposable folders
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "${HOME}" "${XDG_CONFIG_HOME}" "${XDG_DATA_HOME}" "${XDG_CACHE_HOME}" "$RUNNER_TEMP/search-evidence" "$RUNNER_TEMP/search-bin"
+          echo "$RUNNER_TEMP/search-bin" >> "$GITHUB_PATH"
+      - name: Check out the identical pinned public Markdown corpus
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/search-source" "$PWD/corpus"
+          repos=(
+            "agent-teams-ai/engineering-foundation|a1d5f943514bcf1c01fa5190c334bb1224c6b8f3"
+            "777genius/universal-agent-plugins|8a4e4b1dda7ece261765d8c4bdd90de466c94765"
+            "777genius/review-router-ai|ef1d8be52b7a52ba9aef342e390a55620b8ab7df"
+          )
+          for entry in "${repos[@]}"; do
+            name="${entry%%|*}"
+            ref="${entry#*|}"
+            short="${name#*/}"
+            source="$RUNNER_TEMP/search-source/$short"
+            mkdir -p "$source"
+            git -C "$source" init -q
+            git -C "$source" remote add origin "https://github.com/${name}.git"
+            git -C "$source" -c protocol.version=2 fetch --no-tags --depth=1 --filter=blob:none origin "$ref"
+            git -C "$source" sparse-checkout init --cone
+            git -C "$source" sparse-checkout set docs
+            git -C "$source" checkout -q --detach FETCH_HEAD
+            [[ "$(git -C "$source" rev-parse HEAD)" == "$ref" ]]
+            cp -a "$source/docs" "$PWD/corpus/$short/"
+          done
+          node --input-type=module -e '
+            import { readFileSync, statSync } from "node:fs";
+            const rows=readFileSync("docs/research/docs-search-benchmark/questions.jsonl","utf8").trim().split("\n").map(JSON.parse);
+            if (rows.length !== 76) throw Error("Question count changed");
+            for (const q of rows) for (const path of q.gold) {
+              if (!path.match(/^[a-z0-9-]+\/docs\/.+\.md$/)) throw Error("Bad gold path "+path);
+              if (!statSync("corpus/"+path).isFile()) throw Error("Missing gold "+path);
+            }
+          '
+          find corpus -type f -name '*.md' | LC_ALL=C sort > "$RUNNER_TEMP/search-evidence/scope.txt"
+          wc -l "$RUNNER_TEMP/search-evidence/scope.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
+      - name: QMD install and incremental indexing (manual only)
+        if: matrix.engine == 'qmd'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm install --global --ignore-scripts=false @tobilu/qmd@2.9.0
+          qmd --version
+          qmd collection add "$PWD/corpus" --name docs-pilot
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-update.time" qmd update
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-lexical.time" node scripts/docs-search-benchmark.ts run qmd-lexical "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-lexical.jsonl"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-embed.time" qmd embed --max-docs-per-batch 25 --max-batch-mb 32
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl"
+          qmd status > "$RUNNER_TEMP/search-evidence/qmd-status.txt"
+      - name: MCP Local RAG install and incremental indexing (manual only)
+        if: matrix.engine == 'local-rag'
+        shell: bash
+        env:
+          BASE_DIR: ${{ github.workspace }}/corpus
+          DB_PATH: ${{ runner.temp }}/docs-search-rag-index
+          CACHE_DIR: ${{ runner.temp }}/docs-search-rag-cache
+        run: |
+          set -Eeuo pipefail
+          npm install --global --ignore-scripts=false mcp-local-rag@0.23.3
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-sync.time" mcp-local-rag sync "$PWD/corpus"
+          mcp-local-rag status > "$RUNNER_TEMP/search-evidence/rag-status.json"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/local-rag.jsonl"
+      - name: grepai and pinned Ollama CPU setup (manual only)
+        if: matrix.engine == 'grepai'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          archive="grepai_1.2.0_linux_amd64.tar.gz"
+          curl -fsSL --retry 2 --max-time 120 -o "$RUNNER_TEMP/$archive" "https://github.com/yoanbernabeu/grepai/releases/download/v1.2.0/$archive"
+          curl -fsSL --retry 2 --max-time 60 -o "$RUNNER_TEMP/grepai-checksums.txt" "https://github.com/yoanbernabeu/grepai/releases/download/v1.2.0/checksums.txt"
+          (cd "$RUNNER_TEMP" && grep -F "$archive" grepai-checksums.txt | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/search-bin" grepai
+          "$RUNNER_TEMP/search-bin/grepai" --version
+          ollama_asset="ollama-linux-amd64.tar.zst"
+          curl -fsSL --retry 2 --max-time 300 -o "$RUNNER_TEMP/$ollama_asset" "https://github.com/ollama/ollama/releases/download/v0.40.18/$ollama_asset"
+          printf '%s  %s\n' "b82649006cb5b54ed1237fa2d1a26a7f939a4fd03150033759acbff7ff315adf" "$RUNNER_TEMP/$ollama_asset" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/$ollama_asset" -C "$RUNNER_TEMP/search-bin"
+          "$RUNNER_TEMP/search-bin/bin/ollama" serve > "$RUNNER_TEMP/search-evidence/ollama.log" 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version > /dev/null && break || sleep 2; done
+          curl -fsS http://127.0.0.1:11434/api/version > "$RUNNER_TEMP/search-evidence/ollama-version.json"
+          "$RUNNER_TEMP/search-bin/bin/ollama" pull nomic-embed-text
+          "$RUNNER_TEMP/search-bin/bin/ollama" list > "$RUNNER_TEMP/search-evidence/ollama-models.txt"
+      - name: grepai one-shot index and query (no watcher)
+        if: matrix.engine == 'grepai'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd corpus
+          grepai init --yes
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-index.time" grepai index
+          grepai status --no-ui > "$RUNNER_TEMP/search-evidence/grepai-status.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$GITHUB_WORKSPACE/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/grepai.jsonl"
+      - name: Record storage and machine evidence
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          df -h . > "$RUNNER_TEMP/search-evidence/disk.txt"
+          free -h > "$RUNNER_TEMP/search-evidence/memory.txt"
+          du -sh "$RUNNER_TEMP"/docs-search-* >> "$RUNNER_TEMP/search-evidence/storage.txt" 2>&1
+          find "$RUNNER_TEMP/search-evidence" -maxdepth 1 -type f -printf '%f\n' | sort
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: docs-search-pilot-${{ matrix.engine }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/search-evidence/
+          if-no-files-found: error
+          retention-days: 7

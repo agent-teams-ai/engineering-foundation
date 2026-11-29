@@ -11,7 +11,7 @@ export function decodeQuestions(source: string): Question[] {
   const seen = new Set<string>();
   return source.split(/\r?\n/u).filter(Boolean).map(line => {
     const v: unknown = JSON.parse(line);
-    if (!record(v) || typeof v.id !== "string" || !/^[A-Z0-9-]+$/u.test(v.id)
+    if (!record(v) || typeof v.id !== "string" || !/^[A-Za-z0-9-]+$/u.test(v.id)
       || (v.lang !== "en" && v.lang !== "ru") || typeof v.question !== "string"
       || v.question.length < 5 || v.question.length > 500
       || !Array.isArray(v.gold) || !v.gold.every((x: unknown) => typeof x === "string")

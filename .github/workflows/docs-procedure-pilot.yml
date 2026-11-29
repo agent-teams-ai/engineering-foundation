@@ -57,6 +57,21 @@ jobs:
             --test "^docs-runtime-preflight$" \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --allow-unsafe --plain
+      - name: Reject an intentionally wrong documented command
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sed 's#docs/reference/open-source-docs-protocol.md#docs/reference/THIS-FILE-MUST-NOT-EXIST.md#g' docs/reference/optional-docs-runtime-preflight.md > "$RUNNER_TEMP/invalid-docs-procedure.md"
+          if npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
+            --input "$RUNNER_TEMP/invalid-docs-procedure.md" \
+            --allow-unsafe --plain > "$RUNNER_TEMP/negative-docs-procedure.log" 2>&1; then
+            echo "::error::A broken documentation procedure was accepted"
+            exit 1
+          fi
+          grep -E 'FAIL.*docs-runtime-preflight' "$RUNNER_TEMP/negative-docs-procedure.log"
       - name: Assert no browser runtime was downloaded
         shell: bash
         run: |

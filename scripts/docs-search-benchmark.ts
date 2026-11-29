@@ -42,15 +42,19 @@ export function decodeQuestions(source: string): Question[] {
         !v.gold.every((x: unknown) => typeof x === "string") ||
         (v.kind !== "positive" && v.kind !== "negative-unverified") ||
         typeof v.status !== "string"
-      )
+      ) {
         throw new Error("Invalid benchmark question");
-      if (seen.has(v.id)) throw new Error("Duplicate benchmark question");
+      }
+      if (seen.has(v.id)) {
+        throw new Error("Duplicate benchmark question");
+      }
       seen.add(v.id);
       if (
         (v.kind === "positive" && v.gold.length !== 1) ||
         (v.kind === "negative-unverified" && v.gold.length !== 0)
-      )
+      ) {
         throw new Error("Invalid gold cardinality");
+      }
       return {
         id: v.id,
         lang: v.lang,
@@ -64,29 +68,42 @@ export function decodeQuestions(source: string): Question[] {
 function normalize(candidate: string, root: string): string {
   const prefix = "qmd://docs-pilot/";
   const p = candidate.startsWith(prefix) ? candidate.slice(prefix.length) : candidate;
-  if (p.startsWith("qmd://")) throw new Error("Unknown QMD collection");
+  if (p.startsWith("qmd://")) {
+    throw new Error("Unknown QMD collection");
+  }
   const absolute = isAbsolute(p) ? resolve(p) : resolve(root, p);
   const r = relative(root, absolute);
-  if (!r || r === ".." || r.startsWith(".." + sep) || isAbsolute(r))
+  if (!r || r === ".." || r.startsWith(".." + sep) || isAbsolute(r)) {
     throw new Error("Foreign path");
+  }
   const file = r.split(sep).join("/");
-  if (!/^[a-z0-9-]+\/docs\/.+\.md$/u.test(file)) throw new Error("Unrecognized Markdown path");
+  if (!/^[a-z0-9-]+\/docs\/.+\.md$/u.test(file)) {
+    throw new Error("Unrecognized Markdown path");
+  }
   return file;
 }
 export function parseResults(engine: Engine, stdout: string, root: string): string[] {
   const values: unknown = JSON.parse(stdout);
-  if (!Array.isArray(values)) throw new Error("Provider returned non-array");
+  if (!Array.isArray(values)) {
+    throw new Error("Provider returned non-array");
+  }
   const seen = new Set<string>();
   for (const result of values) {
-    if (!record(result)) throw new Error("Invalid result");
+    if (!record(result)) {
+      throw new Error("Invalid result");
+    }
     const p = engine.startsWith("qmd")
       ? result.file
       : engine === "grepai"
         ? result.file_path
         : result.filePath;
-    if (typeof p !== "string") throw new Error("Missing result path");
+    if (typeof p !== "string") {
+      throw new Error("Missing result path");
+    }
     seen.add(normalize(p, root));
-    if (seen.size === 10) break;
+    if (seen.size === 10) {
+      break;
+    }
   }
   return [...seen];
 }
@@ -94,9 +111,12 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
   const positive = questions.filter((q) => q.kind === "positive");
   const byId = new Map<string, Receipt>();
   for (const r of receipts) {
-    if (byId.has(r.id) || !questions.some((q) => q.id === r.id))
+    if (byId.has(r.id) || !questions.some((q) => q.id === r.id)) {
       throw new Error("Duplicate or foreign receipt");
-    if (!Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) throw new Error("Invalid elapsed time");
+    }
+    if (!Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) {
+      throw new Error("Invalid elapsed time");
+    }
     byId.set(r.id, r);
   }
   let complete = 0,
@@ -105,16 +125,22 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
   const latency: number[] = [];
   for (const q of positive) {
     const r = byId.get(q.id);
-    if (!r || r.status !== "ok") continue;
+    if (!r || r.status !== "ok") {
+      continue;
+    }
     complete++;
     latency.push(r.elapsedMs);
     const rank = r.paths.indexOf(q.gold[0]!);
-    if (rank >= 0 && rank < 5) hits++;
-    if (rank >= 0 && rank < 10) reciprocal += 1 / (rank + 1);
+    if (rank >= 0 && rank < 5) {
+      hits++;
+    }
+    if (rank >= 0 && rank < 10) {
+      reciprocal += 1 / (rank + 1);
+    }
   }
   const percentile = (p: number) =>
     latency.length
-      ? ([...latency].sort((a, b) => a - b)[Math.ceil(p * latency.length) - 1] ?? null)
+      ? ([...latency].toSorted((a, b) => a - b)[Math.ceil(p * latency.length) - 1] ?? null)
       : null;
   const full = complete === positive.length && receipts.length === questions.length;
   return {
@@ -159,15 +185,19 @@ async function execute(
   const timeout = setTimeout(() => child.kill("SIGKILL"), 90_000);
   child.stdout.on("data", (part: Buffer) => {
     out += part.toString("utf8");
-    if (out.length > 2_000_000) child.kill("SIGKILL");
+    if (out.length > 2_000_000) {
+      child.kill("SIGKILL");
+    }
   });
   child.stderr.on("data", (part: Buffer) => {
     err += part.toString("utf8");
-    if (err.length > 2_000_000) child.kill("SIGKILL");
+    if (err.length > 2_000_000) {
+      child.kill("SIGKILL");
+    }
   });
-  const code = await new Promise<number>((done) => {
-    child.once("error", () => done(127));
-    child.once("close", (c) => done(c ?? 1));
+  const code = await new Promise<number>((resolve) => {
+    child.once("error", () => resolve(127));
+    child.once("close", (c) => resolve(c ?? 1));
   });
   clearTimeout(timeout);
   return { out, err, code, ms: Math.round(performance.now() - t) };
@@ -176,8 +206,9 @@ async function main() {
   const [mode, arg1, arg2, arg3, arg4] = process.argv.slice(2);
   if (mode === "run") {
     const engines: readonly string[] = ["qmd-lexical", "qmd-hybrid", "grepai", "local-rag"];
-    if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4)
+    if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4) {
       throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT");
+    }
     const engine = arg1 as Engine,
       root = resolve(arg2);
     const questions = decodeQuestions(await readFile(arg3, "utf8"));
@@ -186,7 +217,9 @@ async function main() {
       const { name, args } = commandFor(engine, q.question);
       const result = await execute(name, args, root);
       try {
-        if (result.code !== 0) throw new Error("Exit " + result.code);
+        if (result.code !== 0) {
+          throw new Error("Exit " + result.code);
+        }
         receipts.push({
           id: q.id,
           engine,
@@ -204,14 +237,18 @@ async function main() {
           error: String(e).slice(0, 180) + " " + result.err.slice(-140),
         });
       }
-      if (receipts.length % 10 === 0) console.error(engine, receipts.length, "/", questions.length);
+      if (receipts.length % 10 === 0) {
+        console.error(engine, receipts.length, "/", questions.length);
+      }
     }
     await writeFile(arg4, receipts.map((r) => JSON.stringify(r)).join("\n") + "\n");
     const result = evaluate(questions, receipts);
     console.log(JSON.stringify({ engine, ...result }, null, 2));
     process.exitCode = result.status === "complete" ? 0 : 2;
   } else if (mode === "evaluate") {
-    if (!arg1 || !arg2) throw new Error("Usage: evaluate QUESTIONS RECEIPTS");
+    if (!arg1 || !arg2) {
+      throw new Error("Usage: evaluate QUESTIONS RECEIPTS");
+    }
     const questions = decodeQuestions(await readFile(arg1, "utf8"));
     const receipts = (await readFile(arg2, "utf8"))
       .split(/\r?\n/u)
@@ -220,7 +257,9 @@ async function main() {
     const result = evaluate(questions, receipts);
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.status === "complete" ? 0 : 2;
-  } else throw new Error("Expected run or evaluate");
+  } else {
+    throw new Error("Expected run or evaluate");
+  }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   void main().catch((e) => {

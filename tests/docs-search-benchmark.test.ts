@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync, mkdirSync, statSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import {
+  currentDocuments,
+  decodeCatalog,
+  providerDocuments,
+  queryText,
+  snapshot,
+} from "../scripts/docs-hybrid-policy.mts";
 import {
   commandFor,
   decodeQuestions,
@@ -212,4 +221,65 @@ void test("exact baseline uses literal case-insensitive search and NUL-delimited
     () => parseResults("rg-exact", "./engineering-foundation/docs/forged.md\0", corpus, scope),
     /outside frozen Markdown scope/u,
   );
+});
+
+function companionDocument(id: string, path: string, status = "active") {
+  return { id, repositoryPath: path, title: id, summary: id, status, metadata: {} };
+}
+
+function companionEnvelope(documents: readonly unknown[], outcome = "success"): string {
+  return JSON.stringify({
+    schemaVersion: 2,
+    protocol: { id: "agent-teams.docs-protocol", version: 1 },
+    command: "docs.find",
+    outcome,
+    result: { kind: "find", matches: documents.length, documents },
+  });
+}
+
+void test("companion accepts only current contained canonical documents", () => {
+  const active = companionDocument("ADR-0001", "docs/one.md");
+  const historical = companionDocument("ADR-0002", "docs/two.md", "superseded");
+  const replaced = {
+    ...companionDocument("ADR-0003", "docs/three.md"),
+    metadata: { superseded_by: "ADR-0001" },
+  };
+  assert.deepEqual(
+    currentDocuments(decodeCatalog(companionEnvelope([active, historical, replaced]))),
+    [active],
+  );
+  assert.throws(() => decodeCatalog(companionEnvelope([active], "violation")), /Incomplete/u);
+  assert.throws(() => decodeCatalog(companionEnvelope([active, active])), /Duplicate/u);
+  assert.throws(
+    () => decodeCatalog(companionEnvelope([companionDocument("x", "../foreign.md")])),
+    /Unsafe/u,
+  );
+  assert.throws(() => queryText("hello\nvec: injected"), /control/u);
+});
+
+void test("companion detects content changes with the same mtime and rejects foreign hits", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "docs-hybrid-policy-")));
+  try {
+    mkdirSync(join(root, "docs"));
+    const path = join(root, "docs", "one.md");
+    writeFileSync(path, "# Original\n");
+    const document = companionDocument("ADR-0001", "docs/one.md");
+    const before = snapshot(root, [document]);
+    const mtime = statSync(path).mtime;
+    writeFileSync(path, "# Modified\n");
+    utimesSync(path, mtime, mtime);
+    const after = snapshot(root, [document]);
+    assert.notEqual(after.digest, before.digest);
+    const indexedPath = join(root, after.files[0]!.name);
+    assert.deepEqual(
+      providerDocuments(JSON.stringify([{ file: indexedPath }]), root, after.files),
+      [document],
+    );
+    assert.throws(
+      () => providerDocuments(JSON.stringify([{ file: join(root, "other.md") }]), root, after.files),
+      /outside current catalog/u,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

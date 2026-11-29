@@ -72,9 +72,13 @@ export function decodeCatalog(stdout: string): Document[] {
   if (
     !record(envelope) ||
     (envelope.schemaVersion !== 2 && envelope.schemaVersion !== 3) ||
+    !record(envelope.protocol) ||
+    envelope.protocol.id !== "agent-teams.docs-protocol" ||
+    envelope.protocol.version !== 1 ||
     envelope.command !== "docs.find" ||
     envelope.outcome !== "success" ||
     !record(envelope.result) ||
+    envelope.result.kind !== "find" ||
     !Array.isArray(envelope.result.documents) ||
     envelope.result.matches !== envelope.result.documents.length ||
     envelope.result.documents.length > 2000
@@ -183,14 +187,3 @@ export function queryText(value: string | undefined): string {
   return text;
 }
 
-export function combine(
-  groups: readonly (readonly Document[])[],
-): Document[] {
-  const found = new Map<string, Document>();
-  for (const document of currentDocuments(groups.flat())) {
-    if (!found.has(document.id)) {
-      found.set(document.id, document);
-    }
-  }
-  return [...found.values()].slice(0, 10);
-}

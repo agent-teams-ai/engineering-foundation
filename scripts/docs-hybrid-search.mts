@@ -7,15 +7,15 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
-  combine,
   currentDocuments,
   decodeCatalog,
   hash,
@@ -73,10 +73,10 @@ function catalog(root: string, args: readonly string[] = []): Document[] {
 }
 
 function fast(root: string, query: string): Document[] {
-  return combine([
-    catalog(root, ["--text", query]),
-    catalog(root, ["--text", query, "--fuzzy"]),
-  ]);
+  const literal = currentDocuments(catalog(root, ["--text", query]));
+  const exact = literal.filter((doc) => doc.id.toLowerCase() === query.toLowerCase());
+  return (exact.length > 0 ? exact : literal.length > 0 ? literal :
+    currentDocuments(catalog(root, ["--text", query, "--fuzzy"]))).slice(0, 10);
 }
 
 function ownedDirectory(path: string, create: boolean): string {
@@ -95,6 +95,10 @@ function cacheFor(root: string, create: boolean): string {
   for (const segment of [".cache", "agent-teams-docs-search", hash(root)]) {
     parent = ownedDirectory(join(parent, segment), create);
   }
+  const location = relative(root, parent);
+  if (!isAbsolute(location) && location !== ".." && !location.startsWith(".." + sep)) {
+    throw new Error("Hybrid cache must be outside the consumer worktree");
+  }
   return parent;
 }
 
@@ -104,7 +108,7 @@ function withLock<T>(cache: string, action: () => T): T {
   try {
     return action();
   } finally {
-    rmSync(lock, { recursive: false });
+    rmdirSync(lock);
   }
 }
 
@@ -139,7 +143,9 @@ function readReceipt(cache: string): Receipt {
 function configText(mirror: string, model: string): string {
   return JSON.stringify({
     collections: { [INDEX]: { path: mirror, pattern: "*.md" } },
-    models: { embed: model },
+    // Only the embedding role is invoked. Binding the unused roles to a local file
+    // also prevents an accidental code path from resolving remote model URLs.
+    models: { embed: model, generate: model, rerank: model },
   });
 }
 
@@ -212,6 +218,8 @@ function refresh(root: string, modelPath: string | undefined): unknown {
     qmd(root, cache, ["update"], 120_000);
     qmd(root, cache, ["embed", "--max-docs-per-batch", "25", "--max-batch-mb", "32"], 1_800_000);
     assertIndex(root, cache, source);
+    // QMD can serialize its configuration; keep only the reviewed inert fields.
+    writeFileSync(configPath, configText(mirror, model.model), { mode: 0o600 });
     if (snapshot(root, catalog(root)).digest !== source.digest) {
       throw new Error("Catalog changed during refresh; retry explicitly");
     }
@@ -244,10 +252,23 @@ function hybrid(root: string, query: string): Document[] {
     ) {
       throw new Error("QMD configuration changed; refresh required");
     }
+    if (!lstatSync(join(cache, "index.sqlite")).isFile()) {
+      throw new Error("No complete local index; refresh required");
+    }
+    assertIndex(root, cache, source);
     const result = qmd(
       root,
       cache,
-      ["query", "lex: " + query + "\nvec: " + query, "--no-rerank", "--format", "json", "--full-path", "-n", "20"],
+      [
+        "query",
+        "lex: " + query + "\nvec: " + query,
+        "--no-rerank",
+        "--format",
+        "json",
+        "--full-path",
+        "-n",
+        "20",
+      ],
       30_000,
     );
     const matches = providerDocuments(result, mirror, source.files);
@@ -258,29 +279,44 @@ function hybrid(root: string, query: string): Document[] {
   });
 }
 
+function resultFor(mode: string, documents: readonly Document[], fallback?: string): unknown {
+  return {
+    mode,
+    ...(fallback === undefined ? {} : { fallback }),
+    advisory: true,
+    documents: documents.map(({ id, title, summary, repositoryPath, status }) => ({
+      id, title, summary, repositoryPath, status,
+    })),
+  };
+}
+
 function find(root: string, query: string, useFast: boolean): unknown {
   if (useFast) {
-    return { mode: "fast", documents: fast(root, query) };
+    return resultFor("fast", fast(root, query));
   }
   const exact = currentDocuments(catalog(root)).filter(
     (doc) => doc.id.toLowerCase() === query.toLowerCase() || doc.repositoryPath === query,
   );
   if (exact.length > 0) {
-    return { mode: "exact", documents: exact };
+    return resultFor("exact", exact);
   }
   try {
-    return { mode: "hybrid", documents: hybrid(root, query) };
+    return resultFor("hybrid", hybrid(root, query));
   } catch (error) {
     // Catalog failures are not swallowed: fast() revalidates the live authority.
-    return {
-      mode: "fast",
-      fallback: error instanceof Error ? error.message : "Hybrid unavailable",
-      documents: fast(root, query),
-    };
+    return resultFor(
+      "fast",
+      fast(root, query),
+      error instanceof Error ? error.message : "Hybrid unavailable",
+    );
   }
 }
 
 function main(): void {
+  if (process.argv.slice(2).join(" ") === "--help") {
+    console.log("Usage: find [--fast] QUERY [--root PATH] | refresh --model PATH [--root PATH]");
+    return;
+  }
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: { fast: { type: "boolean" }, root: { type: "string" }, model: { type: "string" } },

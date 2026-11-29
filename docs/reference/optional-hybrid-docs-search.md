@@ -1,0 +1,102 @@
+# Optional hybrid documentation search
+
+Status: consumer-owned companion implementation; qualification and merge are separate.
+This is not a new Docs Protocol package API or MCP method.
+
+## Choose the mode
+
+| Command | Behavior |
+| --- | --- |
+| `find "question"` | Default: QMD lexical + semantic retrieval; exact IDs take priority |
+| `find --fast "question"` | Existing Docs Protocol literal or fuzzy metadata search; no model, cache, or QMD process |
+| `refresh --model PATH` | Explicitly reconcile current source, then incrementally update/embedding-index it |
+| `refresh` | Reuse the previous completed local model receipt |
+
+No watcher, daemon, or automatic download runs when an agent starts. Indexes
+are disposable and worktree-scoped. Hybrid queries use only the local
+EmbeddingGemma model; they do not use an expansion LLM or reranker. A query
+can return `mode: "fast"` and a `fallback` reason if the index is
+not ready, stale, busy, invalid, or unavailable. Do not interpret that as
+hybrid having succeeded.
+
+## Explicit consumer activation
+
+Use an existing, valid portable Docs Protocol consumer (see the
+[installation guide](open-source-docs-protocol.md)). Copy the two reviewed
+companion files, `scripts/docs-hybrid-search.mts` and
+`scripts/docs-hybrid-policy.mts`, together into that repository at the
+same relative paths. Use a reviewed exact revision, not a floating download.
+They are separate from the published core; no profile hooks are introduced.
+
+Install the exact optional QMD version using the project's package manager:
+
+```bash
+npm install --save-dev --save-exact @tobilu/qmd@2.9.0
+# Or: pnpm add --save-dev --save-exact @tobilu/qmd@2.9.0
+```
+
+The companion expects the already installed Docs Protocol and QMD under the
+consumer's node_modules. It invokes the pinned QMD package directly, never
+a floating npx or a binary from an arbitrary checkout.
+
+Download the local embedding model separately, after accepting its model
+terms, from the [official GGUF repository](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF).
+Use revision `0f741b5a6585bd53aeb15cd1372c56f2a0f65e12` and verify its
+SHA-256 `b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63`.
+The approximately 334 MB file can be reused by different worktrees.
+
+Run from the consumer root:
+
+```bash
+node scripts/docs-hybrid-search.mts refresh --model /absolute/path/embeddinggemma-300M-Q8_0.gguf
+node scripts/docs-hybrid-search.mts find "How can an interrupted change be recovered?"
+node scripts/docs-hybrid-search.mts find --fast "ADR-0042"
+```
+
+Later, run `node scripts/docs-hybrid-search.mts refresh` after a batch
+of documentation edits when needed. Do not run it on every save or every
+agent launch. When an index is stale, the default search still works in
+fast mode and reports the reason. An unchanged refresh reuses QMD's native
+vectors. Use the fast mode for constrained machines or exact lookups.
+
+Initial hybrid qualification targets Linux / Node 26. The fast path uses
+the existing installed portable CLI; native Windows/macOS hybrid operation
+must be qualified separately before enabling it there. The companion is
+not a new MCP server and cannot execute any retrieved Markdown.
+
+## Source authority and resources
+
+The index is a disposable copy of **only** the current successful Docs
+Protocol catalog's Markdown, in a cache under the user's home directory,
+separated by the canonical worktree path. Source bytes are fingerprinted
+before and after hybrid lookup; a stale or missing receipt fails back to
+fast search. This bounded read/hash scan costs filesystem I/O and CPU,
+but is not an embedding computation. It is limited to 2,000 documents,
+4 MiB per document and 64 MiB total. The optional provider has one
+cooperative operation lock; a busy cache falls back rather than launching
+another model. It is not a hostile-local-filesystem sandbox.
+
+Results contain canonical IDs, repository paths, status, title and summary
+only. They never return cached snippets as authority. The companion excludes
+explicit superseded/retired/rejected/historical status names and nonempty
+`superseded_by` metadata; other lifecycle semantics remain consumer-owned.
+For historical research use the existing core find with an explicit status.
+Read the original Markdown and check its status before applying a decision.
+An empty result or a semantically similar candidate does not prove absence
+or answer correctness.
+
+An interrupted refresh leaves no valid new receipt. A leftover operation
+lock must not be removed while its process is alive; after verifying no
+operation is running, the operator may remove the disposable cache and
+explicitly rebuild it. Do not remove or edit canonical source files.
+
+## Agent routing
+
+If a consumer explicitly installs this companion, use its default hybrid
+command for ordinary natural-language discovery. Use `--fast` for
+identifier lookups, constrained machines, or when models are unavailable.
+Never trigger refresh automatically just because a document changed;
+report fallback and ask for or schedule a separately authorized refresh.
+Continue to use the existing Docs Protocol authoring, checks, and MCP
+authority contracts. Use [Doc Detective](optional-documentation-verification.md)
+only for uncovered executable documentation procedures.

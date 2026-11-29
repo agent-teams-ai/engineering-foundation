@@ -119,3 +119,5 @@ canonical repository revision recorded in provenance. Report offline use; before
 updating this pin, review upstream delta instead of silently following main.
 `bun run standards:check` enforces this pin in repository checks; missing or drifted retained input rejects.
 <!-- agent-teams:quality-standard:end -->
+
+- If a portable consumer has explicitly installed the [optional hybrid search companion](docs/reference/optional-hybrid-docs-search.md), use its default hybrid `find` for natural-language discovery and `find --fast` for constrained sessions. Do not automatically install models or refresh on every edit; honor fallback reasons and verify current source and status. Existing Docs Protocol commands remain authoritative.

@@ -1,5 +1,5 @@
 {
-  "detectSteps": true,
+  "detectSteps": false,
   "runOn": [
     {
       "platforms": [

@@ -1,23 +1,17 @@
 # Documentation procedure preflight (pilot)
 
-This is a read-only, documentation-origin test of the external Doc Detective adapter, not a replacement for existing Docs Protocol installed CLI/MCP tests.
+This is an optional **read-only, documentation-origin check** of the external Doc Detective adapter. It is not a replacement for Docs Protocol product E2E or for the published quickstart regression.
 
-On a disposable CI host running Node 26, first verify that Node can start:
+An isolated CI host must have Node 26 available before executing any of the documented setup operations:
 
-<!-- test {"testId":"docs-runtime-preflight","detectSteps":true,"runOn":[{"platforms":["linux"]}]} -->
+<!-- test {"testId":"docs-runtime-preflight","detectSteps":false,"runOn":[{"platforms":["linux"]}]} -->
 
-```bash
-node --version
-```
+<!-- step {"description":"Check that the documented Node executable exists","runShell":"node --version"} -->
 
+The official portable Docs Protocol installation guide must exist before agents follow its instructions:
 
-Then verify that the canonical portable Docs Protocol guide is present before consulting its exact-version instructions:
-
-```bash
-test -r docs/reference/open-source-docs-protocol.md
-```
-
+<!-- step {"description":"Require the original installation guide","runShell":"test -r docs/reference/open-source-docs-protocol.md"} -->
 
 <!-- test end -->
 
-This example intentionally never installs a product package, runs a user-supplied command, modifies source files or claims that the full installation guide was retested. Its primary assertion is that Doc Detective extracts two steps from this exact Markdown source and can execute them. More substantial documented procedures require their own reviewed fixtures and explicit admission.
+**The two annotated commands are the sole executable source.** Do not write them again in a second test specification. Explicit comment steps run through Doc Detective's shell-only path without installing a browser. They exercise only this small process-verification fixture, not the real documented installation flow, which already has its own document-derived E2E.

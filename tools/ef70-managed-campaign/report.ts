@@ -56,7 +56,7 @@ if (!existsSync(selected)) {
         after = lstatSync(path, { bigint: true }),
         nameInRoot = relative(selected, path);
       total += content.length;
-      assert(total <= 512 * 1024 * 1024, "Evidence census exceeds total byte bound");
+      assert(total <= 1280 * 1024 * 1024, "Evidence census exceeds total byte bound");
       const metadataUnchangedDuringRead =
         before.dev === after.dev &&
         before.ino === after.ino &&

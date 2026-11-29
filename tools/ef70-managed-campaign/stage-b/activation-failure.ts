@@ -24,6 +24,7 @@ import {
   processTable,
   sample,
   treeState,
+  localTreeState,
   type ProcessSample,
 } from "./activation-observation.ts";
 
@@ -309,9 +310,7 @@ await captureAfter("proofs-after.json", () => {
     originalCompanion: fileState(companionPath, "proofs/original-companion-after.json"),
   };
 });
-await captureAfter("after-local-evidence.json", () =>
-  treeState(join(c.consumer, ".agent-teams-local"), "after-local", true),
-);
+await captureAfter("after-local-evidence.json", () => localTreeState(c.consumer, "after-local"));
 await captureAfter("installation-after.json", () => {
   installedAfter = installedState("after");
   return installedAfter;

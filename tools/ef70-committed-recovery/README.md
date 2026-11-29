@@ -27,7 +27,7 @@ every new TypeScript source and test. Source feedback is not consumer admission.
 
 F comes only from the real EF push `github.sha`.
 C and the target cohort come from the admitted original artifact. The artifact
-must bind the published H2 source `23806f22ae9b1302578aedb7da9b7280f202894e`,
+must bind the published H2 source `01dfa39f2a5fb5abcf9c428e9ecfab30dae35e47`,
 its actual successful preflight, the actual EF run/attempt and complete job/step
 census. Unknown future identities are not synthesized.
 
@@ -103,15 +103,34 @@ sudo/timeout/readlink command to observe a same-UID process's kernel cwd metadat
 The shared helper restricts the hosted repository/ref, canonical root-owned
 binaries, token-free command environment and captured streams. The census binds
 the observation to the same UID, PID and start identity before, after and at final
-classification. The capability flag is removed from product and installation
-child environments.
+classification. The capability flag is removed from consumer command and
+installation environments.
 
 A refused, unavailable, malformed or changing observation retains live unknown
-custody. There is no PID, process-group or age exemption, and all existing
-settlement barriers remain required. The command and stream bounds do not prove a
-hard wall-clock deadline or descendant cleanup. The existing early adoption gate
-runs the shared process and hosted observer regressions before the complete
-changed-source checks; ordinary preflight success remains source feedback only.
+custody. An attempted helper whose custody is uncertain also remains debt after
+the target exits or a later census is empty. The common reader retains the first
+such budget observation for its lifetime and admits no later helpers while that
+debt exists; a fresh failure census cannot erase it. Completed nonzero helper
+refusal does not itself invent uncertain child custody.
+
+The shared observer budget starts before the first reconciliation census. It
+checks a monotonic ten-second admission/settlement budget and at most 32 hosted
+read selections, retaining attempted-helper identity, captured raw streams and
+custody evidence. These checks do not preempt synchronous kernel waits or prove
+a hard wall-clock deadline, descendant cleanup or complete-host visibility.
+There is no PID, process-group or age exemption, and all existing settlement
+barriers remain required.
+
+Failure output derives `observedOwnedRootsSettled` from the same common
+`isProcessCensusSettled` predicate as H2. It requires empty prior/owned/unknown
+process sets, no current helper uncertainty, no budget or retention failure, and
+no retained uncertain helper observation. A failure cannot inspect settled-root
+images or barriers after an empty target census hides an unresolved observer.
+The existing early adoption gate preserves its original regression files and
+adds the shared H1 and H2 reconciliation regressions before the complete
+changed-source checks. The separate eight recovery admission/intake cases and
+all nine independently named source gates remain required. Ordinary preflight
+success remains source feedback only.
 
 ## Final caller and result boundary
 

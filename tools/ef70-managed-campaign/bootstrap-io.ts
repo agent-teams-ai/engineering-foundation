@@ -15,6 +15,14 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as wait } from "node:timers/promises";
+import { observeGet, type ObservationBudget } from "./observation-transport.ts";
+import {
+  admitAuthoritySelection,
+  assertCurrentAuthority,
+  parseAuthorityRevision,
+  type AuthoritySelection,
+} from "./authority-selection.ts";
 import {
   initializeCampaignRoots,
   observationChildEnvironment,
@@ -42,6 +50,7 @@ export interface BootstrapResult {
   readonly environment: Readonly<Record<string, string>>;
   readonly sourceRevision: string;
   readonly authorityRevision: string;
+  readonly authorityTree: string;
   readonly sourceTree: string;
   readonly sourceOwner: Row;
   readonly controllerArchivesVerification: readonly Row[];
@@ -56,8 +65,7 @@ export interface BootstrapResult {
 }
 export const sourceRevision = "8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c";
 export const sourceTree = "026e5c38b568e4a0ff9aa3487f996671accc303a";
-export const authorityRevision = "283c9b8d79580b48be5b1b8d6a94a09b9543185b";
-export const authorityTree = "b835f11c1433c562d3575e7d351697d4cc44f572";
+export const authorityRevision = parseAuthorityRevision(process.env["EF70_AUTHORITY_REVISION"]);
 export const sourceOrigin = "https://github.com/agent-teams-ai/extension-foundation.git";
 export const authorityOrigin = "https://github.com/agent-teams-ai/.github.git";
 export const cohort = "docs-2026-11-27-stable35";
@@ -70,6 +78,7 @@ export const fixtures = join(toolsRoot, "fixtures");
 export const roots = initializeCampaignRoots();
 export const rawRoot = join(roots.evidenceRoot, "bootstrap");
 mkdirSync(rawRoot, { mode: 0o700 });
+const observationBudget: ObservationBudget = { remainingWaitMs: 68 * 60_000 };
 let commandIndex = 0;
 export const selectedEnvironment: Record<string, string> = {};
 export const frozen = [
@@ -187,38 +196,36 @@ export async function fetchObserved(
   maximum = 8 * 1024 * 1024,
 ): Promise<Buffer> {
   const parsed = new URL(url);
-  assert(parsed.protocol === "https:" && !parsed.username && !parsed.password);
-  assert(
-    parsed.origin === "https://registry.npmjs.org" ||
-      (parsed.origin === "https://api.github.com" &&
-        parsed.pathname.startsWith("/repos/agent-teams-ai/")),
+  return observeGet(
+    { url: parsed, headers: observationHeaders(parsed), label, maximum },
+    observationBudget,
+    {
+      request: fetch,
+      now: Date.now,
+      wait: async (milliseconds) => {
+        await wait(milliseconds);
+        console.log(
+          "EF70 bootstrap observation: waited " +
+            milliseconds +
+            " ms for the recorded provider backoff.",
+        );
+      },
+      capture: (bytes, observation) => {
+        const stem = observation.successful ? label : label + "-attempt-" + observation.attempt;
+        retain(stem + ".raw", bytes);
+        record(stem + "-transport", { ...observation, sha256: sha256(bytes) });
+      },
+      captureWait: (observation) => {
+        record(label + "-attempt-" + observation.attempt + "-wait", observation);
+        console.log(
+          "EF70 bootstrap observation: " +
+            label +
+            " response retained; waiting until " +
+            observation.notBefore,
+        );
+      },
+    },
   );
-  const response = await fetch(parsed, {
-    headers: observationHeaders(parsed),
-    redirect: "error",
-    signal: AbortSignal.timeout(60_000),
-  });
-  assert(
-    response.ok && response.body !== null,
-    "Observation failed: " + label + " HTTP " + response.status,
-  );
-  const chunks: Uint8Array[] = [];
-  let count = 0;
-  for await (const chunk of response.body) {
-    count += chunk.byteLength;
-    assert(count <= maximum, "Observation exceeds explicit size bound: " + label);
-    chunks.push(chunk);
-  }
-  const bytes = Buffer.concat(chunks);
-  retain(label + ".raw", bytes);
-  record(label + "-transport", {
-    url: parsed.href,
-    observedAt: new Date().toISOString(),
-    bytes: bytes.length,
-    sha256: sha256(bytes),
-    status: response.status,
-  });
-  return bytes;
 }
 export async function github(path: string, label: string): Promise<Row> {
   return row(
@@ -232,8 +239,25 @@ export async function github(path: string, label: string): Promise<Row> {
 }
 export async function assertAuthority(label: string): Promise<void> {
   const branch = await github(".github/branches/main", label);
-  assert.equal(branch["protected"], true);
-  assert.equal(row(branch["commit"], "Current protected authority")["sha"], authorityRevision);
+  assertCurrentAuthority(authorityRevision, branch);
+}
+export async function selectAuthority(): Promise<AuthoritySelection> {
+  const branch = await github(".github/branches/main", "authority-before");
+  assertCurrentAuthority(authorityRevision, branch);
+  const commit = await github(
+    ".github/git/commits/" + authorityRevision,
+    "authority-selected-commit",
+  );
+  const authority = admitAuthoritySelection(authorityRevision, branch, commit);
+  record("authority-selection", {
+    ...authority,
+    origin: authorityOrigin,
+    currentBranch: selected(join(rawRoot, "authority-before.raw")),
+    immutableCommit: selected(join(rawRoot, "authority-selected-commit.raw")),
+    scope:
+      "Explicit immutable input admitted against protected Central main; fixed for this execution, never rebound.",
+  });
+  return authority;
 }
 export function clone(
   label: string,

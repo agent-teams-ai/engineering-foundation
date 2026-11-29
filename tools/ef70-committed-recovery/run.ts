@@ -11,7 +11,12 @@ import {
   prepareController,
 } from "../ef70-managed-adoption/prerequisites.ts";
 import { createProofContext, assertInstalledTarget } from "../ef70-managed-adoption/proofs.ts";
-import { processCensus, publicBarrier, retainedDebt } from "../ef70-managed-adoption/processes.ts";
+import {
+  isProcessCensusSettled,
+  processCensus,
+  publicBarrier,
+  retainedDebt,
+} from "../ef70-managed-adoption/processes.ts";
 import { configuration } from "./configuration.ts";
 import { inspectArchive } from "./artifact-intake.ts";
 import {
@@ -33,8 +38,7 @@ async function captureFailure(
   const c = evidence.config;
   const census = processCensus([c.consumer, c.roots.root]);
   evidence.record("failure-process-census", census);
-  const settled =
-    census.livePrior.length === 0 && census.ownedCwd.length === 0 && census.unknown.length === 0;
+  const settled = isProcessCensusSettled(census);
   if (settled) {
     evidence.record("failure-images", inventory(c.consumer));
     evidence.record("failure-debt", retainedDebt(evidence));

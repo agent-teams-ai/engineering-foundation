@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+### Minor Changes
+
+- [#496](https://github.com/agent-teams-ai/engineering-foundation/pull/496) [`d45d860`](https://github.com/agent-teams-ai/engineering-foundation/commit/d45d860e9faf854f7d611439807976da6b51f0a3) Thanks [@777genius](https://github.com/777genius)! - Preserve declared consumer Node compatibility during retained generation2-to3
+  upgrades. Strict frozen source preparation now proves the original Node24
+  installation before publication, and strict target installation validates the
+  preserved declaration under the selected Node26 runtime. Incompatible declared
+  ranges refuse before consumer mutation instead of being silently replaced.
+
+### Patch Changes
+
+- Updated dependencies [[`a529023`](https://github.com/agent-teams-ai/engineering-foundation/commit/a529023b50c7714e249056bb1b518c5143c788c1)]:
+  - @agent-teams/docs-protocol@0.7.0
+
 ## 0.8.0
 
 ### Minor Changes

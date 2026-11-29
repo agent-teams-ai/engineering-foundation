@@ -15,7 +15,7 @@ import {
   prepareTargetCache,
   type Prerequisites,
 } from "./prerequisites.ts";
-import { processCensus, publicBarrier, retainedDebt } from "./processes.ts";
+import { isProcessCensusSettled, processCensus, publicBarrier, retainedDebt } from "./processes.ts";
 import { executeTransition } from "./transition.ts";
 
 function selectedEnvironment(config: AdoptionConfig): Row {
@@ -44,8 +44,7 @@ async function failureObservation(
   const c = evidence.config;
   const census = processCensus([c.consumer, c.roots.root]);
   evidence.record("failure-process-census", census);
-  const settled =
-    census.livePrior.length === 0 && census.ownedCwd.length === 0 && census.unknown.length === 0;
+  const settled = isProcessCensusSettled(census);
   if (settled) {
     evidence.record("failure-observed-source-images", inventory(c.consumer));
     evidence.record("failure-retained-debt", retainedDebt(evidence));

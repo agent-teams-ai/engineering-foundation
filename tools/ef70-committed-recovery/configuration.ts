@@ -10,7 +10,7 @@ import {
 import { type AdoptionConfig, gitSha } from "../ef70-managed-adoption/configuration.ts";
 import { absolute, regularImage, siblingRoots, text } from "../ef70-managed-adoption/files.ts";
 
-export const adoptionHarness = "23806f22ae9b1302578aedb7da9b7280f202894e";
+export const adoptionHarness = "01dfa39f2a5fb5abcf9c428e9ecfab30dae35e47";
 export const consumerBranch = "docs/coordinated-module-foundation-20261126";
 export interface ArtifactSelection {
   readonly runId: string;

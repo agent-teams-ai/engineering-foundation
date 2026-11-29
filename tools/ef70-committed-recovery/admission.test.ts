@@ -28,7 +28,7 @@ const expectedSteps = [
   "Check canonical adoption admission and failure contracts",
   "Check committed recovery admission and intake contracts",
 ];
-const h2 = "23806f22ae9b1302578aedb7da9b7280f202894e";
+const h2 = "01dfa39f2a5fb5abcf9c428e9ecfab30dae35e47";
 test("actual caller binds the checkout and historical/current input tuples independently", () => {
   const originalFields = {
     harness_revision: h2,

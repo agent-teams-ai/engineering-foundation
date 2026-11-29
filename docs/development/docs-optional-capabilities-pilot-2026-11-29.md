@@ -1,6 +1,6 @@
 # Optional documentation capabilities — plan-first pilot (2026-11-29)
 
-Status: plan-only proposal. **Not** an implemented default or package feature. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Base `a1d5f943514bcf1c01fa5190c334bb1224c6b8f3`.
+Status: P5 consumer-owned optional companion is implemented in PR #504, but is not merged, published, or auto-installed. P6 below is a plan amendment, not yet implemented. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Current base `9d4707635b313dac9806b5fb195f048893c6ee5a`.
 
 ## Outcome
 
@@ -251,3 +251,89 @@ optional workflow; heavy jobs still run only for the explicit label/dispatch.
 Critique: one descriptor helper, no new dependency or generic filesystem
 framework; no suppression of findings; retain identical unchanged projection
 bytes and mtimes; test failure without any external model in fast mode.
+
+
+### P5 final exact-head qualification checkpoint
+
+On exact HEAD `585a17de6e7794099961716480c113d9e85b7466` and base
+`9d4707635b313dac9806b5fb195f048893c6ee5a`, the installed companion E2E
+([46317186692](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46317186692)),
+Doc Detective ([46318635452](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46318635452)),
+CodeQL and PR Feedback passed. The complete 35-job native matrix
+([46317193881](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46317193881))
+passed, including Linux, Windows and macOS package/aggregate gates. Independent
+review remains incomplete: ReviewRouter's only configured provider returned
+HTTP 503 and Cubic's quota is exhausted. No approval or merge is implied.
+
+## P6 — macOS-native hybrid and multilingual path correctness (2026-11-30)
+
+### Reason and decision
+
+The P5 companion was deliberately restricted to Linux because only Linux had
+been qualified. This leaves the user's macOS agent sessions permanently on
+fast fallback, despite QMD 2.9.0 publishing native `sqlite-vec` dependencies
+for Darwin arm64 and x64 and documenting Homebrew SQLite as its macOS
+requirement. Also, the P5 catalog path validator and projection filename
+validator accepted ASCII only; one Markdown path containing spaces or Unicode
+would fail the whole hybrid snapshot. Both are real product gaps, not cosmetic.
+
+Extend the same QMD-backed companion to Linux and macOS (Apple Silicon and
+Intel), not a fork. Keep Windows on explicit fast fallback until its native
+filesystem and QMD package lifecycle are independently qualified. On macOS,
+install/use Homebrew SQLite and let QMD select its available local hardware
+backend (Metal when available, CPU otherwise). Keep query expansion and
+reranking disabled: lexical + vector retrieval is the measured hybrid path;
+fast mode continues to bypass QMD, models and the index entirely.
+
+### Scope
+
+- Replace the Linux-only runtime guard with a Linux/Darwin allowlist.
+- Add exact E2E matrix entries for `macos-15` arm64 and `macos-15-intel` x64,
+  alongside the existing Linux qualification. Use the same installed Docs
+  Protocol 0.6.2, QMD 2.9.0, pinned GGUF SHA-256, disposable consumer and
+  complete add/edit/same-mtime/rename/delete/retired/busy-cache lifecycle.
+- Install Homebrew SQLite on macOS and pass its library directory to the QMD
+  child process. Enable QMD's automatic local accelerator selection; do not
+  introduce a daemon or persist a model process.
+- Accept valid relative Markdown paths containing spaces and Unicode while
+  still rejecting absolute paths, drive prefixes, backslashes, empty/dot/
+  dot-dot segments, control characters and oversized paths. Use hash-only
+  ASCII filenames in the disposable QMD projection, so original source names
+  never become provider filesystem names. Normalize filesystem comparisons
+  on Darwin to handle APFS Unicode normalization without accepting symlinks.
+- Add deterministic tests for Unicode/space paths, projection mapping and
+  traversal rejection, plus a real installed QMD fixture containing a
+  non-ASCII Markdown filename. Preserve content hashing and descriptor-based
+  source verification.
+- Update the agent guide and operational docs: hybrid by default on qualified
+  Linux/macOS; fast on Windows or constrained sessions; explicit refresh only.
+  Record actual per-architecture runtime and RSS; do not promise laptop numbers
+  from GitHub runner measurements.
+- No change to Docs Protocol schemas, MCP wire contracts, package versions,
+  provider fork, automatic installation, watchers, or production dependencies.
+
+### Seven P6 critique rounds before implementation
+
+1. **Upstream-first:** QMD 2.9.0 already supplies Darwin arm64/x64 native
+   packages; no fork and no second vector engine.
+2. **Platform evidence:** qualify both GitHub-hosted macOS architectures and
+   existing Linux; Windows remains an explicit, honest fast fallback.
+3. **Hardware/resource:** allow QMD auto acceleration on macOS, keep
+   `QMD_EMBED_PARALLELISM=1`, no reranker/query expansion, no background
+   process; fast mode starts no QMD process.
+4. **Multilingual paths:** permit Unicode and spaces in canonical source
+   paths, but project them to deterministic SHA-256 filenames. Normalize only
+   Darwin filesystem comparisons; never weaken traversal/symlink checks.
+5. **Freshness/security:** retain same-mtime content hashing, descriptor reads,
+   atomic projection publication, exact current catalog joins and fallback on
+   changed sources.
+6. **DRY/architecture:** reuse the same installed companion, policy helper,
+   workflow matrix and QMD CLI. No platform-specific second search adapter or
+   core Docs Protocol change.
+7. **Qualification/docs:** test real native packages, model digest, add/edit/
+   rename/delete and Unicode filename; record memory/time by OS/architecture;
+   update documented support only after green exact-head E2E.
+
+Estimate: 60–120 source/test/workflow LOC, complexity 4/10, expected
+reliability 8/10, confidence 6/10 until both macOS jobs pass. P6 does not
+remove the independent-review or canonical owner-merge requirements.

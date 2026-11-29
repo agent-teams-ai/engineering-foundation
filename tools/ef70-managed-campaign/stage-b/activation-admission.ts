@@ -1,7 +1,9 @@
 import { assertOwnedCasePath, observationChildEnvironment } from "../owned-root.ts";
-import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { hostedCwd } from "../hosted-cwd.ts";
 import { resolveInstalledPublicKernel } from "../installed-public-kernel.ts";
+import { assertActivationProcesses } from "./activation-process-admission.ts";
 import {
   array,
   command,
@@ -30,7 +32,6 @@ import {
   sourceRevision,
 } from "./context.ts";
 import {
-  absent,
   backupNames,
   external,
   fileState,
@@ -221,65 +222,16 @@ function assertPriorProcesses(
     "observed cold descendants",
   ).map((value) => object(value, "observed cold process"));
   const coldOwner = object(coldValue["controller"], "actual cold controller");
-  if (
-    !priorProcesses.some(
-      (value) => value["pid"] === coldOwner["pid"] && value["start"] === coldOwner["start"],
-    )
-  ) {
-    throw new Error("Cold process capture does not bind its actual owner.");
-  }
-  const priorRecheck = priorProcesses.map((prior) => {
-    const pid = prior["pid"];
-    if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid < 1) {
-      throw new Error("Invalid actual prior PID.");
-    }
-    const current = identity(pid) ?? null;
-    if (current?.start === prior["start"]) {
-      throw new Error("An observed prior process remains; owner reconciliation is required.");
-    }
-    return { prior, current };
-  });
-  const effectiveUID = process.geteuid?.();
-  if (typeof effectiveUID !== "number") {
-    throw new Error("A real Linux effective UID is required.");
-  }
-  const freshCwdCensus: JsonRecord[] = [];
-  let foreignUIDCount = 0;
-  for (const entry of processTable()) {
-    try {
-      const status = readFileSync("/proc/" + entry.pid + "/status", "utf8");
-      const uid = /^Uid:\s+[0-9]+\s+([0-9]+)\s+[0-9]+\s+[0-9]+\s*$/mu.exec(status);
-      if (!uid) {
-        throw new Error("Process effective UID could not be observed.");
-      }
-      if (Number(uid[1]) !== effectiveUID) {
-        foreignUIDCount += 1;
-        continue;
-      }
-      const cwd = realpathSync("/proc/" + entry.pid + "/cwd");
-      if (identity(entry.pid)?.start !== entry.start) {
-        continue;
-      }
-      if (cwd === c.consumer || cwd.startsWith(c.consumer + sep)) {
-        throw new Error(
-          "A process still uses this disposable consumer; reconcile it before the case.",
-        );
-      }
-      freshCwdCensus.push({ pid: entry.pid, start: entry.start, effectiveUID, cwd });
-    } catch (error) {
-      if (!absent(error)) {
-        throw error;
-      }
-    }
-  }
-  jsonEvidence("prior-process-recheck.json", {
-    exhaustive: false,
-    priorRecheck,
-    freshCwdCensus,
-    effectiveUID,
-    foreignUIDCount,
-    boundary:
-      "Previously attributed identities are checked without an access-error exception. The additional fresh cwd census is limited to this effective UID; no whole-host or detached-tree termination claim.",
+  assertActivationProcesses(c.consumer, priorProcesses, coldOwner, {
+    effectiveUID: process.geteuid?.(),
+    table: processTable,
+    identity,
+    status: (pid) => readFileSync("/proc/" + pid + "/status", "utf8"),
+    realpathCwd: (pid) => realpathSync("/proc/" + pid + "/cwd"),
+    readlinkCwd: (pid) => readlinkSync("/proc/" + pid + "/cwd"),
+    hostedCwd: (pid, beforeCommand) => hostedCwd(pid, undefined, beforeCommand),
+    now: () => performance.now(),
+    record: jsonEvidence,
   });
 }
 

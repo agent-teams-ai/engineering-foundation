@@ -334,7 +334,7 @@ test(
         command: "powershell.exe",
         args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
         cwd: root,
-        timeoutMs: 5_000,
+        timeoutMs: PROCESS_DEADLINE_MS,
       });
       const reported = await waitForPidFile(pidPath);
       processes = [reported.parent, reported.child];

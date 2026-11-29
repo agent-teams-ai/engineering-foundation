@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+} from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Document {
@@ -110,32 +118,50 @@ export function currentDocuments(documents: readonly Document[]): Document[] {
   );
 }
 
+/** Read only a bounded regular file, without following its final symlink. */
+export function readRegular(path: string, limit: number): Buffer {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size > limit) {
+      throw new Error("Nonregular or oversized file");
+    }
+    const bytes = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = readSync(fd, bytes, offset, bytes.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    const after = fstatSync(fd);
+    if (
+      offset !== stat.size ||
+      after.size !== stat.size ||
+      after.mtimeMs !== stat.mtimeMs ||
+      after.ctimeMs !== stat.ctimeMs
+    ) {
+      throw new Error("File changed during read");
+    }
+    const current = lstatSync(path);
+    if (current.ino !== stat.ino || current.dev !== stat.dev || !current.isFile()) {
+      throw new Error("File replaced during read");
+    }
+    return bytes.subarray(0, offset);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function checkedSource(root: string, path: string): Buffer {
   const expected = join(root, path);
   const actual = realpathSync(expected);
   const location = relative(root, actual);
-  const stat = lstatSync(expected);
-  if (
-    actual !== expected ||
-    isAbsolute(location) ||
-    location.startsWith(".." + sep) ||
-    !stat.isFile() ||
-    stat.size > 4 * 1024 * 1024
-  ) {
-    throw new Error("Uncontained or oversized Markdown source");
+  if (actual !== expected || isAbsolute(location) || location.startsWith(".." + sep)) {
+    throw new Error("Uncontained Markdown source");
   }
-  const bytes = readFileSync(expected);
-  const after = lstatSync(expected);
-  if (
-    !after.isFile() ||
-    after.ino !== stat.ino ||
-    after.dev !== stat.dev ||
-    after.mtimeMs !== stat.mtimeMs ||
-    after.ctimeMs !== stat.ctimeMs ||
-    bytes.length !== stat.size ||
-    bytes.length > 4 * 1024 * 1024
-  ) {
-    throw new Error("Source changed during read");
+  const bytes = readRegular(expected, 4 * 1024 * 1024);
+  if (realpathSync(expected) !== expected) {
+    throw new Error("Markdown source moved during read");
   }
   return bytes;
 }
@@ -229,12 +255,28 @@ export function modelReceipt(path: string): ModelReceipt {
 
 export function verifyModel(model: ModelReceipt): void {
   const digest = createHash("sha256");
-  const fd = openSync(model.model, "r");
+  const fd = openSync(
+    model.model,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
   try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.size !== MODEL_BYTES || stat.mtimeMs !== model.mtime) {
+      throw new Error("Local embedding model changed");
+    }
     const block = Buffer.allocUnsafe(1024 * 1024);
+    let total = 0;
     let read: number;
     while ((read = readSync(fd, block)) > 0) {
+      total += read;
+      if (total > MODEL_BYTES) {
+        throw new Error("Local embedding model grew during verification");
+      }
       digest.update(block.subarray(0, read));
+    }
+    const after = fstatSync(fd);
+    if (total !== MODEL_BYTES || after.ctimeMs !== stat.ctimeMs) {
+      throw new Error("Local embedding model changed during verification");
     }
   } finally {
     closeSync(fd);

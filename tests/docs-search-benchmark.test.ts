@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join, resolve } from "node:path";
 import {
+  closeSync,
+  fstatSync,
+  ftruncateSync,
+  futimesSync,
   mkdtempSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
   mkdirSync,
-  statSync,
+  openSync,
   realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import {
@@ -16,6 +21,7 @@ import {
   decodeCatalog,
   providerDocuments,
   queryText,
+  readRegular,
   snapshot,
 } from "../scripts/docs-hybrid-policy.mts";
 import {
@@ -273,9 +279,16 @@ void test("companion detects content changes with the same mtime and rejects for
     writeFileSync(path, "# Original\n");
     const document = companionDocument("ADR-0001", "docs/one.md");
     const before = snapshot(root, [document]);
-    const mtime = statSync(path).mtime;
-    writeFileSync(path, "# Modified\n");
-    utimesSync(path, mtime, mtime);
+    const fd = openSync(path, "r+");
+    try {
+      const mtime = fstatSync(fd).mtime;
+      const bytes = Buffer.from("# Modified\n");
+      assert.equal(writeSync(fd, bytes, 0, bytes.length, 0), bytes.length);
+      ftruncateSync(fd, bytes.length);
+      futimesSync(fd, mtime, mtime);
+    } finally {
+      closeSync(fd);
+    }
     const after = snapshot(root, [document]);
     assert.notEqual(after.digest, before.digest);
     const mirror = join(root, "sources");
@@ -306,6 +319,23 @@ void test("companion detects content changes with the same mtime and rejects for
         ),
       /Invalid QMD/u,
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("bounded descriptor reads reject oversized and symlinked cache files", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "docs-hybrid-read-")));
+  try {
+    const source = join(root, "source.md");
+    writeFileSync(source, "test");
+    assert.equal(readRegular(source, 4).toString(), "test");
+    assert.throws(() => readRegular(source, 3), /oversized/u);
+    if (process.platform === "linux") {
+      const link = join(root, "link.md");
+      symlinkSync(source, link);
+      assert.throws(() => readRegular(link, 4));
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

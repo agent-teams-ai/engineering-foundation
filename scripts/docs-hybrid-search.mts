@@ -1,18 +1,19 @@
 // Consumer-owned companion. No external process is launched by the portable SDK.
 import { spawnSync } from "node:child_process";
 import {
-  existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -24,6 +25,7 @@ import {
   type ModelReceipt,
   providerDocuments,
   queryText,
+  readRegular,
   record,
   snapshot,
   type Document,
@@ -95,8 +97,8 @@ function fast(root: string, query: string): Document[] {
 }
 
 function ownedDirectory(path: string, create: boolean): string {
-  if (create && !existsSync(path)) {
-    mkdirSync(path, { mode: 0o700 });
+  if (create) {
+    mkdirSync(path, { mode: 0o700, recursive: true });
   }
   const stat = lstatSync(path);
   if (!stat.isDirectory() || realpathSync(path) !== path) {
@@ -129,10 +131,7 @@ function withLock<T>(cache: string, action: () => T): T {
 
 function readReceipt(cache: string): Receipt {
   const path = join(cache, "receipt.json");
-  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error("No completed index receipt");
-  }
-  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+  const value: unknown = JSON.parse(readRegular(path, 8192).toString("utf8"));
   if (
     !record(value) ||
     typeof value.digest !== "string" ||
@@ -178,6 +177,26 @@ function assertOwnedFile(path: string): void {
   }
 }
 
+function publishFile(path: string, bytes: Buffer | string): void {
+  const temporary = mkdtempSync(join(dirname(path), ".publish-"));
+  try {
+    const staged = join(temporary, "file");
+    writeFileSync(staged, bytes, { flag: "wx", mode: 0o600 });
+    renameSync(staged, path);
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+function existingProjection(path: string): Buffer | undefined {
+  try {
+    return readRegular(path, 4 * 1024 * 1024);
+  } catch (error) {
+    if (record(error) && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 function synchronize(mirror: string, source: Snapshot): void {
   const wanted = new Set(source.files.map((f) => f.name));
   for (const entry of readdirSync(mirror, { withFileTypes: true })) {
@@ -190,8 +209,8 @@ function synchronize(mirror: string, source: Snapshot): void {
   }
   for (const file of source.files) {
     const path = join(mirror, file.name);
-    if (!existsSync(path) || !readFileSync(path).equals(file.bytes)) {
-      writeFileSync(path, file.bytes, { mode: 0o600 });
+    if (!existingProjection(path)?.equals(file.bytes)) {
+      publishFile(path, file.bytes);
     }
   }
 }
@@ -238,16 +257,16 @@ function refresh(root: string, modelPath: string | undefined): unknown {
     for (const file of ["index.sqlite", "index.sqlite-wal", "index.sqlite-shm"]) {
       assertOwnedFile(join(cache, file));
     }
-    writeFileSync(configPath, configText(mirror, model.model), { mode: 0o600 });
+    publishFile(configPath, configText(mirror, model.model));
     qmd(root, cache, ["update"], 120_000);
     qmd(root, cache, ["embed", "--max-docs-per-batch", "25", "--max-batch-mb", "32"], 1_800_000);
     assertIndex(root, cache, source);
     // QMD can serialize its configuration; keep only the reviewed inert fields.
-    writeFileSync(configPath, configText(mirror, model.model), { mode: 0o600 });
+    publishFile(configPath, configText(mirror, model.model));
     if (snapshot(root, catalog(root)).digest !== source.digest) {
       throw new Error("Catalog changed during refresh; retry explicitly");
     }
-    writeFileSync(receipt, JSON.stringify({ digest: source.digest, ...model }), { mode: 0o600 });
+    publishFile(receipt, JSON.stringify({ digest: source.digest, ...model }));
     return { status: "ready", indexed: source.files.length, digest: source.digest };
   });
 }
@@ -275,8 +294,7 @@ function hybrid(root: string, query: string, documents: readonly Document[]): Do
     const config = ownedDirectory(join(cache, "config"), false);
     const configPath = join(config, INDEX + ".yml");
     if (
-      !lstatSync(configPath).isFile() ||
-      readFileSync(configPath, "utf8") !== configText(mirror, receipt.model)
+      readRegular(configPath, 8192).toString("utf8") !== configText(mirror, receipt.model)
     ) {
       throw new Error("QMD configuration changed; refresh required");
     }
@@ -285,6 +303,11 @@ function hybrid(root: string, query: string, documents: readonly Document[]): Do
     }
     if (!lstatSync(join(cache, "index.sqlite")).isFile()) {
       throw new Error("No complete local index; refresh required");
+    }
+    for (const file of source.files) {
+      if (!existingProjection(join(mirror, file.name))?.equals(file.bytes)) {
+        throw new Error("Index projection changed; refresh required");
+      }
     }
     assertIndex(root, cache, source);
     const result = qmd(

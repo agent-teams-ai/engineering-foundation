@@ -80,7 +80,7 @@ fast search. This bounded read/hash scan costs filesystem I/O and CPU,
 but is not an embedding computation. It is limited to 2,000 documents,
 4 MiB per document and 64 MiB total. The optional provider has one
 cooperative operation lock; a busy cache falls back rather than launching
-another model. It is not a hostile-local-filesystem sandbox.
+another model. Reads of source and cache files use bounded regular-file descriptors; projection, configuration and receipt updates are published atomically. A corrupted projection produces fast fallback until an explicit refresh repairs it. It is not a hostile-local-filesystem sandbox.
 
 Results contain canonical IDs, repository paths, status, title and summary
 only. They never return cached snippets as authority. The companion excludes

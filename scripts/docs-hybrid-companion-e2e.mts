@@ -2,9 +2,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  closeSync,
   cpSync,
   existsSync,
+  fstatSync,
+  ftruncateSync,
+  futimesSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -13,8 +18,8 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  utimesSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -178,9 +183,18 @@ function testRefresh(model: string): void {
     times,
   );
   const source = join(root, docPath);
-  const previousTime = statSync(source).mtime;
-  writeFileSync(source, readFileSync(source, "utf8").replace("durable journal", "amber glacier"));
-  utimesSync(source, previousTime, previousTime);
+  const fd = openSync(source, "r+");
+  try {
+    const previousTime = fstatSync(fd).mtime;
+    const bytes = Buffer.from(
+      readFileSync(fd, "utf8").replace("durable journal", "amber glacier"),
+    );
+    assert.equal(writeSync(fd, bytes, 0, bytes.length, 0), bytes.length);
+    ftruncateSync(fd, bytes.length);
+    futimesSync(fd, previousTime, previousTime);
+  } finally {
+    closeSync(fd);
+  }
   const stale = result(["find", "amber glacier"]);
   assertMode(stale, "fast", docPath, true);
   assert.match(String(stale.fallback), /stale/u);
@@ -211,6 +225,13 @@ function testIsolation(model: string): void {
   } finally {
     writeFileSync(config, reviewed);
   }
+  const projected = join(cache, "sources", readdirSync(join(cache, "sources"))[0]!);
+  writeFileSync(projected, "corrupted disposable projection");
+  const damaged = result(["find", "amber glacier"]);
+  assertMode(damaged, "fast", docPath, true);
+  assert.match(String(damaged.fallback), /projection changed/u);
+  assertRefresh();
+  assertMode(result(["find", "amber glacier"]), "hybrid", docPath);
   const second = root + "-other-worktree";
   cpSync(root, second, {
     recursive: true,

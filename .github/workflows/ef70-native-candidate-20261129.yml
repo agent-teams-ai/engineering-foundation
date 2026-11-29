@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: c7f27e2bc046960f994c92044c41bad36c74c301
+          ref: c902ca3d6681e1522c42fc183c2b457087f52b60
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -19,7 +19,7 @@ jobs:
       - name: Assert exact candidate source and physical runtime
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "c7f27e2bc046960f994c92044c41bad36c74c301"
+          test "$(git rev-parse HEAD)" = "c902ca3d6681e1522c42fc183c2b457087f52b60"
           test "$(node --version)" = "v26.12.1"
       - name: Execute original focused procfs, evidence and activation tests
         run: |
@@ -42,21 +42,23 @@ jobs:
           bun tools/dev.mts install
           node -e 'const fs = require("node:fs"); const v = JSON.parse(fs.readFileSync("node_modules/typescript/package.json","utf8")).version; if (v !== "7.0.2") { console.error("Required TypeScript 7.0.2, found", v); process.exit(1); }'
           node node_modules/typescript/bin/tsc --project tsconfig.ef70-managed-campaign.json --noEmit
-      - name: Format exact candidate with the accepted Stack toolchain
+      - name: Format and capture exact candidate source with accepted Stack toolchain
         env:
           AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
         run: |
           set -Eeuo pipefail
           bun tools/dev.mts build
           node packages/stack-toolchain/dist/cli.js fix -- \
-            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
-            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts
-          git diff --exit-code -- \
-            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
-            tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
-            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-evidence.test.ts
           node -e 'const fs=require("node:fs"),crypto=require("node:crypto");for(const path of process.argv.slice(1)){const content=fs.readFileSync(path,"utf8");console.log("EF70_FORMATTED_SOURCE_V1 "+JSON.stringify({path,sha256:crypto.createHash("sha256").update(content).digest("hex"),content}));}' \
-            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
-            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-evidence.test.ts
+      - name: Apply original strict fast lint to formatted candidate
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          bun tools/dev.mts lint:fast

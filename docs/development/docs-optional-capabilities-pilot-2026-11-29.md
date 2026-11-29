@@ -233,3 +233,21 @@ The agent-session environment selector is a narrow usability addition to
 per-command fast mode and must pass the installed lifecycle again. No core
 or provider fork is introduced. Exact-head full CI and independent review
 are still mandatory.
+
+### P5 security review follow-up
+
+CodeQL reported seven potential filesystem check/use races (alerts 151–157).
+Replace path-check/read pairs in the companion with a bounded regular-file
+descriptor read (no-follow, nonblocking, fstat before/after), and publish
+projection/config/receipt bytes by exclusive temporary file and atomic rename.
+Retain containment validation, cooperative locks and the explicit trusted-local
+filesystem scope; this is not an OS sandbox against a malicious local user.
+The fixture's same-mtime mutation must operate on the opened descriptor rather
+than check and reopen the path. Cover final-component symlink refusal, oversized
+files and the existing stale/foreign-result tests; add cache corruption and
+recovery checks at the installed E2E boundary. Preserve all existing CI gates.
+Use the canonical unconditional dependency-review job and exact refs in each
+optional workflow; heavy jobs still run only for the explicit label/dispatch.
+Critique: one descriptor helper, no new dependency or generic filesystem
+framework; no suppression of findings; retain identical unchanged projection
+bytes and mtimes; test failure without any external model in fast mode.

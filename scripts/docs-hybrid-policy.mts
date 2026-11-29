@@ -134,7 +134,9 @@ export function readRegular(path: string, limit: number): Buffer {
     let offset = 0;
     while (offset < bytes.length) {
       const count = readSync(fd, bytes, offset, bytes.length - offset, null);
-      if (count === 0) break;
+      if (count === 0) {
+        break;
+      }
       offset += count;
     }
     const after = fstatSync(fd);
@@ -305,7 +307,9 @@ export function existingProjection(path: string): Buffer | undefined {
   try {
     return readRegular(path, 4 * 1024 * 1024);
   } catch (error) {
-    if (record(error) && error.code === "ENOENT") return undefined;
+    if (record(error) && error.code === "ENOENT") {
+      return undefined;
+    }
     throw error;
   }
 }

@@ -20,6 +20,7 @@ import {
   currentDocuments,
   decodeCatalog,
   hash,
+  normalizeFilesystemPath,
   providerDocuments,
   queryText,
   readRegular,
@@ -350,7 +351,10 @@ void test("companion supports Unicode and spaced Markdown paths with safe hash-o
     mkdirSync(join(root, "docs/知识库"), { recursive: true });
     writeFileSync(join(root, document.repositoryPath), "# 恢复方案\n");
     const source = snapshot(root, [document]);
-    assert.equal(source.files[0]!.name, hash(document.repositoryPath) + ".md");
+    assert.equal(
+      source.files[0]!.name,
+      hash(normalizeFilesystemPath(document.repositoryPath)) + ".md",
+    );
     const mirror = join(root, "sources");
     mkdirSync(mirror);
     writeFileSync(join(mirror, source.files[0]!.name), source.files[0]!.bytes);

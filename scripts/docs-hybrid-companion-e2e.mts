@@ -23,7 +23,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { hash, record } from "./docs-hybrid-policy.mts";
+import { hash, normalizeFilesystemPath, record } from "./docs-hybrid-policy.mts";
 
 const [phase, rootArg, modelArg] = process.argv.slice(2);
 assert.ok(rootArg);
@@ -32,7 +32,7 @@ const script = resolve("scripts/docs-hybrid-search.mts");
 const docPath = "docs/decisions/generated/0042-copper-comet.md";
 const retiredPath = "docs/decisions/generated/0041-retired.md";
 const otherPath = "docs/decisions/generated/0043-distractor.md";
-const unicodePath = "docs/decisions/generated/0044-恢复 方案.md";
+const unicodePath = "docs/decisions/generated/0044-恢复-方案.md";
 const indexPath = join(root, "docs/decisions/README.md");
 const cache = join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(root));
 
@@ -151,7 +151,7 @@ function setup(): void {
   writeFileSync(
     indexPath,
     readFileSync(indexPath, "utf8") +
-      "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n- [ADR-0044](<generated/0044-恢复 方案.md>)\n",
+      "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n- [ADR-0044](generated/0044-恢复-方案.md)\n",
   );
   assertMode(result(["find", "--fast", "Copper comet"]), "fast", docPath);
   assertMode(result(["find", "recover an interrupted deployment"]), "fast", docPath, true);
@@ -171,7 +171,11 @@ function assertRefresh(model?: string): Record<string, unknown> {
 
 function testRefresh(model: string): void {
   const initial = assertRefresh(model);
-  const unicodeProjection = join(cache, "sources", hash(unicodePath) + ".md");
+  const unicodeProjection = join(
+    cache,
+    "sources",
+    hash(normalizeFilesystemPath(unicodePath)) + ".md",
+  );
   assert.ok(existsSync(unicodeProjection));
   assert.match(readFileSync(unicodeProjection, "utf8"), /恢复方案/u);
   assertMode(

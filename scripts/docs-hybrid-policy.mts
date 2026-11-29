@@ -209,7 +209,7 @@ export function snapshot(root: string, documents: readonly Document[]): Snapshot
       }
       return {
         document,
-        name: hash(document.repositoryPath) + ".md",
+        name: hash(normalizeFilesystemPath(document.repositoryPath)) + ".md",
         bytes,
         digest: hash(bytes),
       };

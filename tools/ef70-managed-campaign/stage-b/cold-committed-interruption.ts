@@ -6,7 +6,10 @@ import {
   type ProcessIdentity,
 } from "./cold-process-observation.ts";
 import { spawn } from "node:child_process";
-import { committedSourceImagesPresent } from "./cold-committed-images.ts";
+import {
+  assertCommittedSourceImageMode,
+  committedSourceImagesPresent,
+} from "./cold-committed-images.ts";
 import { observationChildEnvironment } from "../owned-root.ts";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -102,9 +105,11 @@ const restoredImages = originalOperations.map((entry) => {
     throw new Error("The actual original image is not unique.");
   }
   const source = object(accepted[0], "original source image");
+  const mode = source["mode"];
+  assertCommittedSourceImageMode(mode);
   return {
     path: string(entry["path"], "managed path"),
-    mode: source["mode"],
+    mode,
     bytes: Buffer.from(string(source["contentBase64"], "original image bytes"), "base64"),
   };
 });

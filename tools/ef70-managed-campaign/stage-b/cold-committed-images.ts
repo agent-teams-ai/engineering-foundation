@@ -71,6 +71,17 @@ function assertBoundedRegularFile(
   return "exclusive";
 }
 
+export function assertCommittedSourceImageMode(value: unknown): asserts value is number {
+  if (
+    typeof value !== "number" ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > 0o777
+  ) {
+    throw new Error("Committed source image selection is not bounded.");
+  }
+}
+
 function validateImageSelection(image: CommittedSourceImage): void {
   if (!image.path || image.path.includes("\0") || isAbsolute(image.path)) {
     throw new Error("Committed source image path must be relative and nonempty.");
@@ -80,12 +91,8 @@ function validateImageSelection(image: CommittedSourceImage): void {
       throw new Error("Committed source image path is not canonical.");
     }
   }
-  if (
-    !Number.isSafeInteger(image.mode) ||
-    image.mode < 0 ||
-    image.mode > 0o777 ||
-    image.bytes.length > maximumObservedBytes
-  ) {
+  assertCommittedSourceImageMode(image.mode);
+  if (image.bytes.length > maximumObservedBytes) {
     throw new Error("Committed source image selection is not bounded.");
   }
 }

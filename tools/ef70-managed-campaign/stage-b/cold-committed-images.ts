@@ -118,11 +118,7 @@ function readBoundedDescriptor(descriptor: number, expectedBytes: number): Buffe
   return offset === expectedBytes ? content.subarray(0, offset) : undefined;
 }
 
-function readStableImage(
-  path: string,
-  image: CommittedSourceImage,
-  before: FileStat,
-): boolean {
+function readStableImage(path: string, image: CommittedSourceImage, before: FileStat): boolean {
   let descriptor: number;
   try {
     descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

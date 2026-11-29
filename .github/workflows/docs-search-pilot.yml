@@ -27,6 +27,7 @@ jobs:
       OLLAMA_HOST: "127.0.0.1:11434"
       RAG_DEVICE: cpu
       RAG_DTYPE: fp32
+      QMD_FORCE_CPU: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,7 +90,7 @@ jobs:
           for q in rows:
               for p in q["gold"]:
                   assert p.endswith(".md") and len(Path(p).parts) >= 3, f"Bad source path {p}"
-                  assert (corpus / p).is_file(), f"Missing gold {p}"
+                  assert (corpus / p).is_file() and not (corpus / p).is_symlink(), f"Missing or non-regular gold {p}"
                   expected.add(p)
           markdown = set()
           for f in corpus.rglob("*.md"):
@@ -109,6 +110,11 @@ jobs:
           evidence = Path(os.environ["RUNNER_TEMP"], "search-evidence")
           evidence.joinpath("scope.txt").write_text("\n".join(scoped) + "\n")
           evidence.joinpath("scope.sha256").write_text(hashlib.sha256(("\n".join(scoped) + "\n").encode()).hexdigest() + "\n")
+          content_manifest = "".join(
+              hashlib.sha256((corpus / p).read_bytes()).hexdigest() + "  " + p + "\n"
+              for p in scoped
+          )
+          evidence.joinpath("content.sha256").write_text(hashlib.sha256(content_manifest.encode()).hexdigest() + "\n")
           print("Frozen Markdown corpus", len(scoped), "files /", len(expected), "gold paths")
           PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
@@ -121,9 +127,9 @@ jobs:
           qmd --version
           qmd collection add "$PWD/corpus" --name docs-pilot
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-update.time" qmd update
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-lexical.time" node scripts/docs-search-benchmark.ts run qmd-lexical "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-lexical.jsonl"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-lexical.time" node scripts/docs-search-benchmark.ts run qmd-lexical "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-lexical.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-embed.time" qmd embed --max-docs-per-batch 25 --max-batch-mb 32
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
           qmd status > "$RUNNER_TEMP/search-evidence/qmd-status.txt"
       - name: MCP Local RAG install and incremental indexing (manual only)
         if: matrix.engine == 'local-rag'
@@ -137,7 +143,7 @@ jobs:
           npm install --global --ignore-scripts=false mcp-local-rag@0.23.3
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-sync.time" mcp-local-rag sync "$PWD/corpus"
           mcp-local-rag status > "$RUNNER_TEMP/search-evidence/rag-status.json"
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/local-rag.jsonl"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/local-rag.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: grepai and pinned Ollama CPU setup (manual only)
         if: matrix.engine == 'grepai'
         shell: bash
@@ -167,7 +173,8 @@ jobs:
           grepai init --yes
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-index.time" grepai index
           grepai status --no-ui > "$RUNNER_TEMP/search-evidence/grepai-status.txt"
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$GITHUB_WORKSPACE/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/grepai.jsonl"
+          cat "$RUNNER_TEMP/search-evidence/grepai-status.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$GITHUB_WORKSPACE/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/grepai.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: Record storage and machine evidence
         if: always()
         shell: bash

@@ -118,7 +118,7 @@ function relativeMarkdownLink(repositoryPath: string): string {
   }
   return `./${path
     .split("/")
-    .map((segment) => encodeURIComponent(segment))
+    .map((segment) => encodeURIComponent(segment).replaceAll("(", "%28").replaceAll(")", "%29"))
     .join("/")}`;
 }
 

@@ -1,6 +1,8 @@
 # Docs delivery and context-link correctness
 
-Status: approved after two independent plan-review rounds; implementation has not started.
+Status: approved after two independent plan-review rounds and committed before
+implementation. Implementation, review, CI and publication evidence are tracked
+in [PR #497](https://github.com/agent-teams-ai/engineering-foundation/pull/497).
 Audit baseline: `d45d860e9faf854f7d611439807976da6b51f0a3`.
 Owner: Engineering Foundation / portable Docs Protocol.
 
@@ -181,10 +183,13 @@ an uncovered risk. No local npm publication or production-key substitution.
   `db50e5ab850b7ae0a6cdaf49f9f1a2232682483c9173ce53fbc69a9e02fb0fde`.
   Clarified that normal release-owned baseline promotion remains permitted;
   recorded the subsequently executed unchanged-baseline reproduction above.
-- Plan-only commit and draft PR: pending.
+- Plan-only checkpoint: [commit c626cf6](https://github.com/agent-teams-ai/engineering-foundation/commit/c626cf6927c1919df2182922a04824a4359c5e48)
+  preceded implementation and opened [draft PR #497](https://github.com/agent-teams-ai/engineering-foundation/pull/497).
 - Unchanged-baseline reproduction: expected complete-link assertion failed;
-  corrected behavior, artifact qualification and code review remain pending.
-- Source/release merges, final native runs and npm coordinates: pending.
+  this confirms the defect and does not qualify the correction.
+- Implementation reviews, local/native qualification, source/release merges and
+  exact npm coordinates are recorded in PR #497. Existing release delivery is
+  tracked separately in [PR #493](https://github.com/agent-teams-ai/engineering-foundation/pull/493).
 
 Completion requires both the accepted batch delivery and this scoped published
 correction, with actual evidence for each stage and honest limits on wider claims.

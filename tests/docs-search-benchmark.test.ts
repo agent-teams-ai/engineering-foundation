@@ -102,7 +102,10 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
     () => parseResults("qmd-hybrid", '[{"file":"../../private.md"}]', corpus, scope),
     /Foreign/u,
   );
-  assert.throws(() => parseResults("local-rag", '{"error":"offline"}', corpus, scope), /non-array/u);
+  assert.throws(
+    () => parseResults("local-rag", '{"error":"offline"}', corpus, scope),
+    /non-array/u,
+  );
 });
 void test("empty and malformed evidence cannot produce successful benchmark results", () => {
   assert.throws(() => evaluate([], [], scope), /at least one/u);
@@ -190,7 +193,8 @@ void test("language strata are independent and forged receipt paths are rejected
   assert.equal(result.byLanguage.en.recallAt5, 1);
   assert.equal(result.byLanguage.ru.recallAt5, 0);
   assert.throws(
-    () => evaluate([en!], [{ ...receipt, paths: ["engineering-foundation/docs/forged.md"] }], scope),
+    () =>
+      evaluate([en!], [{ ...receipt, paths: ["engineering-foundation/docs/forged.md"] }], scope),
     /Invalid benchmark receipt/u,
   );
   assert.throws(() => decodeScope("engineering-foundation/docs/../forged.md"), /manifest/u);

@@ -107,7 +107,10 @@ export function parseResults(
 ): string[] {
   const values: unknown =
     engine === "rg-exact"
-      ? stdout.split("\0").filter(Boolean).map((file) => ({ file }))
+      ? stdout
+          .split("\0")
+          .filter(Boolean)
+          .map((file) => ({ file }))
       : JSON.parse(stdout);
   if (!Array.isArray(values)) {
     throw new Error("Provider returned non-array");

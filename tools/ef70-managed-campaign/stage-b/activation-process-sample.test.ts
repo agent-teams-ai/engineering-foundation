@@ -83,12 +83,9 @@ function fixture() {
     counts,
     records,
     reader,
-    run: (
-      retain = (value: SamplingObservation) => {
-        records.push(structuredClone(value));
-      },
-      installer?: InstallerProcessSelection,
-    ) => sample(selected, retain, reader, installer),
+    run: (retain = (value: SamplingObservation) => {
+      records.push(structuredClone(value));
+    }) => sample(selected, retain, reader),
   };
 }
 

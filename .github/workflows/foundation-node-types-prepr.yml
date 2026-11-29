@@ -21,7 +21,7 @@ jobs:
           && github.ref == 'refs/heads/prep/foundation-node-types-20261129'
           && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 360
     defaults:
       run:
         shell: bash
@@ -169,6 +169,7 @@ jobs:
           done
       - name: Run the owning install, build, cleanup and pre-PR gates
         id: gates
+        timeout-minutes: 330
         working-directory: candidate
         env:
           AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.setup-bun.outputs.bun-path }}

@@ -97,10 +97,13 @@ void test("empty and malformed evidence cannot produce successful benchmark resu
   assert.throws(() => evaluate(negatives, []), /at least one/u);
   const positive = decodeQuestions(fixture)[0]!;
   assert.throws(() => evaluate([positive, positive], []), /unique/u);
+  const malformedPaths: string[] = [];
+  Reflect.set(malformedPaths, "0", 42);
   assert.throws(
-    () => evaluate([positive], [
-      { id: positive.id, engine: "qmd-lexical", status: "ok", paths: [42] as unknown as string[], elapsedMs: 1 },
-    ]),
+    () =>
+      evaluate([positive], [
+        { id: positive.id, engine: "qmd-lexical", status: "ok", paths: malformedPaths, elapsedMs: 1 },
+      ]),
     /Invalid benchmark receipt/u,
   );
 });

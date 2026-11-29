@@ -42,6 +42,7 @@ jobs:
             --dry-run > "${RUNNER_TEMP}/docs-procedure-resolved.json"
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
+            import { createHash } from "node:crypto";
             const source = readFileSync("docs/reference/optional-docs-runtime-preflight.md", "utf8");
             const plan = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8"));
             const tests = Array.isArray(plan.specs) ? plan.specs.flatMap((spec) => spec.tests ?? []) : [];
@@ -49,6 +50,10 @@ jobs:
             const contexts = selected.length === 1 && tests.length === 1 ? selected[0].contexts : null;
             const actualSteps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
             const sourceSteps = [...source.matchAll(/<!-- step (\{[^\n]+\}) -->/g)].map((match) => JSON.parse(match[1]).runShell);
+            const sourceSha256 = createHash("sha256").update(JSON.stringify(sourceSteps)).digest("hex");
+            if (sourceSha256 !== "df4483c9c5c2efd81ec8c04f554234ff8a6423235b2984ac926c9884ec677cad") {
+              throw new Error("Documentation shell instructions changed since review; refuse execution");
+            }
             const actual = Array.isArray(actualSteps) ? actualSteps.map((step) => {
               const action = step.runShell;
               if (typeof action === "string") return action;

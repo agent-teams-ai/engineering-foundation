@@ -36,7 +36,7 @@ npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
   --allow-unsafe --plain
 ```
 
-The pilot places the two shell commands **only in Markdown step annotations** inside the exact allowlisted document, and sets `detectSteps: false` to prevent implicit discovery of prose or code fences. This is Doc Detective's native inline-test syntax, not a parallel E2E script. The dry-run parses the original annotations and verifies that the resolved plan has exactly one test with exactly those two `runShell` commands. It fails closed before execution if the documents or selectors diverge.
+The pilot places the two shell commands **only in Markdown step annotations** inside the exact allowlisted document, and sets `detectSteps: false` to prevent implicit discovery of prose or code fences. This is Doc Detective's native inline-test syntax, not a parallel E2E script. The dry-run parses the original annotations and verifies that the resolved plan has exactly one test with exactly those two `runShell` commands. It fails closed before execution if the documents or selectors diverge. The allowlisted shell commands are also pinned by the SHA-256 of their JSON-encoded original annotation list; changing executable steps requires explicit reviewer approval and a corresponding digest update, not merely a PR label.
 
 `DOC_DETECTIVE_AUTOINSTALL=0` prevents eager runtime installation but does not forbid lazy browser installation. Consequently the CI also fails if a browser cache appears. Automatic `runCode` detection from Bash fences was actually tested and **rejected**: Doc Detective 5.7.0 lazily installed Chrome/ChromeDriver even though the commands themselves were shell-only. The explicit `runShell` route avoids that dependency.
 

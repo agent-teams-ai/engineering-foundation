@@ -1,0 +1,50 @@
+name: Temporary QMD single-query diagnosis
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && github.event.label.name == 'docs:qmd-diagnostic'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    env:
+      CI: "1"
+      DO_NOT_TRACK: "1"
+      QMD_FORCE_CPU: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.12.1"
+      - name: Install exact QMD and construct a disposable public fixture
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/qmd-diagnostic/docs"
+          printf '# Recovery of an update\n\nRecover after a failed update using a journal and retry.\n' > "$RUNNER_TEMP/qmd-diagnostic/docs/recovery.md"
+          npm install --global @tobilu/qmd@2.9.0
+          qmd --version
+          qmd collection add "$RUNNER_TEMP/qmd-diagnostic" --name docs-pilot
+          qmd update
+          /usr/bin/time -v qmd embed --max-docs-per-batch 1 --max-batch-mb 4
+      - name: Capture the actual typed query failure or successful output
+        shell: bash
+        run: |
+          set -u
+          qmd query $'lex: recovery journal\nvec: recovery after failed update' --no-rerank --format json --full-path -n 10 > "$RUNNER_TEMP/qmd-query.stdout" 2> "$RUNNER_TEMP/qmd-query.stderr"
+          status=$?
+          echo "QMD_QUERY_EXIT=$status"
+          echo "QMD_QUERY_STDERR_BEGIN"
+          sed -n '1,100p' "$RUNNER_TEMP/qmd-query.stderr"
+          echo "QMD_QUERY_STDERR_END"
+          echo "QMD_QUERY_STDOUT_BEGIN"
+          sed -n '1,30p' "$RUNNER_TEMP/qmd-query.stdout"
+          echo "QMD_QUERY_STDOUT_END"
+          exit "$status"

@@ -1,5 +1,5 @@
 {
-  "detectSteps": false,
+  "detectSteps": true,
   "runOn": [
     {
       "platforms": [
@@ -10,5 +10,21 @@
   "autoUpdate": false,
   "telemetry": {
     "send": false
-  }
+  },
+  "fileTypes": [
+    {
+      "extends": "markdown",
+      "markup": [
+        {
+          "name": "pilotRunBash",
+          "codeBlock": "bash",
+          "actions": [
+            {
+              "runShell": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

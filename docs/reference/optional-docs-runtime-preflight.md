@@ -4,13 +4,12 @@ This is a **read-only, documentation-origin test of the external Doc Detective a
 
 On a disposable CI host running Node 26, first verify that Node can start:
 
-<!-- test {"testId":"docs-runtime-preflight","detectSteps":false,"runOn":[{"platforms":["linux"]}]} -->
+<!-- test {"testId":"docs-runtime-preflight","detectSteps":true,"runOn":[{"platforms":["linux"]}]} -->
 
 ```bash
 node --version
 ```
 
-<!-- step {"description":"Run the documented runtime preflight on the isolated CI host","runShell":"node --version"} -->
 
 Then verify that the canonical portable Docs Protocol guide is present before consulting its exact-version instructions:
 
@@ -18,7 +17,6 @@ Then verify that the canonical portable Docs Protocol guide is present before co
 test -r docs/reference/open-source-docs-protocol.md
 ```
 
-<!-- step {"description":"Require the source installation guide before continuing","runShell":"test -r docs/reference/open-source-docs-protocol.md"} -->
 
 <!-- test end -->
 

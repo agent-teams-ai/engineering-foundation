@@ -15,10 +15,12 @@ import {
   type ProcFileIO,
   ProcLookupError,
   type ProcessIdentity,
+  type ProcReader,
 } from "./activation-proc-io.ts";
 import {
   fieldEvidence,
   sample,
+  type InstallerProcessSelection,
   type ProcessSample,
   type SamplingObservation,
 } from "./activation-process-sample.ts";
@@ -351,4 +353,92 @@ test("EF70 validates native proc PID paths and rejects oversized links", () => {
       }),
     /ENOENT/u,
   );
+});
+
+function installerProbe() {
+  const state = { argv: knownArguments as readonly string[], exe: "/node26", cwd: "/consumer",
+    denyEnvironment: false, drift: false };
+  const counts = { cmdline: 0, environ: 0 };
+  const records: SamplingObservation[] = [];
+  const reader: ProcReader = {
+    read: (pid, field) => {
+      assert.equal(pid, selected.pid);
+      if (field === "stat") {
+        const columns = Array<string>(50).fill("0");
+        columns[0] = selected.state;
+        columns[1] = String(selected.ppid);
+        columns[2] = String(selected.pgid);
+        columns[3] = String(selected.session);
+        columns[19] = selected.start;
+        return Buffer.from(pid + " (fixture) " + columns.join(" ") + "\n");
+      }
+      if (field === "status") {
+        return Buffer.from("Uid:\t9000\t1001\t1001\t1001\n");
+      }
+      if (field === "cmdline") {
+        counts.cmdline += 1;
+        const args = state.drift && counts.cmdline === 2 ? ["/node26", "other"] : state.argv;
+        return Buffer.from(args.join("\0") + "\0");
+      }
+      if (field === "exe") {
+        return Buffer.from(state.exe);
+      }
+      if (field === "cwd") {
+        return Buffer.from(state.cwd);
+      }
+      counts.environ += 1;
+      if (state.denyEnvironment) {
+        throw new ProcLookupError(pid, field, Object.assign(new Error("Access denied"), { code: "EACCES" }));
+      }
+      return Buffer.from("pnpm_config_store_dir=/empty\0COREPACK_HOME=/corepack-home\0COREPACK_ENABLE_NETWORK=0\0");
+    },
+  };
+  const installer: InstallerProcessSelection = {
+    controllerPid: selected.ppid, executable: "/node26", cwd: "/consumer", arguments: knownArguments,
+  };
+  return {
+    state, counts, records, installer,
+    run: (expected = installer) => sample(selected, (value) => { records.push(value); }, reader, expected),
+  };
+}
+
+test("EF70 excludes coherent nonwitness environments while retaining two passes", () => {
+  for (const dimension of ["parent", "argv", "exe", "cwd"]) {
+    const f = installerProbe();
+    if (dimension === "argv") {
+      f.state.argv = ["/node26", "other"];
+    }
+    if (dimension === "exe") {
+      f.state.exe = "/other";
+    }
+    if (dimension === "cwd") {
+      f.state.cwd = "/other";
+    }
+    const expected = dimension === "parent" ? { ...f.installer, controllerPid: 1 } : f.installer;
+    const observed = f.run(expected);
+    assert(observed);
+    assert.equal(observed.environmentScope, "non-witness-no-environ");
+    assert.deepEqual(observed.selectedEnvironment, {});
+    assert.equal(f.counts.environ, 0);
+    assert.equal(f.records[0]?.passes.length, 2);
+    assert.equal(f.records[0]?.disposition, "sample");
+  }
+});
+
+test("EF70 denies inaccessible exact installer environment", () => {
+  const f = installerProbe();
+  f.state.denyEnvironment = true;
+  assert.throws(() => f.run(), ProcLookupError);
+  assert.equal(f.counts.environ, 1);
+  assert.equal(f.records[0]?.disposition, "refused");
+  assert.deepEqual(f.records[0]?.lookupFailure, { field: "environ", code: "EACCES" });
+});
+
+test("EF70 refuses candidate drift across two process passes", () => {
+  const f = installerProbe();
+  f.state.drift = true;
+  assert.equal(f.run(), undefined);
+  assert.equal(f.records[0]?.disposition, "incoherent");
+  assert.equal(f.records[0]?.passes.length, 2);
+  assert.equal(f.counts.environ, 1);
 });

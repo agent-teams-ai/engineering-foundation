@@ -151,6 +151,21 @@ function environmentFrom(bytes: Buffer): Readonly<Record<string, string>> {
   );
 }
 
+function isPotentialInstaller(
+  process: ProcessAnchor,
+  argv: readonly string[],
+  executable: string,
+  cwd: string,
+  expected: InstallerProcessSelection,
+): boolean {
+  return process.ppid === expected.controllerPid &&
+    process.pgid === expected.controllerPid &&
+    process.session === expected.controllerPid &&
+    executable === expected.executable &&
+    cwd === expected.cwd &&
+    JSON.stringify(argv) === JSON.stringify(expected.arguments);
+}
+
 class ProcessSampling {
   private readonly selected: ProcessIdentity;
   private readonly reader: ProcReader;
@@ -264,6 +279,57 @@ class ProcessSampling {
     this.anchors.push({ phase: label, current });
     return current;
   }
+  private fieldsForPass(before: ProcessAnchor, pass: number): ProcessFields | undefined {
+    const argv = this.read("cmdline");
+    if (argv === undefined) {
+      return undefined;
+    }
+    this.phase = "pass-" + pass + "-argv-parse";
+    const args = argumentsFrom(argv);
+    const installer = this.installer;
+    // Preserve original no-installer validation order: malformed environment
+    // must refuse before later executable/cwd lookups can become terminal.
+    let originalEnvironment: Readonly<Record<string, string>> | undefined;
+    if (installer === undefined) {
+      const env = this.read("environ");
+      if (env === undefined) {
+        return undefined;
+      }
+      this.phase = "pass-" + pass + "-environment-parse";
+      originalEnvironment = environmentFrom(env);
+    }
+    const executable = this.read("exe");
+    if (executable === undefined) {
+      return undefined;
+    }
+    this.phase = "pass-" + pass + "-executable-parse";
+    const executablePath = path(executable, "exe");
+    const cwd = this.read("cwd");
+    if (cwd === undefined) {
+      return undefined;
+    }
+    const cwdPath = path(cwd, "cwd");
+    const eligible = installer === undefined ||
+      isPotentialInstaller(before, args, executablePath, cwdPath, installer);
+    // Every original PID/start remains bound to settlement, including an
+    // excluded non-witness. Exact installer access failures stay fatal.
+    const environment = installer !== undefined && eligible ? this.read("environ") : undefined;
+    if (installer !== undefined && eligible && environment === undefined) {
+      return undefined;
+    }
+    this.phase = "pass-" + pass + "-environment-parse";
+    const selectedEnvironment = originalEnvironment ??
+      (environment === undefined ? {} : environmentFrom(environment));
+    this.phase = "pass-" + pass + "-fields-parse";
+    return {
+      executable: executablePath,
+      cwd: cwdPath,
+      arguments: args,
+      selectedEnvironment,
+      ...(eligible ? {} : { environmentScope: "non-witness-no-environ" as const }),
+    };
+  }
+
   observe(): ProcessSample | undefined {
     let previousFields: ProcessFields | undefined;
     let previousAnchor: ProcessAnchor | undefined;
@@ -279,63 +345,10 @@ class ProcessSampling {
         this.disposition = "incoherent";
         return undefined;
       }
-      const argv = this.read("cmdline");
-      if (argv === undefined) {
+      const observed = this.fieldsForPass(before, pass);
+      if (observed === undefined) {
         return undefined;
       }
-      this.phase = "pass-" + pass + "-argv-parse";
-      const argumentValues = argumentsFrom(argv);
-      const installer = this.installer;
-      // Preserve the original observation route for callers without a selected
-      // installer. The H1 route checks non-sensitive process facts first.
-      // Keep the original non-H1 validation order: a malformed environment
-      // must refuse before a later exe/cwd disappearance can hide that error.
-      let originalEnvironment: Readonly<Record<string, string>> | undefined;
-      if (installer === undefined) {
-        const environment = this.read("environ");
-        if (environment === undefined) {
-          return undefined;
-        }
-        this.phase = "pass-" + pass + "-environment-parse";
-        originalEnvironment = environmentFrom(environment);
-      }
-      const executable = this.read("exe");
-      if (executable === undefined) {
-        return undefined;
-      }
-      this.phase = "pass-" + pass + "-executable-parse";
-      const executablePath = path(executable, "exe");
-      const cwd = this.read("cwd");
-      if (cwd === undefined) {
-        return undefined;
-      }
-      const cwdPath = path(cwd, "cwd");
-      const eligible =
-        installer === undefined ||
-        (before.ppid === installer.controllerPid &&
-          before.pgid === installer.controllerPid &&
-          before.session === installer.controllerPid &&
-          executablePath === installer.executable &&
-          cwdPath === installer.cwd &&
-          JSON.stringify(argumentValues) === JSON.stringify(installer.arguments));
-      // An excluded process still receives two complete PID/start/UID-bound
-      // passes and remains charged to original process settlement. Only the
-      // actual potential installer needs an environ read. Its denial is fatal.
-      const environment = installer !== undefined && eligible ? this.read("environ") : undefined;
-      if (installer !== undefined && eligible && environment === undefined) {
-        return undefined;
-      }
-      this.phase = "pass-" + pass + "-environment-parse";
-      const selectedEnvironment =
-        originalEnvironment ?? (environment === undefined ? {} : environmentFrom(environment));
-      this.phase = "pass-" + pass + "-fields-parse";
-      const observed: ProcessFields = {
-        executable: executablePath,
-        cwd: cwdPath,
-        arguments: argumentValues,
-        selectedEnvironment,
-        ...(eligible ? {} : { environmentScope: "non-witness-no-environ" as const }),
-      };
       this.passes.push(fieldEvidence(observed));
       const after = this.anchor("pass-" + pass + "-after");
       if (after === undefined) {

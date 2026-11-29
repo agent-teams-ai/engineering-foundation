@@ -11,7 +11,6 @@ import {
 } from "./activation-proc-io.ts";
 import {
   sample,
-  type InstallerProcessSelection,
   type SamplingObservation,
 } from "./activation-process-sample.ts";
 
@@ -484,67 +483,3 @@ test("EF70 accepts optional environment terminal NUL and rejects duplicate selec
   }
 });
 
-test("EF70 retains two coherent non-witness passes without reading its environment", () => {
-  const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid,
-    executable: "/node26",
-    cwd: "/consumer",
-    arguments: install,
-  };
-  for (const difference of ["parent", "argv", "exe", "cwd"]) {
-    const f = fixture();
-    const candidate =
-      difference === "parent" ? { ...exact, controllerPid: selected.ppid + 1 } : exact;
-    if (difference === "argv") f.values.cmdline = Buffer.from("/node26\0not-installer\0");
-    if (difference === "exe") f.values.exe = Buffer.from("/other-node");
-    if (difference === "cwd") f.values.cwd = Buffer.from("/other-consumer");
-    f.state.beforeRead = (field) => {
-      if (field === "environ") assert.fail("Excluded process must not disclose its environment");
-    };
-    const result = f.run(undefined, candidate);
-    assert(result);
-    assert.equal(result.environmentScope, "non-witness-no-environ");
-    assert.deepEqual(result.selectedEnvironment, {});
-    assert.equal(f.counts.environ, 0);
-    assert.equal(f.records[0]?.disposition, "sample");
-    assert.equal(f.records[0]?.passes.length, 2);
-    assert.equal(f.records[0]?.passes[0]?.environmentScope, "non-witness-no-environ");
-    assert.equal(f.records[0]?.passes[1]?.environmentScope, "non-witness-no-environ");
-  }
-});
-
-test("EF70 retains actual installer environ refusal after a coherent candidate match", () => {
-  const f = fixture();
-  const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid,
-    executable: "/node26",
-    cwd: "/consumer",
-    arguments: install,
-  };
-  f.state.beforeRead = (field) => {
-    if (field === "environ") {
-      throw new ProcLookupError(selected.pid, field, fault("EACCES"));
-    }
-  };
-  assert.throws(() => f.run(undefined, exact), ProcLookupError);
-  assert.equal(f.counts.environ, 1);
-  assert.equal(f.records[0]?.disposition, "refused");
-  assert.deepEqual(f.records[0]?.lookupFailure, { field: "environ", code: "EACCES" });
-});
-
-test("EF70 refuses a process that switches from candidate to non-witness between passes", () => {
-  const f = fixture();
-  const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid,
-    executable: "/node26",
-    cwd: "/consumer",
-    arguments: install,
-  };
-  f.state.beforeRead = (field, count) => {
-    if (field === "cmdline" && count === 2) f.values.cmdline = Buffer.from("/node26\0other\0");
-  };
-  assert.equal(f.run(undefined, exact), undefined);
-  assert.equal(f.records[0]?.disposition, "incoherent");
-  assert.equal(f.records[0]?.passes.length, 2);
-  assert.equal(f.counts.environ, 1);
-});

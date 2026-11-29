@@ -42,7 +42,7 @@
     },
     "packages/docs-protocol": {
       "name": "@agent-teams/docs-protocol",
-      "version": "0.7.0",
+      "version": "0.7.1",
       "bin": {
         "agent-teams-docs": "./dist/cli.js",
         "docs-protocol": "./dist/cli.js",
@@ -62,7 +62,7 @@
     },
     "packages/docs-protocol-agent-teams": {
       "name": "@agent-teams/docs-protocol-agent-teams",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "bin": {
         "agent-teams-docs-managed": "./dist/cli.js",
       },
@@ -80,7 +80,7 @@
     },
     "packages/docs-protocol-mcp": {
       "name": "@agent-teams/docs-protocol-mcp",
-      "version": "0.2.13",
+      "version": "0.2.14",
       "bin": {
         "docs-protocol-mcp": "./dist/cli.js",
       },

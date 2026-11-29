@@ -1,5 +1,15 @@
 # @agent-teams/docs-protocol
 
+## 0.7.1
+
+### Patch Changes
+
+- [#497](https://github.com/agent-teams-ai/engineering-foundation/pull/497) [`437b482`](https://github.com/agent-teams-ai/engineering-foundation/commit/437b4820bd0f27e3c2e110adf4dc80cc56f01f78) Thanks [@777genius](https://github.com/777genius)! - Preserve complete Markdown link destinations for caller-supplied document paths
+  containing parentheses in the public `projectCommunityLlmsText` SDK helper.
+  Encode parentheses within the existing path segments, preserve literal percent
+  filenames and account for the encoded bytes before admitting a document to the
+  context budget. The catalog path grammar and CLI selection remain unchanged.
+
 ## 0.7.0
 
 ### Minor Changes

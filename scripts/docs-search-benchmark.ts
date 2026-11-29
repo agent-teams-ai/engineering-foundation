@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type Engine = "qmd-lexical" | "qmd-hybrid" | "grepai" | "local-rag";
@@ -71,7 +71,7 @@ function normalize(candidate: string, root: string): string {
   if (p.startsWith("qmd://")) {
     throw new Error("Unknown QMD collection");
   }
-  const absolute = isAbsolute(p) ? resolve(p) : resolve(root, p);
+  const absolute = isAbsolute(p) ? resolvePath(p) : resolvePath(root, p);
   const r = relative(root, absolute);
   if (!r || r === ".." || r.startsWith(".." + sep) || isAbsolute(r)) {
     throw new Error("Foreign path");
@@ -199,8 +199,8 @@ async function execute(
     }
   });
   const code = await new Promise<number>((resolve) => {
-    child.once("error", () => resolve(127));
-    child.once("close", (c) => resolve(c ?? 1));
+    child.once("error", () => resolvePath(127));
+    child.once("close", (c) => resolvePath(c ?? 1));
   });
   clearTimeout(timeout);
   return { out, err, code, ms: Math.round(performance.now() - t) };
@@ -213,7 +213,7 @@ async function main() {
       throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT");
     }
     const engine = arg1 as Engine,
-      root = resolve(arg2);
+      root = resolvePath(arg2);
     const questions = decodeQuestions(await readFile(arg3, "utf8"));
     const receipts: Receipt[] = [];
     for (const q of questions) {
@@ -264,7 +264,7 @@ async function main() {
     throw new Error("Expected run or evaluate");
   }
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
   void main().catch((e) => {
     console.error(String(e));
     process.exitCode = 2;

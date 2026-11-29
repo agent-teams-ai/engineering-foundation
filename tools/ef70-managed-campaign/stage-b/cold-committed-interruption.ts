@@ -108,8 +108,7 @@ const restoredImages = originalOperations.map((entry) => {
     bytes: Buffer.from(string(source["contentBase64"], "original image bytes"), "base64"),
   };
 });
-const sourceImagesPresent = (): boolean =>
-  committedSourceImagesPresent(c.consumer, restoredImages);
+const sourceImagesPresent = (): boolean => committedSourceImagesPresent(c.consumer, restoredImages);
 if (sourceImagesPresent()) {
   throw new Error(
     "The selected target is already restored; no fresh inverse interruption is possible.",

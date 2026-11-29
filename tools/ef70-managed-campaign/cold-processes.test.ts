@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  rmdirSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -524,13 +535,12 @@ test("EF70 direct production commands receive neither observer selection nor cre
   }
 });
 
-
 test("EF70 committed inverse waits for the controller's exact two-link restore CAS to retire", () => {
   const root = mkdtempSync(join(tmpdir(), "ef70-committed-image-cas-"));
   const directory = join(root, ".github", "workflows");
   const destination = join(directory, "docs-protocol.yml");
   const rollback = join(root, "rollback");
-  const content = Buffer.from("name: Documentation Protocol\\n");
+  const content = Buffer.from("name: Documentation Protocol\n");
   const images = [{ path: ".github/workflows/docs-protocol.yml", bytes: content, mode: 0o644 }];
   try {
     mkdirSync(directory, { recursive: true });
@@ -552,7 +562,7 @@ test("EF70 committed inverse does not accept excess hard links or symlink images
   const first = join(root, "first-link");
   const second = join(root, "second-link");
   const symbolic = join(root, "symbolic-link");
-  const content = Buffer.from("name: Documentation Protocol\\n");
+  const content = Buffer.from("name: Documentation Protocol\n");
   const image = { path: "docs-protocol.yml", bytes: content, mode: 0o644 };
   try {
     writeFileSync(destination, content);
@@ -575,11 +585,11 @@ test("EF70 committed inverse does not accept excess hard links or symlink images
 test("EF70 committed inverse treats missing or nonmatching source images as not ready", () => {
   const root = mkdtempSync(join(tmpdir(), "ef70-committed-image-not-ready-"));
   const destination = join(root, "docs-protocol.yml");
-  const expected = Buffer.from("name: Documentation Protocol\\n");
+  const expected = Buffer.from("name: Documentation Protocol\n");
   const image = { path: "docs-protocol.yml", bytes: expected, mode: 0o644 };
   try {
     assert.equal(committedSourceImagesPresent(root, [image]), false);
-    writeFileSync(destination, Buffer.from("name: Different\\n"));
+    writeFileSync(destination, Buffer.from("name: Different\n"));
     chmodSync(destination, 0o644);
     assert.equal(committedSourceImagesPresent(root, [image]), false);
   } finally {

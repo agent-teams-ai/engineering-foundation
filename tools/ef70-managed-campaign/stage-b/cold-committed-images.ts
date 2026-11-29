@@ -1,12 +1,5 @@
-import {
-  constants,
-  closeSync,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readSync,
-} from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { constants, closeSync, fstatSync, lstatSync, openSync, readSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 const maximumObservedBytes = 32 * 1024 * 1024;
 
@@ -33,7 +26,7 @@ function errorCode(error: unknown): string | undefined {
   return error instanceof Error && "code" in error ? String(error.code) : undefined;
 }
 
-function missing(path: string, operation: () => FileStat): FileStat | undefined {
+function missing(operation: () => FileStat): FileStat | undefined {
   try {
     return operation();
   } catch (error) {
@@ -45,11 +38,7 @@ function missing(path: string, operation: () => FileStat): FileStat | undefined 
 }
 
 function sameIdentity(left: FileStat, right: FileStat): boolean {
-  return (
-    left.birthtimeNs === right.birthtimeNs &&
-    left.dev === right.dev &&
-    left.ino === right.ino
-  );
+  return left.birthtimeNs === right.birthtimeNs && left.dev === right.dev && left.ino === right.ino;
 }
 
 function assertBoundedRegularFile(
@@ -74,9 +63,11 @@ function assertBoundedRegularFile(
 function observeExclusiveImage(root: string, image: CommittedSourceImage): boolean {
   if (
     image.path.length === 0 ||
-    image.path.includes("\\0") ||
+    image.path.includes("\0") ||
     isAbsolute(image.path) ||
-    image.path.split("/").some((segment) => segment.length === 0 || segment === "." || segment === "..") ||
+    image.path
+      .split("/")
+      .some((segment) => segment.length === 0 || segment === "." || segment === "..") ||
     !Number.isSafeInteger(image.mode) ||
     image.mode < 0 ||
     image.mode > 0o777 ||
@@ -94,7 +85,7 @@ function observeExclusiveImage(root: string, image: CommittedSourceImage): boole
   ) {
     throw new Error("Committed source image escapes its consumer root.");
   }
-  const before = missing(absolute, () => lstatSync(absolute, { bigint: true }));
+  const before = missing(() => lstatSync(absolute, { bigint: true }));
   if (before === undefined) {
     return false;
   }
@@ -152,7 +143,7 @@ function observeExclusiveImage(root: string, image: CommittedSourceImage): boole
     ) {
       return false;
     }
-    const current = missing(absolute, () => lstatSync(absolute, { bigint: true }));
+    const current = missing(() => lstatSync(absolute, { bigint: true }));
     if (current === undefined) {
       return false;
     }

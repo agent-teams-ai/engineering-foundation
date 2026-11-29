@@ -129,7 +129,6 @@ jobs:
             tools/ef70-managed-campaign/cold-custody.ts \
             tools/ef70-managed-campaign/cold-processes.ts \
             tools/ef70-managed-campaign/cold-processes.test.ts \
-            tools/ef70-managed-campaign/stage-b/cold-committed-images.test.ts \
             tools/ef70-managed-campaign/compiler-guard.ts \
             tools/ef70-managed-campaign/compose-selected-lock.ts \
             tools/ef70-managed-campaign/hosted-cwd.ts \
@@ -182,6 +181,7 @@ jobs:
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
             tools/ef70-managed-campaign/cold-processes.test.ts \
+            tools/ef70-managed-campaign/stage-b/cold-committed-images.test.ts \
             tools/ef70-managed-campaign/process-reconciliation.test.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-admission.test.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts \

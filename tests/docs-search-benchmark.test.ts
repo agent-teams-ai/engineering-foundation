@@ -111,5 +111,19 @@ void test("candidate-path metrics require complete receipts and do not grade unr
   assert.equal(complete.recallAt5, 1);
   assert.equal(complete.mrrAt10, 1);
   assert.equal(complete.negativeUnadjudicated, 1);
+  const incompleteNegative = evaluate(questions, [
+    receipt,
+    { id: "N01-ru", engine: "qmd-lexical", status: "error", paths: [], elapsedMs: 7 },
+  ]);
+  assert.equal(incompleteNegative.status, "incomplete");
+  assert.equal(incompleteNegative.recallAt5, null);
+  assert.throws(
+    () =>
+      evaluate(questions, [
+        receipt,
+        { id: "N01-ru", engine: "local-rag", status: "ok", paths: [], elapsedMs: 7 },
+      ]),
+    /one engine/u,
+  );
   assert.equal(commandFor("qmd-hybrid", "text").args.includes("--no-rerank"), true);
 });

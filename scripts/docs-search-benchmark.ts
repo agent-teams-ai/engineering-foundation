@@ -113,6 +113,10 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
 export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
   const positive = questions.filter((q) => q.kind === "positive");
   const byId = new Map<string, Receipt>();
+  const seenEngines = new Set(receipts.map((receipt) => receipt.engine));
+  if (seenEngines.size > 1) {
+    throw new Error("Metrics require receipts from exactly one engine");
+  }
   for (const r of receipts) {
     if (byId.has(r.id) || !questions.some((q) => q.id === r.id)) {
       throw new Error("Duplicate or foreign receipt");
@@ -145,7 +149,10 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
     latency.length
       ? ([...latency].toSorted((a, b) => a - b)[Math.ceil(p * latency.length) - 1] ?? null)
       : null;
-  const full = complete === positive.length && receipts.length === questions.length;
+  const full =
+    complete === positive.length &&
+    receipts.length === questions.length &&
+    receipts.every((receipt) => receipt.status === "ok");
   return {
     status: full ? "complete" : "incomplete",
     positiveTotal: positive.length,

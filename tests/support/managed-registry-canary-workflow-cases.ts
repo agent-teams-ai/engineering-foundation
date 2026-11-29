@@ -93,6 +93,19 @@ test("workflow is manual and capture plus digest precede the earliest installed 
     source,
     /node-version: \$\{\{ steps\.select-cohort-runtime\.outputs\.node \}\}\s*\n\s+cache: pnpm/u,
   );
+  const publicPnpm = source.indexOf(
+    "name: Select the exact public qualification pnpm after the private builder",
+  );
+  assert.ok(publicPnpm > source.indexOf("run: node tools/dev.mts --profile node build"));
+  assert.ok(
+    publicPnpm < source.indexOf("name: Run read-only six-package public managed registry canary"),
+  );
+  assert.match(
+    source.slice(publicPnpm),
+    /version: \$\{\{ steps\.select-cohort-runtime\.outputs\.pnpm \}\}/u,
+  );
+  assert.match(source, /policy_identity\?\.version !== "3\.2\.0"/u);
+  assert.match(source, /qualification_runtime\?\.pnpm_version !== "11\.24\.0"/u);
   assert.match(source, /Run read-only six-package public managed registry canary/u);
   const qualificationSource = await readFile(
     new URL("../../scripts/public-managed-registry-canary-qualification.mts", import.meta.url),

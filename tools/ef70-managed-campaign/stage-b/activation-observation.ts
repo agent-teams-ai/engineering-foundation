@@ -1,83 +1,16 @@
-import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import { digest, evidence, utf8, type JsonRecord } from "../stage-a/io.ts";
+import { digest, evidence, type JsonRecord } from "../stage-a/io.ts";
 import { bytes } from "./context.ts";
 import { captureActivationLocalEvidence } from "./local-evidence-tree.ts";
 
-export interface ProcessIdentity {
-  readonly pid: number;
-  readonly ppid: number;
-  readonly pgid: number;
-  readonly session: number;
-  readonly state: string;
-  readonly start: string;
-}
-export interface ProcessSample extends ProcessIdentity {
-  readonly observedAt: string;
-  readonly executable: string;
-  readonly cwd: string;
-  readonly arguments: readonly string[];
-  readonly selectedEnvironment: Readonly<Record<string, string>>;
-}
+import type { ProcessIdentity } from "./activation-proc-io.ts";
+
+export { identity, processTable, type ProcessIdentity } from "./activation-proc-io.ts";
+export { sample, type ProcessSample } from "./activation-process-sample.ts";
+
 export function absent(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-export function identity(pid: number): ProcessIdentity | undefined {
-  try {
-    const raw = readFileSync(`/proc/${pid}/stat`, "utf8");
-    const fields = raw.slice(raw.lastIndexOf(")") + 2).split(" ");
-    return {
-      pid,
-      ppid: Number(fields[1]),
-      pgid: Number(fields[2]),
-      session: Number(fields[3]),
-      state: fields[0]!,
-      start: fields[19]!,
-    };
-  } catch (error) {
-    if (absent(error)) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-export function processTable(): readonly ProcessIdentity[] {
-  const names = readdirSync("/proc").filter((name) => /^[1-9][0-9]*$/u.test(name));
-  if (names.length > 8192) {
-    throw new Error("Process observation exceeds its explicit bound.");
-  }
-  return names.map((name) => identity(Number(name))).filter((value) => value !== undefined);
-}
-export function sample(selected: ProcessIdentity): ProcessSample | undefined {
-  try {
-    const argv = readFileSync(`/proc/${selected.pid}/cmdline`);
-    const environment = readFileSync(`/proc/${selected.pid}/environ`);
-    if (argv.length > 128 * 1024 || environment.length > 1024 * 1024) {
-      throw new Error("Process observation is overlong.");
-    }
-    const selectedEnvironment: Record<string, string> = {};
-    for (const entry of utf8(environment).split("\0")) {
-      const index = entry.indexOf("="),
-        key = entry.slice(0, index);
-      if (["pnpm_config_store_dir", "COREPACK_HOME", "COREPACK_ENABLE_NETWORK"].includes(key)) {
-        selectedEnvironment[key] = entry.slice(index + 1);
-      }
-    }
-    const value = {
-      ...selected,
-      observedAt: new Date().toISOString(),
-      executable: realpathSync(`/proc/${selected.pid}/exe`),
-      cwd: realpathSync(`/proc/${selected.pid}/cwd`),
-      arguments: utf8(argv).split("\0").filter(Boolean),
-      selectedEnvironment,
-    };
-    return identity(selected.pid)?.start === selected.start ? value : undefined;
-  } catch (error) {
-    if (absent(error)) {
-      return undefined;
-    }
-    throw error;
-  }
 }
 export function external(path: string, roots: readonly string[]): void {
   for (const root of roots) {

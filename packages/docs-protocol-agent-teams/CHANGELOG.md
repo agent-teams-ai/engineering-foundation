@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0
+
+### Minor Changes
+
+- [#499](https://github.com/agent-teams-ai/engineering-foundation/pull/499) [`da9c98e`](https://github.com/agent-teams-ai/engineering-foundation/commit/da9c98e9852614c16534e81132eb1386ce2db562) Thanks [@777genius](https://github.com/777genius)! - Select the offline-capable pnpm 11.24.0 runtime through current managed policy
+  3.2.0. Preserve the exact source manager for strict preparation and original
+  restoration, the historical generation2 projection and closure-v2 protocol,
+  and declared Node 24/26 consumer compatibility.
+
+  The current policy and its Cohort3 qualification literals change intentionally.
+  Consumers must adopt a newly qualified published cohort through a fresh retained
+  preparation. Existing preparations require their original exact controller and
+  kernel builds. See ADR-0079 and the managed adapter migration instructions;
+  ordinary installation alone does not grant Central admission or prove offline
+  or recovery qualification.
+
 ## 0.9.1
 
 ### Patch Changes

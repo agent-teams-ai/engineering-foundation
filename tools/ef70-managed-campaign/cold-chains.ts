@@ -25,6 +25,7 @@ import {
   type InstallationSnapshot,
 } from "./cold-custody.ts";
 import { idleBarrier, recordedProcesses, settledProcesses } from "./cold-processes.ts";
+import { attributedProcesses } from "./stage-b/activation-process-evidence.ts";
 
 export { captureInstallation, type InstallationSnapshot };
 
@@ -189,7 +190,11 @@ async function reconcileFailure(
   assert.deepEqual(result["sentSignals"], []);
   assert.equal(failure.result["evidenceClass"], "actual-cold-offline-activation-failure");
   const observations = json(join(failure.output, "observed-processes.json"));
-  const prior = recordedProcesses(observations["observations"]);
+  const selections = json(join(failure.output, "selected-processes.json"));
+  const prior = attributedProcesses(
+    recordedProcesses(selections["identities"]),
+    recordedProcesses(observations["observations"]),
+  );
   const witnesses = observations["installWitnesses"];
   assert(Array.isArray(witnesses) && witnesses.length > 0);
   await settledProcesses(campaign, selected, label, prior);

@@ -218,7 +218,7 @@ function parseReceiptSchema(source: string): ReceiptSchema {
 
 const syntheticRuntime = {
   nodeVersion: "26.12.1",
-  pnpmVersion: "11.20.0",
+  pnpmVersion: "11.24.0",
   platform: "linux",
   architecture: "x64",
 } as const;
@@ -350,7 +350,7 @@ test("Host overload preserves generation2 and emits the closed generation3 quali
   });
   assert.deepEqual(receipt.policy, {
     id: "agent-teams.docs-protocol-current-policy",
-    version: "3.1.0",
+    version: "3.2.0",
     sourceDigest: successor.runtimePolicy.sourceDigest,
   });
   assert.deepEqual(receipt.runtime, {
@@ -359,7 +359,7 @@ test("Host overload preserves generation2 and emits the closed generation3 quali
     pnpm: ">=11.17.0 <12",
     qualificationRuntime: {
       nodeVersion: "26.12.1",
-      pnpmVersion: "11.20.0",
+      pnpmVersion: "11.24.0",
       platform: "linux",
       architecture: "x64",
     },

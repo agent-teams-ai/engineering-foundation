@@ -57,7 +57,7 @@ function manifest(profile: ConsumerIntegrationDesiredStateV3 | ManagedSuccessorP
   return {
     name: "TEST-managed-transition",
     private: true,
-    packageManager: "pnpm@11.20.0",
+    packageManager: `pnpm@${profile.cohort.schemaVersion === 3 ? profile.cohort.runtime.qualificationRuntime.pnpmVersion : "11.20.0"}`,
     engines: { node: profile.cohort.runtime.node },
     scripts: canonicalDocsScripts(profile.profilePath),
     devDependencies: {

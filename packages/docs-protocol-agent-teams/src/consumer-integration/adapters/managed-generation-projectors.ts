@@ -4,8 +4,6 @@ import { assertConsumerIntegrationProfileSchema } from "./consumer-integration-s
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
 import { parseJsonRecord } from "./strict-json-record.js";
 
-const managedPnpmVersion = "11.20.0";
-
 function decode(bytes: Uint8Array, subject: string): string {
   const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   if (source.startsWith("\uFEFF") || source.includes("\u0000")) {
@@ -69,6 +67,7 @@ function hasDeclaredNodeEngine(engines: unknown): boolean {
 export function projectManagedGenerationRuntime(
   bytes: Uint8Array,
   node: string,
+  pnpmVersion: "11.20.0" | "11.24.0",
   preserveDeclaredNodeEngine = false,
 ): Uint8Array {
   let source = decode(bytes, "package.json");
@@ -82,9 +81,9 @@ export function projectManagedGenerationRuntime(
   const engines = manifest["engines"];
   const preserveNode = preserveDeclaredNodeEngine && hasDeclaredNodeEngine(engines);
   for (const [path, value] of [
-    [["packageManager"], `pnpm@${managedPnpmVersion}`],
+    [["packageManager"], `pnpm@${pnpmVersion}`],
     ...(typeof engines === "object" && engines !== null && Object.hasOwn(engines, "pnpm")
-      ? [[["engines", "pnpm"], managedPnpmVersion] as const]
+      ? [[["engines", "pnpm"], pnpmVersion] as const]
       : []),
     ...(preserveNode ? [] : [[["engines", "node"], node] as const]),
   ] as const) {

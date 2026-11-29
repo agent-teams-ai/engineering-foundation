@@ -17,6 +17,7 @@ import {
 import { github } from "../stage-a/publication.ts";
 import { bytes, equal, git, image, inventory, sourceCohort, type Image } from "./context.ts";
 import { admitActivationFailure, prepareActivationStore } from "./activation-admission.ts";
+import { ActivationProcessCapture } from "./activation-process-evidence.ts";
 import {
   descendantProcesses,
   fileState,
@@ -143,7 +144,7 @@ child.once("close", (code, actualSignal) => {
 });
 const pid = child.pid,
   original = pid === undefined ? undefined : identity(pid);
-const observed = new Map<string, ProcessSample>();
+const capture = new ActivationProcessCapture([[c.node24, ...args], installArgs]);
 const witnesses: ProcessSample[] = [];
 const captureErrors: string[] = [],
   sentSignals: NodeJS.Signals[] = [];
@@ -166,6 +167,9 @@ function signalOwned(selectedSignal: NodeJS.Signals): void {
   sentSignals.push(selectedSignal);
 }
 try {
+  if (original) {
+    capture.select([original]);
+  }
   if (
     !original ||
     original.pgid !== pid ||
@@ -178,18 +182,17 @@ try {
     if (closed) {
       break;
     }
-    const table = descendantProcesses(processTable(), original.pid);
+    const census = processTable();
+    const owner = census.find((entry) => entry.pid === original.pid);
+    if (owner && owner.start !== original.start) {
+      throw new Error("The original controller PID was reused during process attribution.");
+    }
+    const table = descendantProcesses(census, original.pid);
+    capture.select(table);
     for (const entry of table) {
-      const value = sample(entry);
+      const value = sample(entry, (observation) => capture.record(observation));
       if (!value) {
         continue;
-      }
-      const key = `${value.pid}:${value.start}:${digest(JSON.stringify([value.executable, value.cwd, value.arguments]))}`;
-      if (observed.size >= 2048 && !observed.has(key)) {
-        throw new Error("Process capture exceeds its explicit bound.");
-      }
-      if (!observed.has(key)) {
-        observed.set(key, value);
       }
       if (
         value.ppid === original.pid &&
@@ -270,15 +273,22 @@ if (!closed) {
 }
 jsonEvidence("observed-processes.json", {
   exhaustive: false,
-  observations: [...observed.values()],
+  observations: capture.observations(),
   installWitnesses: witnesses,
 });
+jsonEvidence("selected-processes.json", capture.selectionEvidence());
+jsonEvidence("process-sampling-observations.json", capture.samplingEvidence());
 jsonEvidence("known-processes-after.json", {
   exhaustive: false,
-  observations: [...observed.values()].map((prior) => ({
-    prior,
-    current: identity(prior.pid) ?? null,
-  })),
+  observations: capture.identities().map((prior) => {
+    try {
+      return { prior, current: identity(prior.pid) ?? null };
+    } catch (error) {
+      const currentReadError = message(error);
+      captureErrors.push("Known process recheck " + prior.pid + ": " + currentReadError);
+      return { prior, currentReadError };
+    }
+  }),
   boundary:
     "The owner must reconcile any retained child or installation evidence before explicit restore/resume; this does not establish whole-tree termination.",
 });

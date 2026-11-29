@@ -455,9 +455,13 @@ pass; the next ordinary installation and complete native matrix remain required.
 
 ## Selected security host successor, 2026-11-29
 
-Status: source preparation; ordinary lock regeneration and native qualification
-pending. The earlier 10.3.0 observations in this document remain historical.
-The selected successor uses the existing Stack owner and public syntax entry.
+Status: source implementation and ordinary generated locks prepared. The
+[original hosted preparation](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46209995561)
+completed both lock generators, Bun frozen installations, source build and
+explicit cleanup, then refused its dirty working tree. Final-source preflight
+and complete native qualification remain required. Earlier 10.3.0 observations
+remain historical. The selected successor uses the existing Stack owner and
+public syntax entry.
 
 ESLint 10.3.0 retains the affected minimatch 10.x dependency. The official
 [ESLint correction](https://github.com/eslint/eslint/pull/21492) first shipped

@@ -18,6 +18,4 @@ const locks = await refreshVersionLocks({
   node: runtime.node,
   bun: runtime.bun,
 });
-process.stdout.write(
-  JSON.stringify({ sourceCommit: authority.sourceCommit, ...locks }) + "\n",
-);
+process.stdout.write(JSON.stringify({ sourceCommit: authority.sourceCommit, ...locks }) + "\n");

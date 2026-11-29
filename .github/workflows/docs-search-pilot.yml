@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd')))
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd' || github.event.label.name == 'docs:search-exact')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || '["qmd","grepai","local-rag"]') }}
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || github.event.label.name == 'docs:search-exact' && '["exact"]' || '["qmd","grepai","local-rag","exact"]') }}
     env:
       CI: "1"
       DO_NOT_TRACK: "1"
@@ -118,6 +118,13 @@ jobs:
           print("Frozen Markdown corpus", len(scoped), "files /", len(expected), "gold paths")
           PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
+      - name: Literal search baseline (no index or model)
+        if: matrix.engine == 'exact'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rg --version > "$RUNNER_TEMP/search-evidence/rg-version.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rg-exact.time" node scripts/docs-search-benchmark.ts run rg-exact "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/rg-exact.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: QMD install and incremental indexing (manual only)
         if: matrix.engine == 'qmd'
         shell: bash

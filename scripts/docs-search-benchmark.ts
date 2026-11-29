@@ -3,7 +3,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type Engine = "qmd-lexical" | "qmd-hybrid" | "grepai" | "local-rag";
+const ENGINES = ["qmd-lexical", "qmd-hybrid", "grepai", "local-rag", "rg-exact"] as const;
+export type Engine = (typeof ENGINES)[number];
 export type Question = Readonly<{
   id: string;
   lang: "en" | "ru";
@@ -104,7 +105,10 @@ export function parseResults(
   root: string,
   scope: ReadonlySet<string>,
 ): string[] {
-  const values: unknown = JSON.parse(stdout);
+  const values: unknown =
+    engine === "rg-exact"
+      ? stdout.split("\0").filter(Boolean).map((file) => ({ file }))
+      : JSON.parse(stdout);
   if (!Array.isArray(values)) {
     throw new Error("Provider returned non-array");
   }
@@ -113,7 +117,7 @@ export function parseResults(
     if (!record(result)) {
       throw new Error("Invalid result");
     }
-    const p = engine.startsWith("qmd")
+    const p = engine.startsWith("qmd") || engine === "rg-exact"
       ? result.file
       : engine === "grepai"
         ? result.file_path
@@ -154,6 +158,7 @@ function validateBenchmarkReceipts(
       throw new Error("Duplicate or foreign receipt");
     }
     if (
+      !ENGINES.includes(receipt.engine) ||
       (receipt.status !== "ok" && receipt.status !== "error") ||
       !Array.isArray(receipt.paths) ||
       !receipt.paths.every((path) => typeof path === "string" && scope.has(path)) ||
@@ -242,6 +247,15 @@ export function evaluate(
   };
 }
 export function commandFor(engine: Engine, query: string): { name: string; args: string[] } {
+  if (engine === "rg-exact") {
+    return {
+      name: "rg",
+      args: [
+        "--files-with-matches", "--null", "--fixed-strings", "--ignore-case",
+        "--no-ignore", "--hidden", "--glob", "*.md", "--sort", "path", "--", query, ".",
+      ],
+    };
+  }
   if (engine === "qmd-lexical") {
     return { name: "qmd", args: ["search", query, "--format", "json", "--full-path", "-n", "10"] };
   }
@@ -311,7 +325,7 @@ async function execute(
 async function main() {
   const [mode, arg1, arg2, arg3, arg4, arg5] = process.argv.slice(2);
   if (mode === "run") {
-    const engines: readonly string[] = ["qmd-lexical", "qmd-hybrid", "grepai", "local-rag"];
+    const engines: readonly string[] = ENGINES;
     if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4 || !arg5) {
       throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT SCOPE");
     }
@@ -324,7 +338,7 @@ async function main() {
       const { name, args } = commandFor(engine, q.question);
       const result = await execute(name, args, root, engine);
       try {
-        if (result.code !== 0) {
+        if (result.code !== 0 && !(engine === "rg-exact" && result.code === 1 && !result.out)) {
           throw new Error("Exit " + result.code);
         }
         receipts.push({

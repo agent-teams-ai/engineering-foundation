@@ -39,3 +39,10 @@ An engine result is only a candidate path. Keep current source and lifecycle
 status authoritative; exact names and catalog lookup remain the default path
 before any optional semantic retrieval. Do not enable background indexing
 or a model download on ordinary developer sessions.
+
+The `rg-exact` lane measures a literal, case-insensitive body search without an
+index or model. It uses ripgrep's deterministic path ordering and is a proxy
+for literal text discovery, **not** an end-to-end measurement of the published
+Docs Protocol catalog/metadata ranking. No-match exit 1 is an empty successful
+receipt; other failures are incomplete. This inexpensive baseline is not
+expected to answer paraphrased questions well.

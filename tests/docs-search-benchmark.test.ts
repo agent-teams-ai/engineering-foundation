@@ -193,3 +193,17 @@ void test("language strata are independent and forged receipt paths are rejected
   );
   assert.throws(() => decodeScope("engineering-foundation/docs/../forged.md"), /manifest/u);
 });
+
+void test("exact baseline uses literal case-insensitive search and NUL-delimited paths", () => {
+  const command = commandFor("rg-exact", "API [v2]");
+  assert.equal(command.name, "rg");
+  assert.equal(command.args.includes("--fixed-strings"), true);
+  assert.equal(command.args.includes("--sort"), true);
+  const path = "engineering-foundation/docs/architecture/document-authoring-protocol.md";
+  assert.deepEqual(parseResults("rg-exact", "./" + path + "\0", corpus, scope), [path]);
+  assert.deepEqual(parseResults("rg-exact", "", corpus, scope), []);
+  assert.throws(
+    () => parseResults("rg-exact", "./engineering-foundation/docs/forged.md\0", corpus, scope),
+    /outside frozen Markdown scope/u,
+  );
+});

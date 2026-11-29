@@ -71,7 +71,8 @@ agent launch. When an index is stale, the default search still works in
 fast mode and reports the reason. An unchanged refresh reuses QMD's native
 vectors. Use the fast mode for constrained machines or exact lookups.
 
-Hybrid qualification targets Linux x64 and macOS 15 arm64/x64 with Node 26.
+The installed E2E workflow is qualifying Linux x64 and macOS 15 arm64/x64
+with Node 26. Treat macOS hybrid as preview until both native jobs pass.
 Windows remains on explicit fast fallback until its native QMD and filesystem
 lifecycle are separately qualified. The fast path uses the existing installed
 portable CLI. The companion is not a new MCP server and cannot execute any

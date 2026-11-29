@@ -69,7 +69,7 @@ function matches(output: Record<string, unknown>): string[] {
     assert.ok(typeof entry.status === "string" && typeof entry.id === "string");
     assert.equal(Object.hasOwn(entry, "snippet"), false);
     assert.equal(Object.hasOwn(entry, "metadata"), false);
-    return entry.repositoryPath;
+    return entry.repositoryPath.normalize("NFC");
   });
 }
 

@@ -52,8 +52,8 @@ jobs:
           set -Eeuo pipefail
           brew install sqlite
           sqlite_lib="$(brew --prefix sqlite)/lib"
-          printf 'DYLD_LIBRARY_PATH=%s:%s\\n' "$sqlite_lib" "${DYLD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
-          printf 'DYLD_FALLBACK_LIBRARY_PATH=%s:%s\\n' "$sqlite_lib" "${DYLD_FALLBACK_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          printf 'DYLD_LIBRARY_PATH=%s:%s\n' "$sqlite_lib" "${DYLD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          printf 'DYLD_FALLBACK_LIBRARY_PATH=%s:%s\n' "$sqlite_lib" "${DYLD_FALLBACK_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
       - name: Focused deterministic policy tests
         run: node --test tests/docs-search-benchmark.test.ts
       - name: Prepare the real installed Docs Protocol consumer

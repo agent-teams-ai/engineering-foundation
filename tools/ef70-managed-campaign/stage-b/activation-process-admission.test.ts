@@ -540,3 +540,58 @@ test("EF70 capture reads the exact install witness environment and refuses denie
     COREPACK_ENABLE_NETWORK: "0",
   });
 });
+
+test("EF70 capture retains inaccessible non-witness metadata but refuses a potential witness", () => {
+  const selected = { ...processIdentity, pid: 7247, ppid: 7233, pgid: 7233, session: 7233 };
+  const witness = {
+    controllerPid: 7233,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: ["/node26", "corepack", "pnpm", "install"],
+  };
+  let exactArgs = false;
+  let denyCmdline = false;
+  const io = {
+    read: (path: string) => {
+      if (path.endsWith("/cmdline")) {
+        if (denyCmdline) {
+          throw fault("EACCES");
+        }
+        return Buffer.from(
+          (exactArgs ? witness.arguments : ["/node26", "other-command"]).join("\0") + "\0",
+        );
+      }
+      throw new Error("No environment is readable in this fixture");
+    },
+    realpath: () => {
+      throw fault("EACCES");
+    },
+    identity: () => selected,
+  };
+  const partial = sample(selected, witness, io);
+  assert(partial);
+  assert.equal(partial.executable, null);
+  assert.equal(partial.cwd, null);
+  assert.deepEqual(partial.arguments, ["/node26", "other-command"]);
+  assert.deepEqual(partial.restricted, { operation: "exe", code: "EACCES" });
+  assert.equal(partial.environmentScope, "not-read-non-witness");
+
+  exactArgs = true;
+  assert.throws(
+    () => sample(selected, witness, io),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "EACCES",
+  );
+
+  // The group/session mismatch proves this is not a direct install witness
+  // even when cmdline itself is inaccessible. Retain the identity, not a fake argv.
+  const foreign = { ...selected, ppid: 1 };
+  denyCmdline = true;
+  const foreignSample = sample(foreign, witness, { ...io, identity: () => foreign });
+  assert(foreignSample);
+  assert.equal(foreignSample.arguments, null);
+  assert.deepEqual(foreignSample.restricted, { operation: "cmdline", code: "EACCES" });
+  assert.throws(
+    () => sample(selected, witness, io),
+    (error: unknown) => error instanceof Error && "code" in error && error.code === "EACCES",
+  );
+});

@@ -52,8 +52,10 @@ function invoke(
   });
   if (result.error || result.status !== 0) {
     throw new Error(
-      "Tool failed: " + (result.error?.message ?? String(result.status)) +
-        " " + (result.stderr ?? "").trim().slice(-400),
+      "Tool failed: " +
+        (result.error?.message ?? String(result.status)) +
+        " " +
+        (result.stderr ?? "").trim().slice(-400),
     );
   }
   return result.stdout;
@@ -75,14 +77,21 @@ function packageEntry(root: string, name: string, entry: string, version?: strin
 
 function catalog(root: string, args: readonly string[] = []): Document[] {
   const entry = packageEntry(root, "@agent-teams/docs-protocol", "dist/cli.js");
-  return decodeCatalog(invoke(entry, ["find", "--consumer", root, "--json", ...args], root, 20_000));
+  return decodeCatalog(
+    invoke(entry, ["find", "--consumer", root, "--json", ...args], root, 20_000),
+  );
 }
 
 function fast(root: string, query: string): Document[] {
   const literal = currentDocuments(catalog(root, ["--text", query]));
   const exact = literal.filter((doc) => doc.id.toLowerCase() === query.toLowerCase());
-  return (exact.length > 0 ? exact : literal.length > 0 ? literal :
-    currentDocuments(catalog(root, ["--text", query, "--fuzzy"]))).slice(0, 10);
+  return (
+    exact.length > 0
+      ? exact
+      : literal.length > 0
+        ? literal
+        : currentDocuments(catalog(root, ["--text", query, "--fuzzy"]))
+  ).slice(0, 10);
 }
 
 function ownedDirectory(path: string, create: boolean): string {
@@ -251,7 +260,11 @@ function hybrid(root: string, query: string, documents: readonly Document[]): Do
   return withLock(cache, () => {
     const receipt = readReceipt(cache);
     const model = modelReceipt(receipt.model);
-    if (model.model !== receipt.model || model.size !== receipt.size || model.mtime !== receipt.mtime) {
+    if (
+      model.model !== receipt.model ||
+      model.size !== receipt.size ||
+      model.mtime !== receipt.mtime
+    ) {
       throw new Error("Local model changed; refresh required");
     }
     const source = snapshot(root, documents);
@@ -303,7 +316,11 @@ function resultFor(mode: string, documents: readonly Document[], fallback?: stri
     ...(fallback === undefined ? {} : { fallback }),
     advisory: true,
     documents: documents.map(({ id, title, summary, repositoryPath, status }) => ({
-      id, title, summary, repositoryPath, status,
+      id,
+      title,
+      summary,
+      repositoryPath,
+      status,
     })),
   };
 }
@@ -331,6 +348,14 @@ function find(root: string, query: string, useFast: boolean): unknown {
   }
 }
 
+function fastMode(explicit: boolean): boolean {
+  const mode = process.env.DOCS_SEARCH_MODE ?? "hybrid";
+  if (mode !== "hybrid" && mode !== "fast") {
+    throw new Error("DOCS_SEARCH_MODE must be hybrid or fast");
+  }
+  return explicit || mode === "fast";
+}
+
 function main(): void {
   if (process.argv.slice(2).join(" ") === "--help") {
     console.log("Usage: find [--fast] QUERY [--root PATH] | refresh --model PATH [--root PATH]");
@@ -344,11 +369,13 @@ function main(): void {
   const root = realpathSync(resolve(values.root ?? "."));
   let result: unknown;
   if (command === "find" && positionals.length === 2 && values.model === undefined) {
-    result = find(root, queryText(query), values.fast === true);
+    result = find(root, queryText(query), fastMode(values.fast === true));
   } else if (command === "refresh" && positionals.length === 1 && values.fast === undefined) {
     result = refresh(root, values.model);
   } else {
-    throw new Error("Usage: find [--fast] QUERY [--root PATH] | refresh --model PATH [--root PATH]");
+    throw new Error(
+      "Usage: find [--fast] QUERY [--root PATH] | refresh --model PATH [--root PATH]",
+    );
   }
   console.log(JSON.stringify(result, null, 2));
 }

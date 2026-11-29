@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join, resolve } from "node:path";
-import { mkdtempSync, rmSync, utimesSync, writeFileSync, mkdirSync, statSync, realpathSync } from "node:fs";
+import {
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+  mkdirSync,
+  statSync,
+  realpathSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import {
   currentDocuments,
@@ -277,15 +285,25 @@ void test("companion detects content changes with the same mtime and rejects for
       [document],
     );
     assert.deepEqual(
-      providerDocuments(JSON.stringify([{ file: "sources/" + after.files[0]!.name }]), mirror, after.files),
+      providerDocuments(
+        JSON.stringify([{ file: "sources/" + after.files[0]!.name }]),
+        mirror,
+        after.files,
+      ),
       [document],
     );
     assert.throws(
-      () => providerDocuments(JSON.stringify([{ file: join(root, "other.md") }]), mirror, after.files),
+      () =>
+        providerDocuments(JSON.stringify([{ file: join(root, "other.md") }]), mirror, after.files),
       /outside current catalog/u,
     );
     assert.throws(
-      () => providerDocuments(JSON.stringify([{ file: "sources/../sources/" + after.files[0]!.name }]), mirror, after.files),
+      () =>
+        providerDocuments(
+          JSON.stringify([{ file: "sources/../sources/" + after.files[0]!.name }]),
+          mirror,
+          after.files,
+        ),
       /Invalid QMD/u,
     );
   } finally {

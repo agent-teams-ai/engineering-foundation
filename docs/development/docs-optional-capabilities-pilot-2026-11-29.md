@@ -221,3 +221,15 @@ for every agent query.
 
 This is a deliberately narrow companion feature, not a new generic Docs
 Protocol plugin runtime or an automatic installation in existing consumers.
+
+### P5 implementation checkpoint
+
+Installed companion lifecycle and Doc Detective gates passed on `cd706d4`
+([companion](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46313541548),
+[procedure](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46313547855)).
+This proves Linux installed operation, same-mtime freshness, explicit fallback,
+worktree isolation, deletion and authority rejection, not other platforms.
+The agent-session environment selector is a narrow usability addition to
+per-command fast mode and must pass the installed lifecycle again. No core
+or provider fork is introduced. Exact-head full CI and independent review
+are still mandatory.

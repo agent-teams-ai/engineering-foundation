@@ -53,6 +53,12 @@ node scripts/docs-hybrid-search.mts find "How can an interrupted change be recov
 node scripts/docs-hybrid-search.mts find --fast "ADR-0042"
 ```
 
+For an entire lightweight agent session, set the environment variable
+`DOCS_SEARCH_MODE=fast` in its launcher or shell. The default is
+`hybrid`; set it back to `hybrid` (or unset the variable) to restore
+hybrid lookup. Invalid values fail explicitly. The per-command
+`--fast` switch also works in a hybrid session.
+
 Later, run `node scripts/docs-hybrid-search.mts refresh` after a batch
 of documentation edits when needed. Do not run it on every save or every
 agent launch. When an index is stale, the default search still works in
@@ -100,3 +106,14 @@ report fallback and ask for or schedule a separately authorized refresh.
 Continue to use the existing Docs Protocol authoring, checks, and MCP
 authority contracts. Use [Doc Detective](optional-documentation-verification.md)
 only for uncovered executable documentation procedures.
+
+## Qualification evidence
+
+The installed Linux / Node 26 lifecycle run on `cd706d43058951034435de692b8ba8c3263bbfb0`
+[passed](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46313541548)
+with Docs Protocol 0.6.2 and QMD 2.9.0. The tiny fixture recorded about
+0.45 s for fast discovery, 2.53 s for hybrid discovery, 3.14 s for initial
+refresh and 1.16 s for unchanged refresh. These are hosted-runner timings,
+not latency or memory guarantees for a developer machine. The separate
+76-question engine benchmark is not a companion benchmark. The protected
+merge gate remains independent of this evidence.

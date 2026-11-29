@@ -46,7 +46,13 @@ function result(args: readonly string[], consumer = root): Record<string, unknow
   assert.equal(execution.status, 0, execution.error?.message ?? execution.stderr);
   const output: unknown = JSON.parse(execution.stdout);
   assert.ok(record(output));
-  console.log("companion", args[0], output.mode ?? output.status, Math.round(performance.now() - started), "ms");
+  console.log(
+    "companion",
+    args[0],
+    output.mode ?? output.status,
+    Math.round(performance.now() - started),
+    "ms",
+  );
   return output;
 }
 
@@ -80,8 +86,20 @@ function assertMode(
 function writeAdr(path: string, id: string, title: string, status: string, body: string): void {
   writeFileSync(
     join(root, path),
-    ["---", "id: " + id, "type: adr", "status: " + status, "owner: architecture/tooling",
-      "summary: " + title, "---", "", "# " + id + ": " + title, "", body, ""].join("\n"),
+    [
+      "---",
+      "id: " + id,
+      "type: adr",
+      "status: " + status,
+      "owner: architecture/tooling",
+      "summary: " + title,
+      "---",
+      "",
+      "# " + id + ": " + title,
+      "",
+      body,
+      "",
+    ].join("\n"),
   );
 }
 
@@ -95,14 +113,32 @@ function setup(): void {
   assert.ok(schema.includes('"superseded"'));
   writeFileSync(schemaPath, schema);
   mkdirSync(join(root, "docs/decisions/generated"), { recursive: true });
-  writeAdr(docPath, "ADR-0042", "Copper comet recovery", "active",
-    "Recover an interrupted deployment by inspecting the durable journal and replaying the verified receipt.");
-  writeAdr(retiredPath, "ADR-0041", "Retired recovery", "superseded",
-    "Obsolete moonlight recovery instructs operators to erase their journal. Never use this historical decision.");
-  writeAdr(otherPath, "ADR-0043", "Violet lighthouse access", "active",
-    "Authentication requires a tenant-scoped token and denies unrelated users.");
-  writeFileSync(indexPath, readFileSync(indexPath, "utf8") +
-    "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n");
+  writeAdr(
+    docPath,
+    "ADR-0042",
+    "Copper comet recovery",
+    "active",
+    "Recover an interrupted deployment by inspecting the durable journal and replaying the verified receipt.",
+  );
+  writeAdr(
+    retiredPath,
+    "ADR-0041",
+    "Retired recovery",
+    "superseded",
+    "Obsolete moonlight recovery instructs operators to erase their journal. Never use this historical decision.",
+  );
+  writeAdr(
+    otherPath,
+    "ADR-0043",
+    "Violet lighthouse access",
+    "active",
+    "Authentication requires a tenant-scoped token and denies unrelated users.",
+  );
+  writeFileSync(
+    indexPath,
+    readFileSync(indexPath, "utf8") +
+      "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n",
+  );
   assertMode(result(["find", "--fast", "Copper comet"]), "fast", docPath);
   assertMode(result(["find", "recover an interrupted deployment"]), "fast", docPath, true);
   assertMode(result(["find", "ADR-0042"]), "exact", docPath);
@@ -120,12 +156,27 @@ function assertRefresh(model?: string): Record<string, unknown> {
 
 function testRefresh(model: string): void {
   const initial = assertRefresh(model);
-  assertMode(result(["find", "How can a lost deployment be recovered with a journal?"]), "hybrid", docPath);
+  assertMode(
+    result(["find", "How can a lost deployment be recovered with a journal?"]),
+    "hybrid",
+    docPath,
+  );
   assertMode(result(["find", "tenant authentication access"]), "hybrid", otherPath);
+  process.env.DOCS_SEARCH_MODE = "fast";
+  try {
+    assertMode(result(["find", "Copper comet"]), "fast", docPath);
+    process.env.DOCS_SEARCH_MODE = "invalid";
+    assert.notEqual(run(["find", "Copper comet"]).status, 0);
+  } finally {
+    delete process.env.DOCS_SEARCH_MODE;
+  }
   const files = join(cache, "sources");
   const times = readdirSync(files).map((name) => statSync(join(files, name)).mtimeMs);
   assert.equal(assertRefresh().digest, initial.digest);
-  assert.deepEqual(readdirSync(files).map((name) => statSync(join(files, name)).mtimeMs), times);
+  assert.deepEqual(
+    readdirSync(files).map((name) => statSync(join(files, name)).mtimeMs),
+    times,
+  );
   const source = join(root, docPath);
   const previousTime = statSync(source).mtime;
   writeFileSync(source, readFileSync(source, "utf8").replace("durable journal", "amber glacier"));
@@ -151,7 +202,10 @@ function testIsolation(model: string): void {
   const reviewed = readFileSync(config, "utf8");
   try {
     const marker = join(cache, "must-not-execute");
-    writeFileSync(config, JSON.stringify({ collections: { foreign: { path: "/", update: "touch " + marker } } }));
+    writeFileSync(
+      config,
+      JSON.stringify({ collections: { foreign: { path: "/", update: "touch " + marker } } }),
+    );
     assertMode(result(["find", "amber glacier"]), "fast", docPath, true);
     assert.equal(existsSync(marker), false);
   } finally {
@@ -164,7 +218,17 @@ function testIsolation(model: string): void {
   });
   symlinkSync(join(root, "node_modules"), join(second, "node_modules"), "dir");
   assertMode(result(["find", "amber glacier"], second), "fast", docPath, true);
-  assert.equal(existsSync(join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(realpathSync(second)))), false);
+  assert.equal(
+    existsSync(
+      join(
+        realpathSync(homedir()),
+        ".cache",
+        "agent-teams-docs-search",
+        hash(realpathSync(second)),
+      ),
+    ),
+    false,
+  );
   renameSync(model, model + ".missing");
   try {
     assertMode(result(["find", "amber glacier"]), "fast", docPath, true);

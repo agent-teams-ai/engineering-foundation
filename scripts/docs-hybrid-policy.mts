@@ -98,16 +98,15 @@ export function decodeCatalog(stdout: string): Document[] {
 function nonemptyRelation(value: unknown): boolean {
   return (
     (typeof value === "string" && value.trim() !== "") ||
-    (Array.isArray(value) && value.some((entry) => typeof entry === "string" && entry.trim() !== ""))
+    (Array.isArray(value) &&
+      value.some((entry) => typeof entry === "string" && entry.trim() !== ""))
   );
 }
 
 export function currentDocuments(documents: readonly Document[]): Document[] {
   // Only this companion's discovery policy; the catalog owns actual status semantics.
   return documents.filter(
-    (d) =>
-      !RETIRED.has(d.status.toLowerCase()) &&
-      !nonemptyRelation(d.metadata.superseded_by),
+    (d) => !RETIRED.has(d.status.toLowerCase()) && !nonemptyRelation(d.metadata.superseded_by),
   );
 }
 
@@ -207,7 +206,6 @@ export function queryText(value: string | undefined): string {
   return text;
 }
 
-
 const MODEL_BYTES = 333_590_944;
 const MODEL_SHA = "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63";
 export interface ModelReceipt {
@@ -241,4 +239,3 @@ export function verifyModel(model: ModelReceipt): void {
     throw new Error("Model SHA-256 mismatch; use the documented EmbeddingGemma artifact");
   }
 }
-

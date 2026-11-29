@@ -37,13 +37,6 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "26.12.1"
-      - name: Temporary formatter diagnostic (prints canonical diff; tests original bytes)
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          npx --yes oxfmt@0.74.0 scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
-          git diff -- scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
-          git restore -- scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
       - name: Focused deterministic policy tests
         run: node --test tests/docs-search-benchmark.test.ts
       - name: Prepare the real installed Docs Protocol consumer

@@ -18,6 +18,7 @@ export interface ProcessSample extends ProcessIdentity {
   readonly cwd: string;
   readonly arguments: readonly string[];
   readonly selectedEnvironment: Readonly<Record<string, string>>;
+  readonly environmentScope: "selected-keys" | "not-read-non-witness";
 }
 export function absent(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
@@ -48,30 +49,80 @@ export function processTable(): readonly ProcessIdentity[] {
   }
   return names.map((name) => identity(Number(name))).filter((value) => value !== undefined);
 }
-export function sample(selected: ProcessIdentity): ProcessSample | undefined {
+export interface InstallationWitnessSelection {
+  readonly controllerPid: number;
+  readonly executable: string;
+  readonly cwd: string;
+  readonly arguments: readonly string[];
+}
+
+export interface ProcessSampleReader {
+  read(path: string): Buffer;
+  realpath(path: string): string;
+  identity(pid: number): ProcessIdentity | undefined;
+}
+
+const nativeProcessSampleReader: ProcessSampleReader = {
+  read: (path) => readFileSync(path),
+  realpath: (path) => realpathSync(path),
+  identity,
+};
+
+// Inspect the proc environment only for an identity- and command-bound install
+// witness. Other descendants remain visible without their environment.
+export function sample(
+  selected: ProcessIdentity,
+  witness?: InstallationWitnessSelection,
+  reader: ProcessSampleReader = nativeProcessSampleReader,
+): ProcessSample | undefined {
   try {
-    const argv = readFileSync(`/proc/${selected.pid}/cmdline`);
-    const environment = readFileSync(`/proc/${selected.pid}/environ`);
-    if (argv.length > 128 * 1024 || environment.length > 1024 * 1024) {
+    const argv = reader.read(`/proc/${selected.pid}/cmdline`);
+    if (argv.length > 128 * 1024) {
+      throw new Error("Process observation is overlong.");
+    }
+    const executable = reader.realpath(`/proc/${selected.pid}/exe`);
+    const cwd = reader.realpath(`/proc/${selected.pid}/cwd`);
+    const args = utf8(argv).split("\0").filter(Boolean);
+    if (reader.identity(selected.pid)?.start !== selected.start) {
+      return undefined;
+    }
+    const needsEnvironment =
+      witness === undefined ||
+      (selected.ppid === witness.controllerPid &&
+        selected.pgid === witness.controllerPid &&
+        selected.session === witness.controllerPid &&
+        executable === witness.executable &&
+        cwd === witness.cwd &&
+        JSON.stringify(args) === JSON.stringify(witness.arguments));
+    const environment = needsEnvironment
+      ? reader.read(`/proc/${selected.pid}/environ`)
+      : undefined;
+    if (environment && environment.length > 1024 * 1024) {
       throw new Error("Process observation is overlong.");
     }
     const selectedEnvironment: Record<string, string> = {};
-    for (const entry of utf8(environment).split("\0")) {
-      const index = entry.indexOf("="),
-        key = entry.slice(0, index);
-      if (["pnpm_config_store_dir", "COREPACK_HOME", "COREPACK_ENABLE_NETWORK"].includes(key)) {
-        selectedEnvironment[key] = entry.slice(index + 1);
+    if (environment) {
+      for (const entry of utf8(environment).split("\0")) {
+        const index = entry.indexOf("="),
+          key = entry.slice(0, index);
+        if (
+          index > 0 &&
+          ["pnpm_config_store_dir", "COREPACK_HOME", "COREPACK_ENABLE_NETWORK"].includes(key)
+        ) {
+          selectedEnvironment[key] = entry.slice(index + 1);
+        }
       }
     }
     const value = {
       ...selected,
       observedAt: new Date().toISOString(),
-      executable: realpathSync(`/proc/${selected.pid}/exe`),
-      cwd: realpathSync(`/proc/${selected.pid}/cwd`),
-      arguments: utf8(argv).split("\0").filter(Boolean),
+      executable,
+      cwd,
+      arguments: args,
       selectedEnvironment,
-    };
-    return identity(selected.pid)?.start === selected.start ? value : undefined;
+      environmentScope: needsEnvironment ? "selected-keys" : "not-read-non-witness",
+    } as const;
+    return reader.identity(selected.pid)?.start === selected.start ? value : undefined;
   } catch (error) {
     if (absent(error)) {
       return undefined;

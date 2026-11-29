@@ -64,3 +64,52 @@ No new search mode in portable Docs Protocol, new production dependency, second 
 - **Round 3: performance, authority and honesty.** No permanent watcher, no automatic embeddings, worktree/commit-scoped indexes, measured PC impact. A semantic hit does not authorize action on an outdated ADR. Partial benchmark results must be reported as partial.
 
 **Independent reviewer approval, actual 60–80-query executed results and full CI are pending at this plan-only checkpoint.**
+
+## P4 — continuation: English-first evidence and bounded hybrid retrieval (2026-11-29)
+
+This amendment preserves the frozen corpus, all 76 questions, and the P0–P3
+merge/qualification requirements. English is the primary decision metric;
+Russian remains a separately disclosed multilingual stress test, not a reason
+to discard a good English engine outright. Do not change gold labels after
+seeing results or use the same set to tune and independently qualify a winner.
+
+1. Reuse the successful one-document QMD diagnostic (run 46308843013):
+   explicit lex/vec, no reranking, forced CPU, CI removed from the child
+   environment only. Apply these settings to the matched corpus run. The
+   diagnostic establishes a working configuration, not root-cause isolation
+   or a full quality pass. Keep the diagnostic temporary; remove after
+   qualification.
+2. Re-run grepai on the bounded Markdown-only corpus, not the cancelled
+   1,073-file attempt. Retain errors, actual indexed coverage, model identity,
+   and measured costs. If a provider exceeds the 45-minute limit, report
+   incomplete and do not treat it as a poor-quality score.
+3. Add per-language Recall@5/MRR@10, explicitly distinguish no-answer probes
+   from adjudicated negatives, and reject provider results outside the actual
+   frozen path manifest rather than trusting a syntactically plausible path.
+   Fix the research README's plan link. Keep the evaluator a small offline
+   research adapter; no new core search APIs or dependency.
+4. Compare exact lookup / existing Docs Protocol search and candidate hybrid
+   retrieval. A semantic candidate is never authority: resolve the original
+   current document and check lifecycle status before presenting it. Prefer
+   exact identifiers first; use semantic search only when needed. Record
+   unchanged refresh and bounded add/edit/rename/delete separately before
+   proposing default-on. No automatic indexing on a developer machine.
+5. After the pilot, evaluate additional high-value doc integrity mechanisms
+   against existing ownership, reuse, runtime cost and measured coverage.
+   Prefer existing link/schema/ownership checks; do not duplicate them or
+   introduce a second catalog. A new production capability requires evidence
+   and a narrow scope. Preserve review and exact-head required CI gates.
+
+### Amendment critique (author, not independent review)
+
+- Fairness: preserve the bilingual fixture and report both strata plus overall;
+  no language-specific cherry-picking or retroactive label changes.
+- Reliability: a successful one-query diagnostic is not a successful full run;
+  canceled or partial jobs are not PASS. Verify membership and receipt completeness.
+- Architecture/security: research-only scripts and consumer-owned invocation,
+  no watcher, no new portable execution surface or runtime dependencies.
+- Cost: explicit hosted runs only, CPU-bounded hybrid; no automatic model
+  downloads in ordinary developer sessions.
+- Scope: complete this pilot before expanding production integrations;
+  estimate 50–100 tooling/test LOC, complexity 3/10, expected reliability
+  8/10 after qualification, confidence 7/10 pending actual provider runs.

@@ -42,7 +42,7 @@ jobs:
       GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_PRODUCER_BASE: d45d860e9faf854f7d611439807976da6b51f0a3
+      EF70_PRODUCER_BASE: 9285758e4bfb0bec9e67d8577162a34c158ef3ca
       EF70_HOSTED_CWD_READLINK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,6 +137,8 @@ jobs:
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/observation-transport.ts \
             tools/ef70-managed-campaign/owned-root.ts \
+            tools/ef70-managed-campaign/process-observer-budget.ts \
+            tools/ef70-managed-campaign/process-reconciliation.test.ts \
             tools/ef70-managed-campaign/rate-budget.ts \
             tools/ef70-managed-campaign/refusal-custody.ts \
             tools/ef70-managed-campaign/refusals.ts \
@@ -169,7 +171,8 @@ jobs:
             tests/ef70-managed-campaign-authority.test.ts \
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
-            tools/ef70-managed-campaign/cold-processes.test.ts
+            tools/ef70-managed-campaign/cold-processes.test.ts \
+            tools/ef70-managed-campaign/process-reconciliation.test.ts
       - name: Qualify workflow security
         run: |
           set -Eeuo pipefail

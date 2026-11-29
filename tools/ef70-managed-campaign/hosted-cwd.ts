@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { lstatSync, realpathSync } from "node:fs";
 import { TextDecoder } from "node:util";
 
@@ -18,6 +19,7 @@ interface ReadlinkRequest {
   readonly killSignal: "SIGKILL";
 }
 interface ReadlinkResult {
+  readonly pid: number | null;
   readonly status: number | null;
   readonly signal: string | null;
   readonly error: unknown;
@@ -36,13 +38,24 @@ interface Failure {
   readonly code: string;
   readonly message: string;
 }
+interface RawStream {
+  readonly observedBytes: number;
+  readonly capturedBytes: number;
+  readonly base64: string;
+  readonly capturedSha256: string;
+  readonly truncated: boolean;
+}
 export interface HostedCwdObservation {
   readonly outcome: "disabled" | "refused" | "observed";
   readonly attempted: boolean;
+  readonly pid: number | null;
+  readonly custody: "not-attempted" | "completed" | "uncertain";
+  readonly rawStreams: Readonly<{ stdout: RawStream; stderr: RawStream }> | null;
   readonly command: readonly string[];
   readonly status: number | null;
   readonly signal: string | null;
   readonly error: Failure | null;
+  readonly transportError: Failure | null;
   readonly stdoutBytes: number;
   readonly stderrBytes: number;
   readonly stderrPreviewBase64: string;
@@ -57,6 +70,8 @@ export interface HostedCwdObservation {
   readonly cwd?: string;
   readonly scope: string;
 }
+export type CwdReadResult = Pick<HostedCwdObservation, "outcome" | "cwd"> &
+  Partial<Omit<HostedCwdObservation, "outcome" | "cwd">>;
 
 const maximumBytes = 64 * 1024;
 const limits = Object.freeze({
@@ -97,6 +112,7 @@ const native: HostedCwdDependencies = {
       killSignal: request.killSignal,
     });
     return {
+      pid: result.pid ?? null,
       status: result.status,
       signal: result.signal,
       error: result.error ?? null,
@@ -110,10 +126,14 @@ function initial(): HostedCwdObservation {
   return Object.freeze({
     outcome: "disabled",
     attempted: false,
+    pid: null,
+    custody: "not-attempted",
+    rawStreams: null,
     command: Object.freeze([]),
     status: null,
     signal: null,
     error: null,
+    transportError: null,
     stdoutBytes: 0,
     stderrBytes: 0,
     stderrPreviewBase64: "",
@@ -121,6 +141,32 @@ function initial(): HostedCwdObservation {
     limits,
     scope,
   });
+}
+function rawStream(bytes: Uint8Array): RawStream {
+  const captured = Buffer.from(bytes.subarray(0, maximumBytes));
+  return Object.freeze({
+    observedBytes: bytes.byteLength,
+    capturedBytes: captured.byteLength,
+    base64: captured.toString("base64"),
+    capturedSha256: createHash("sha256").update(captured).digest("hex"),
+    truncated: captured.byteLength !== bytes.byteLength,
+  });
+}
+function commandCustody(result: ReadlinkResult): HostedCwdObservation["custody"] {
+  return result.pid !== null &&
+    Number.isSafeInteger(result.pid) &&
+    result.pid > 0 &&
+    result.error === null &&
+    result.signal === null &&
+    result.status !== null &&
+    Number.isSafeInteger(result.status) &&
+    result.status >= 0 &&
+    result.status <= 255 &&
+    ![124, 125, 137].includes(result.status) &&
+    result.stdout.byteLength <= maximumBytes &&
+    result.stderr.byteLength <= maximumBytes
+    ? "completed"
+    : "uncertain";
 }
 function refuse(
   observed: HostedCwdObservation,
@@ -133,13 +179,17 @@ function refuse(
     error: Object.freeze({ code, message }),
   });
 }
-function failure(observed: HostedCwdObservation, error: unknown): HostedCwdObservation {
+function errorDetail(error: unknown): Failure {
   const code = error instanceof Error && "code" in error ? error.code : undefined;
-  return refuse(
-    observed,
-    typeof code === "string" && /^[A-Z0-9_]{1,48}$/u.test(code) ? code : "READLINK_ERROR",
-    error instanceof Error ? error.message.slice(0, 1024) : "OS readlink observation failed",
-  );
+  return Object.freeze({
+    code: typeof code === "string" && /^[A-Z0-9_]{1,48}$/u.test(code) ? code : "READLINK_ERROR",
+    message:
+      error instanceof Error ? error.message.slice(0, 1024) : "OS readlink observation failed",
+  });
+}
+function failure(observed: HostedCwdObservation, error: unknown): HostedCwdObservation {
+  const detail = errorDetail(error);
+  return refuse(observed, detail.code, detail.message);
 }
 function eligible(dependencies: HostedCwdDependencies): boolean {
   const e = dependencies.environment;
@@ -205,6 +255,9 @@ function checkedOutput(
       "OS readlink did not finish with zero exit and no signal",
     );
   }
+  if (observed.custody !== "completed") {
+    return refuse(observed, "UNKNOWN_CUSTODY", "OS readlink child completion is not established");
+  }
   const bytes = result.stdout;
   if (bytes.byteLength < 2 || bytes.indexOf(0) !== bytes.byteLength - 1) {
     return refuse(
@@ -222,9 +275,36 @@ function checkedOutput(
   return Object.freeze({ ...observed, outcome: "observed", cwd });
 }
 
+function returnedCommand(
+  observed: HostedCwdObservation,
+  result: ReadlinkResult,
+): HostedCwdObservation {
+  return Object.freeze({
+    ...observed,
+    pid:
+      result.pid !== null && Number.isSafeInteger(result.pid) && result.pid > 0 ? result.pid : null,
+    custody: commandCustody(result),
+    transportError:
+      result.error === null || result.error === undefined ? null : errorDetail(result.error),
+    rawStreams: Object.freeze({
+      stdout: rawStream(result.stdout),
+      stderr: rawStream(result.stderr),
+    }),
+    status: result.status,
+    signal: result.signal,
+    stdoutBytes: result.stdout.byteLength,
+    stderrBytes: result.stderr.byteLength,
+    stderrPreviewBase64: Buffer.from(result.stderr.subarray(0, limits.stderrPreviewBytes)).toString(
+      "base64",
+    ),
+    stderrPreviewTruncated: result.stderr.byteLength > limits.stderrPreviewBytes,
+  });
+}
+
 export function hostedCwd(
   pid: number,
   dependencies: HostedCwdDependencies = native,
+  beforeCommand?: () => void,
 ): HostedCwdObservation {
   let observed = initial();
   if (dependencies.environment["EF70_HOSTED_CWD_READLINK"] !== "1") {
@@ -274,21 +354,17 @@ export function hostedCwd(
         );
       }
     }
-    observed = Object.freeze({ ...observed, attempted: true });
+    beforeCommand?.();
+    observed = Object.freeze({ ...observed, attempted: true, custody: "uncertain" });
     const result = dependencies.run(command);
-    observed = Object.freeze({
-      ...observed,
-      status: result.status,
-      signal: result.signal,
-      stdoutBytes: result.stdout.byteLength,
-      stderrBytes: result.stderr.byteLength,
-      stderrPreviewBase64: Buffer.from(
-        result.stderr.subarray(0, limits.stderrPreviewBytes),
-      ).toString("base64"),
-      stderrPreviewTruncated: result.stderr.byteLength > limits.stderrPreviewBytes,
-    });
+    observed = returnedCommand(observed, result);
     return checkedOutput(observed, result);
   } catch (error) {
-    return failure(observed, error);
+    return failure(
+      observed.attempted && observed.rawStreams === null
+        ? Object.freeze({ ...observed, transportError: errorDetail(error) })
+        : observed,
+      error,
+    );
   }
 }

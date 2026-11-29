@@ -70,6 +70,34 @@ PID/start and directory UID observations before and after the read. It accepts
 only a successful, unambiguous absolute cwd result with unchanged identity. A
 timeout is a refusal, not proof that every operating-system process has exited.
 
+Each selected hosted read now retains its own numbered attempt before the target
+identity is read again. The record includes the actual returned subprocess PID,
+status, signal and transport error, with byte-exact stdout/stderr captures up to
+64 KiB per stream. Captures report their observed and retained lengths, a digest
+of the retained bytes and explicit truncation. An ordinary completed nonzero
+command is a refusal; timeout statuses 124/125/137, transport failures, signals,
+output overflow or an unobserved child PID keep helper custody uncertain.
+That uncertainty remains in the reconciliation history across later censuses,
+target disappearance, UID changes and PID reuse. Neither a later successful read
+nor an empty target census clears it. Disabled or unattempted reads create no
+subprocess debt. The three existing target-settlement assertions remain required.
+If a later census throws, its failure record retains the shared attempt history
+and the last actual observation without claiming a successful final census. A
+failure to retain that record preserves both errors and the original cause.
+An attempt-write failure cannot be treated as procfs disappearance. Its full raw
+attempt stays in the failure history; a history entry is marked separately
+retained only after its writer returns successfully.
+
+One monotonic 10-second budget begins before the first census and allows at most
+32 hosted-read selections across the entire reconciliation. Checks run before
+census entries, before the fixed helper command after binary admission, after
+each attempt record and after the final process record. This is an admission and
+settlement budget around synchronous IO, not a physical preemption guarantee:
+the configured outer spawn timeout cannot prove that a privileged descendant
+terminated. Any observed overrun or uncertain helper custody prevents success.
+Raw attempt records are retained separately; final history keeps their numbered
+summaries without copying their raw streams into every census snapshot.
+
 The observer selection is removed from production child environments. Candidate
 code, Node, the published controller and package-manager commands keep their
 ordinary runner identity. No OS access policy is changed. A live same-user
@@ -173,5 +201,15 @@ identity races, retained children and unresolved same-user processes. Its native
 Linux census uses a fresh empty consumer root and emits the observed process
 diagnostics on failure. These checks run before the complete committed-delta
 route, so an unreadable live process is discovered without waiting for that route.
+The ten private `process-reconciliation.test.ts` cases exercise retained raw
+helper evidence, ordinary nonzero completion, uncertainty across immediate and
+later target transitions, unattempted reads, the initial/pre-command/final-write
+deadline boundaries, the finite helper selection count and attempt-write ENOENT
+without mistaking a still-occupied target for an absent process. They use explicitly
+synthetic boundary IO and do not execute privileged commands. Together with the
+unchanged 33 authority, 10 local-evidence, 24 census and 15 hosted-reader cases,
+the source preflight explicitly selects 92 tests. The native census additionally
+requires no unresolved helper attempts. All files remain in the existing strict
+project and selected built-Stack cleanup route.
 The ordinary required producer checks and later actual seven-chain campaign
 remain separate evidence.

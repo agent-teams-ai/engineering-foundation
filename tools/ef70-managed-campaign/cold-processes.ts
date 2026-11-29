@@ -5,7 +5,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { resolveInstalledPublicKernel } from "./installed-public-kernel.ts";
 import { row, text, type Campaign, type PreparedCase } from "./campaign-support.ts";
 import { absent } from "./cold-custody.ts";
-import { hostedCwd, type HostedCwdObservation } from "./hosted-cwd.ts";
+import { hostedCwd, type CwdReadResult } from "./hosted-cwd.ts";
+import { ProcessObserverBudget } from "./process-observer-budget.ts";
 
 export interface ProcessIdentity {
   readonly pid: number;
@@ -16,8 +17,6 @@ export interface ProcessIdentity {
   readonly start: string;
 }
 
-type CwdReadResult = Pick<HostedCwdObservation, "outcome" | "cwd">;
-
 export interface ProcessReader {
   readonly effectiveUid: number;
   names(): readonly string[];
@@ -25,7 +24,7 @@ export interface ProcessReader {
   identity(pid: number): ProcessIdentity | undefined;
   realpathCwd(pid: number): string;
   readlinkCwd(pid: number): string;
-  hostedCwd?(pid: number): CwdReadResult;
+  hostedCwd?(pid: number, beforeCommand?: () => void): CwdReadResult;
 }
 
 interface CwdReadFailure {
@@ -50,6 +49,7 @@ interface CwdObservations {
   readonly unresolved: ProcessIdentity[];
   readonly failures: CwdReadFailure[];
   readonly hostedReads: HostedProcessObservation[];
+  readonly budget: ProcessObserverBudget;
 }
 
 function processIdentity(pid: number): ProcessIdentity | undefined {
@@ -87,7 +87,7 @@ const nativeProcesses: ProcessReader = {
   identity: processIdentity,
   realpathCwd: (pid) => realpathSync("/proc/" + pid + "/cwd"),
   readlinkCwd: (pid) => readlinkSync("/proc/" + pid + "/cwd"),
-  hostedCwd,
+  hostedCwd: (pid, beforeCommand) => hostedCwd(pid, undefined, beforeCommand),
 };
 
 function cwdFailure(
@@ -182,7 +182,11 @@ function hostedProcessCwd(
     return undefined;
   }
   assert(reader.hostedCwd !== undefined);
-  const result = reader.hostedCwd(pid);
+  observations.budget.select();
+  const result = observations.budget.observed(
+    { pid, start: observed.start, uid: observedDirectoryUid },
+    reader.hostedCwd(pid, () => observations.budget.check("before-hosted-command")),
+  );
   const after = reader.identity(pid) ?? null;
   const afterUid = after === null ? null : reader.uid(pid);
   const accepted =
@@ -253,7 +257,9 @@ export function processObservation(
   root: string,
   prior: readonly ProcessIdentity[],
   reader: ProcessReader = nativeProcesses,
+  budget: ProcessObserverBudget = new ProcessObserverBudget(),
 ) {
+  budget.check("before-census");
   const rechecked = prior.map((previous) => ({
     previous,
     current: reader.identity(previous.pid) ?? null,
@@ -268,10 +274,12 @@ export function processObservation(
     unresolved: unresolvedCwd,
     failures: cwdReadFailures,
     hostedReads: hostedCwdReads,
+    budget,
   };
   const names = reader.names().filter((name) => /^[1-9][0-9]*$/u.test(name));
   assert(names.length <= 8192, "Process census exceeds bound");
   for (const name of names) {
+    budget.check("before-census-entry");
     const pid = Number(name);
     try {
       const uid = reader.uid(pid),
@@ -299,6 +307,7 @@ export function processObservation(
       }
     }
   }
+  budget.check("after-census");
   return {
     observedAt: new Date().toISOString(),
     rechecked,
@@ -308,36 +317,78 @@ export function processObservation(
     unresolvedCwd,
     cwdReadFailures,
     hostedCwdReads,
+    observer: budget.snapshot(),
     scope:
       "Every previously attributed PID/start plus the current effective-user cwd census; no complete host/process-tree visibility claim.",
   };
 }
+interface SettlementDependencies {
+  readonly reader: ProcessReader;
+  now(): number;
+  wait(milliseconds: number): Promise<void>;
+}
 export async function settledProcesses(
-  campaign: Campaign,
-  selected: PreparedCase,
+  campaign: Pick<Campaign, "record">,
+  selected: Pick<PreparedCase, "root">,
   label: string,
   prior: readonly ProcessIdentity[],
+  dependencies: SettlementDependencies = {
+    reader: nativeProcesses,
+    now: () => performance.now(),
+    wait: delay,
+  },
 ): Promise<void> {
-  let observation = processObservation(selected.root, prior);
-  campaign.record(label + "-processes-first", observation);
-  const deadline = Date.now() + 10_000;
-  while (
-    (observation.livePrior.length > 0 ||
+  const budget = new ProcessObserverBudget(dependencies.now, (sequence, attempt) => {
+    campaign.record(label + "-cwd-attempt-" + sequence, attempt);
+  });
+  let observation: ReturnType<typeof processObservation> | undefined;
+  try {
+    observation = processObservation(selected.root, prior, dependencies.reader, budget);
+    campaign.record(label + "-processes-first", observation);
+    budget.check("after-first-record");
+    while (
+      observation.livePrior.length > 0 ||
       observation.ownedCwd.length > 0 ||
-      observation.unresolvedCwd.length > 0) &&
-    Date.now() < deadline
-  ) {
-    await delay(250);
-    observation = processObservation(selected.root, prior);
+      observation.unresolvedCwd.length > 0
+    ) {
+      budget.check("before-reconciliation-wait");
+      await dependencies.wait(250);
+      observation = processObservation(selected.root, prior, dependencies.reader, budget);
+    }
+    campaign.record(label + "-processes-final", observation);
+    budget.check("after-final-record");
+    assert.equal(
+      observation.livePrior.length,
+      0,
+      "Attributed child remains; preserve owner evidence",
+    );
+    assert.equal(observation.ownedCwd.length, 0, "An owned-user process still uses the consumer");
+    assert.equal(
+      observation.unresolvedCwd.length,
+      0,
+      "A live owned-user cwd could not be observed",
+    );
+    budget.assertSettled();
+  } catch (error) {
+    const retentionErrors: unknown[] = [];
+    try {
+      campaign.record(label + "-observer-failed", {
+        observer: budget.snapshot(),
+        lastObservation: observation ?? null,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } catch (retentionError) {
+      retentionErrors.push(retentionError);
+    }
+    if (retentionErrors.length > 0) {
+      throw new AggregateError(
+        [error, ...retentionErrors],
+        "Process observation failed and its failure record could not be retained",
+        { cause: error },
+      );
+    }
+    throw error;
   }
-  campaign.record(label + "-processes-final", observation);
-  assert.equal(
-    observation.livePrior.length,
-    0,
-    "Attributed child remains; preserve owner evidence",
-  );
-  assert.equal(observation.ownedCwd.length, 0, "An owned-user process still uses the consumer");
-  assert.equal(observation.unresolvedCwd.length, 0, "A live owned-user cwd could not be observed");
 }
 export async function idleBarrier(campaign: Campaign, root: string, label: string): Promise<void> {
   const { entrypointURL } = resolveInstalledPublicKernel(campaign.controllerInstallation);

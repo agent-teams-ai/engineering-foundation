@@ -268,6 +268,7 @@ test("EF70 native Linux census keeps an unused consumer free of unresolved proce
     assert.deepEqual(observed.livePrior, [], diagnostics);
     assert.deepEqual(observed.ownedCwd, [], diagnostics);
     assert.deepEqual(observed.unresolvedCwd, [], diagnostics);
+    assert.deepEqual(observed.observer.unresolvedHelperAttempts, [], diagnostics);
   } finally {
     rmdirSync(root);
   }

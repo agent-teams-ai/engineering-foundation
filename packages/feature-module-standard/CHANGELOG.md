@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.7
+
+### Patch Changes
+
+- [#503](https://github.com/agent-teams-ai/engineering-foundation/pull/503) [`6ecec42`](https://github.com/agent-teams-ai/engineering-foundation/commit/6ecec422011bd2254d0d092a08617c2dfa6f2147) Thanks [@777genius](https://github.com/777genius)! - Keep Foundation's existing exact Node types provider in its required dependencies
+  so its API model's optional peer resolves identically in isolated and consuming
+  repositories. Preserve the consumer's own Node types selection. Refresh the FMS
+  package for its changed exact development dependency on Foundation; its public API
+  and compatible peer window are unchanged.
+
+  Allow package self-checks to inspect required packages that contain only type
+  declarations. Keep rejection of missing packages, missing declaration files, and
+  broken JavaScript entries.
+
 ## 0.4.6
 
 ### Patch Changes

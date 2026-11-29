@@ -12,7 +12,6 @@ policies:
     - "@ast-grep/cli"
     - "@changesets/changelog-github"
     - "@changesets/cli"
-    - "@types/node"
     - "@types/proper-lockfile"
     - knip
     - nx
@@ -23,5 +22,8 @@ policies:
   # TypeScript is the exact native runtime SDK of the public API adapter.
   # The source-dependency profile restricts its production imports to that adapter
   # and its pinned SDK loader; other workspace declarations stay development-only.
+  # Foundation owns the exact Node types provider for its API model's optional peer.
+  # tests/package-boundary-guidance-cases.ts permits only its required catalog
+  # declaration and rejects runtime aliases and bundling across all workspaces.
   exactRegistryDevelopmentOnlyPackages:
     - stack-toolchain

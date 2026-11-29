@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   invalidRuntimeModuleExports,
@@ -25,6 +25,35 @@ function importUnknown(specifier: string): Promise<unknown> {
 
 function isImportOnlyPackageResolution(error: unknown): boolean {
   return isRecord(error) && error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED";
+}
+
+async function isInstalledDeclarationDependency(
+  requireFromTarget: ReturnType<typeof createRequire>,
+  dependencyName: string,
+): Promise<boolean> {
+  try {
+    const manifestPath = requireFromTarget.resolve(`${dependencyName}/package.json`);
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    if (
+      !isRecord(manifest) ||
+      manifest.name !== dependencyName ||
+      (manifest.main !== undefined && manifest.main !== "") ||
+      manifest.exports !== undefined ||
+      typeof manifest.types !== "string" ||
+      !/\.d\.(?:ts|mts|cts)$/u.test(manifest.types)
+    ) {
+      return false;
+    }
+    const packageDirectory = dirname(await realpath(manifestPath));
+    const declarationPath = await realpath(resolve(packageDirectory, manifest.types));
+    const suffix = relative(packageDirectory, declarationPath);
+    if (suffix === ".." || suffix.startsWith(`..${sep}`) || isAbsolute(suffix)) {
+      return false;
+    }
+    return (await lstat(declarationPath)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 async function assertRequiredRuntimeExports(packageRoot: string): Promise<void> {
@@ -80,6 +109,13 @@ export async function inspectFoundationPackage(
       requireFromTarget.resolve(dependencyName);
     } catch (error) {
       if (isImportOnlyPackageResolution(error)) {
+        continue;
+      }
+      if (
+        isRecord(error) &&
+        error.code === "MODULE_NOT_FOUND" &&
+        (await isInstalledDeclarationDependency(requireFromTarget, dependencyName))
+      ) {
         continue;
       }
       throw unresolvableRuntimeDependency(dependencyName, error);

@@ -40,6 +40,8 @@ jobs:
             --test "^docs-runtime-preflight$" \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --dry-run > "${RUNNER_TEMP}/docs-procedure-resolved.json"
+          echo "Doc Detective resolved test plan (review-only, no secrets):"
+          sed -n "1,160p" "$RUNNER_TEMP/docs-procedure-resolved.json"
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const plan = readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8");

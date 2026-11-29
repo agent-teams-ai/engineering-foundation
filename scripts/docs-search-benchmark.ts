@@ -175,7 +175,16 @@ export function commandFor(engine: Engine, query: string): { name: string; args:
       name: "qmd",
       // Explicit typed lex/vec subqueries bypass query expansion and reranking models.
       // This tests a CPU-bounded BM25+vector hybrid, not QMD's full LLM pipeline.
-      args: ["query", "lex: " + query + "\nvec: " + query, "--format", "json", "--full-path", "-n", "10", "--no-rerank"],
+      args: [
+        "query",
+        "lex: " + query + "\nvec: " + query,
+        "--format",
+        "json",
+        "--full-path",
+        "-n",
+        "10",
+        "--no-rerank",
+      ],
     };
   }
   if (engine === "grepai") {

@@ -1,8 +1,12 @@
 // Consumer-owned companion. No external process is launched by the portable SDK.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
+  closeSync,
   existsSync,
   lstatSync,
+  openSync,
+  readSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -29,6 +33,8 @@ import {
 
 const QMD_VERSION = "2.9.0";
 const INDEX = "docs-search";
+const MODEL_BYTES = 333_590_944;
+const MODEL_SHA = "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63";
 type Receipt = { digest: string; model: string; size: number; mtime: number };
 
 function invoke(
@@ -115,15 +121,32 @@ function withLock<T>(cache: string, action: () => T): T {
 function modelReceipt(path: string): Omit<Receipt, "digest"> {
   const model = realpathSync(path);
   const stat = lstatSync(model);
-  if (!stat.isFile() || !model.endsWith(".gguf") || stat.size < 1024 * 1024) {
+  if (!stat.isFile() || !model.endsWith(".gguf") || stat.size !== MODEL_BYTES) {
     throw new Error("An installed local GGUF embedding model is required");
   }
   return { model, size: stat.size, mtime: stat.mtimeMs };
 }
 
+function verifyModel(model: Omit<Receipt, "digest">): void {
+  const digest = createHash("sha256");
+  const fd = openSync(model.model, "r");
+  try {
+    const block = Buffer.allocUnsafe(1024 * 1024);
+    let read: number;
+    while ((read = readSync(fd, block)) > 0) {
+      digest.update(block.subarray(0, read));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  if (digest.digest("hex") !== MODEL_SHA) {
+    throw new Error("Model SHA-256 mismatch; use the documented EmbeddingGemma artifact");
+  }
+}
+
 function readReceipt(cache: string): Receipt {
   const path = join(cache, "receipt.json");
-  if (!lstatSync(path).isFile()) {
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) {
     throw new Error("No completed index receipt");
   }
   const value: unknown = JSON.parse(readFileSync(path, "utf8"));
@@ -165,10 +188,17 @@ function qmd(root: string, cache: string, args: readonly string[], timeout: numb
   return invoke(entry, ["--index", INDEX, ...args], cache, timeout, env);
 }
 
+function assertOwnedFile(path: string): void {
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat !== undefined && !stat.isFile()) {
+    throw new Error("Unsafe cache file");
+  }
+}
+
 function synchronize(mirror: string, source: Snapshot): void {
   const wanted = new Set(source.files.map((f) => f.name));
   for (const entry of readdirSync(mirror, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^[a-f0-9]{64}\.md$/u.test(entry.name)) {
+    if (!entry.isFile() || !/^[a-f0-9]{64}-[A-Za-z0-9._@-]+\.md$/u.test(entry.name)) {
       throw new Error("Unexpected entry in owned projection");
     }
     if (!wanted.has(entry.name)) {
@@ -200,7 +230,17 @@ function refresh(root: string, modelPath: string | undefined): unknown {
   }
   const cache = cacheFor(root, true);
   return withLock(cache, () => {
-    const model = modelReceipt(modelPath ?? readReceipt(cache).model);
+    const previous = modelPath === undefined ? readReceipt(cache) : undefined;
+    const model = modelReceipt(modelPath ?? previous!.model);
+    if (previous === undefined) {
+      verifyModel(model);
+    } else if (
+      model.model !== previous.model ||
+      model.size !== previous.size ||
+      model.mtime !== previous.mtime
+    ) {
+      throw new Error("Local model changed; repeat refresh with --model to verify it");
+    }
     const source = snapshot(root, catalog(root));
     if (source.files.length === 0) {
       throw new Error("No current Markdown to index");
@@ -211,8 +251,9 @@ function refresh(root: string, modelPath: string | undefined): unknown {
     rmSync(receipt, { force: true });
     synchronize(mirror, source);
     const configPath = join(config, INDEX + ".yml");
-    if (existsSync(configPath) && !lstatSync(configPath).isFile()) {
-      throw new Error("Unsafe QMD configuration file");
+    assertOwnedFile(configPath);
+    for (const file of ["index.sqlite", "index.sqlite-wal", "index.sqlite-shm"]) {
+      assertOwnedFile(join(cache, file));
     }
     writeFileSync(configPath, configText(mirror, model.model), { mode: 0o600 });
     qmd(root, cache, ["update"], 120_000);
@@ -228,7 +269,7 @@ function refresh(root: string, modelPath: string | undefined): unknown {
   });
 }
 
-function hybrid(root: string, query: string): Document[] {
+function hybrid(root: string, query: string, documents: readonly Document[]): Document[] {
   if (process.platform !== "linux") {
     throw new Error("Hybrid currently qualified for Linux only");
   }
@@ -236,10 +277,10 @@ function hybrid(root: string, query: string): Document[] {
   return withLock(cache, () => {
     const receipt = readReceipt(cache);
     const model = modelReceipt(receipt.model);
-    if (model.size !== receipt.size || model.mtime !== receipt.mtime) {
+    if (model.model !== receipt.model || model.size !== receipt.size || model.mtime !== receipt.mtime) {
       throw new Error("Local model changed; refresh required");
     }
-    const source = snapshot(root, catalog(root));
+    const source = snapshot(root, documents);
     if (source.digest !== receipt.digest) {
       throw new Error("Index stale; explicit refresh required");
     }
@@ -251,6 +292,9 @@ function hybrid(root: string, query: string): Document[] {
       readFileSync(configPath, "utf8") !== configText(mirror, receipt.model)
     ) {
       throw new Error("QMD configuration changed; refresh required");
+    }
+    for (const file of ["index.sqlite-wal", "index.sqlite-shm"]) {
+      assertOwnedFile(join(cache, file));
     }
     if (!lstatSync(join(cache, "index.sqlite")).isFile()) {
       throw new Error("No complete local index; refresh required");
@@ -294,14 +338,15 @@ function find(root: string, query: string, useFast: boolean): unknown {
   if (useFast) {
     return resultFor("fast", fast(root, query));
   }
-  const exact = currentDocuments(catalog(root)).filter(
+  const documents = catalog(root);
+  const exact = currentDocuments(documents).filter(
     (doc) => doc.id.toLowerCase() === query.toLowerCase() || doc.repositoryPath === query,
   );
   if (exact.length > 0) {
     return resultFor("exact", exact);
   }
   try {
-    return resultFor("hybrid", hybrid(root, query));
+    return resultFor("hybrid", hybrid(root, query, documents));
   } catch (error) {
     // Catalog failures are not swallowed: fast() revalidates the live authority.
     return resultFor(

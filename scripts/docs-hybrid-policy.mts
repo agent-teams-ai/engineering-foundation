@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Document {
   readonly id: string;
@@ -81,7 +81,7 @@ export function decodeCatalog(stdout: string): Document[] {
     envelope.result.kind !== "find" ||
     !Array.isArray(envelope.result.documents) ||
     envelope.result.matches !== envelope.result.documents.length ||
-    envelope.result.documents.length > 2000
+    envelope.result.documents.length > 10000
   ) {
     throw new Error("Incomplete or unsupported Docs Protocol catalog");
   }
@@ -134,7 +134,11 @@ function checkedSource(root: string, path: string): Buffer {
 
 export function snapshot(root: string, documents: readonly Document[]): Snapshot {
   let size = 0;
-  const files = currentDocuments(documents)
+  const eligible = currentDocuments(documents);
+  if (eligible.length > 2000) {
+    throw new Error("Hybrid source exceeds 2,000 documents; use fast mode");
+  }
+  const files = eligible
     .toSorted((a, b) => a.repositoryPath.localeCompare(b.repositoryPath, "en"))
     .map((document) => {
       const bytes = checkedSource(root, document.repositoryPath);
@@ -144,7 +148,7 @@ export function snapshot(root: string, documents: readonly Document[]): Snapshot
       }
       return {
         document,
-        name: hash(document.repositoryPath) + ".md",
+        name: hash(document.repositoryPath) + "-" + basename(document.repositoryPath).slice(-100),
         bytes,
         digest: hash(bytes),
       };

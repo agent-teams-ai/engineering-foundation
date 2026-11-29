@@ -1,0 +1,102 @@
+name: Ordinary native public API oracle diagnostic
+
+on:
+  push:
+    branches: [diagnostic/runtime-native-public-api-20261129]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-public-api-oracle-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  native-public-api-oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOURCE_REVISION: 9655a4d5ccd97f1dee823fe7bc1660f72a58648c
+      NODE_OPTIONS: --max-old-space-size=3072
+      GOMEMLIMIT: 1GiB
+      GOMAXPROCS: '2'
+      PNPM_MAX_WORKERS: '2'
+    steps:
+      - name: Checkout reviewed diagnostic source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          path: diagnostic
+          persist-credentials: false
+      - name: Checkout immutable Runtime source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: agent-teams-ai/agent-runtime
+          ref: 9655a4d5ccd97f1dee823fe7bc1660f72a58648c
+          path: consumer
+          persist-credentials: false
+      - name: Verify source identities before repository code
+        env:
+          PROBE_REVISION: ${{ github.sha }}
+        run: |
+          test "$(git -C diagnostic rev-parse HEAD)" = "$PROBE_REVISION"
+          test "$(git -C consumer rev-parse HEAD)" = "$SOURCE_REVISION"
+          test -z "$(git -C consumer status --porcelain)"
+      - name: Setup existing Node 24 Corepack source
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Setup selected physical runtime
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.12.1
+          package-manager-cache: false
+      - name: Enable existing Corepack route
+        run: |
+          test "$(node -p 'process.version')" = v26.12.1
+          selectedNode="$(node -p 'process.execPath')"
+          corepackJs="$RUNNER_TOOL_CACHE/node/24.21.0/$(node -p 'process.arch')/lib/node_modules/corepack/dist/corepack.js"
+          test -f "$corepackJs"
+          export COREPACK_HOME="$RUNNER_TEMP/native-public-api-corepack"
+          mkdir -p "$RUNNER_TEMP/native-public-api-bin" "$COREPACK_HOME" "$RUNNER_TEMP/native-public-api-evidence"
+          printf '#!/bin/sh\nexec "%s" "%s" pnpm "$@"\n' "$selectedNode" "$corepackJs" > "$RUNNER_TEMP/native-public-api-bin/pnpm"
+          chmod 755 "$RUNNER_TEMP/native-public-api-bin/pnpm"
+          printf '%s\n' "$RUNNER_TEMP/native-public-api-bin" >> "$GITHUB_PATH"
+          printf 'COREPACK_HOME=%s\n' "$COREPACK_HOME" >> "$GITHUB_ENV"
+      - name: Install immutable source data without scripts
+        working-directory: consumer
+        run: |
+          test "$(pnpm --version)" = 11.18.0
+          pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --engine-strict
+          test "$(node -p "require('./node_modules/typescript/package.json').version")" = 7.0.2
+          cp pnpm-lock.yaml "$RUNNER_TEMP/native-public-api-evidence/source-lock.yaml"
+      - name: Build only actual native declarations and typecheck probe
+        run: |
+          ln -s "$GITHUB_WORKSPACE/consumer/node_modules" "$GITHUB_WORKSPACE/diagnostic/node_modules"
+          cd consumer
+          node node_modules/typescript/bin/tsc --project packages/platform/filesystem-custody/tsconfig.json --pretty false
+          node node_modules/typescript/bin/tsc --project packages/contexts/provider-access/tsconfig.json --pretty false
+          node node_modules/typescript/bin/tsc --project packages/contexts/runtime-security/tsconfig.json --pretty false
+          node node_modules/typescript/bin/tsc --project ../diagnostic/scripts/diagnostics/tsconfig.native-public-api-oracle.json --pretty false
+      - name: Install exact published native Foundation outside consumer
+        run: |
+          mkdir -p "$RUNNER_TEMP/native-public-api-tools"
+          cd "$RUNNER_TEMP/native-public-api-tools"
+          printf '%s\n' '{"name":"runtime-native-oracle-diagnostic-tools","private":true,"type":"module","packageManager":"pnpm@11.20.0","engines":{"node":">=26.12.1 <27"},"dependencies":{"@agent-teams/engineering-foundation":"4.1.0"}}' > package.json
+          test "$(pnpm --version)" = 11.20.0
+          pnpm install --ignore-scripts --ignore-pnpmfile --engine-strict
+          cp pnpm-lock.yaml "$RUNNER_TEMP/native-public-api-evidence/tools-lock.yaml"
+      - name: Observe baseline, hidden mutation, exact restoration and explicit export control
+        shell: bash
+        run: |
+          set -euo pipefail
+          node diagnostic/scripts/diagnostics/native-public-api-oracle-probe.ts "$GITHUB_WORKSPACE/consumer" "$RUNNER_TEMP/native-public-api-tools" "$RUNNER_TEMP/native-public-api-evidence" 2>&1 | tee "$RUNNER_TEMP/native-public-api-evidence/driver.log"
+      - name: Preserve complete diagnostic inputs and results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-public-api-oracle-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-public-api-evidence/
+          if-no-files-found: error
+          retention-days: 14

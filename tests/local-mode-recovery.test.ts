@@ -15,6 +15,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
+import { inspectFoundationPackage } from "../packages/engineering-foundation/dist/index.js";
 import {
   FOUNDATION_PACKAGE_NAME,
   inspectFoundationMode,
@@ -184,6 +185,64 @@ test("rejects unresolved target runtime dependencies", async () => {
       fixture.service.attach(fixture.consumerRoot, fixture.targetRepositoryRoot),
       /runtime dependency cannot be resolved/u,
     );
+  } finally {
+    await rm(fixture.root, { force: true, recursive: true });
+  }
+});
+
+test("inspects required declaration packages and rejects missing declaration files or packages", async () => {
+  const fixture = await createFixture();
+  try {
+    const dependencyName = "@types/foundation-required-provider-fixture";
+    const manifestPath = join(fixture.targetPackageRoot, "package.json");
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    assert.ok(manifest !== null && typeof manifest === "object" && !Array.isArray(manifest));
+    await writeJson(manifestPath, { ...manifest, dependencies: { [dependencyName]: "1.0.0" } });
+    const dependencyRoot = join(fixture.targetPackageRoot, "node_modules", dependencyName);
+    await writeJson(join(dependencyRoot, "package.json"), {
+      name: dependencyName,
+      version: "1.0.0",
+      main: "",
+      types: "index.d.ts",
+    });
+    const declarationPath = join(dependencyRoot, "index.d.ts");
+    await writeFile(declarationPath, "export interface RequiredProvider { readonly value: string; }\n");
+    const report = await inspectFoundationPackage(fixture.targetPackageRoot);
+    assert.deepEqual(report.runtimeDependencies, { [dependencyName]: "1.0.0" });
+
+    const expected = {
+      code: "PACKAGE_INVALID",
+      message: `Foundation target runtime dependency cannot be resolved: ${dependencyName}.`,
+    };
+    await rm(declarationPath);
+    await assert.rejects(inspectFoundationPackage(fixture.targetPackageRoot), expected);
+    await rm(dependencyRoot, { recursive: true });
+    await assert.rejects(inspectFoundationPackage(fixture.targetPackageRoot), expected);
+  } finally {
+    await rm(fixture.root, { force: true, recursive: true });
+  }
+});
+
+test("rejects a broken JavaScript dependency even when its declarations are installed", async () => {
+  const fixture = await createFixture();
+  try {
+    const dependencyName = "@fixture/foundation-broken-runtime";
+    const manifestPath = join(fixture.targetPackageRoot, "package.json");
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
+    assert.ok(manifest !== null && typeof manifest === "object" && !Array.isArray(manifest));
+    await writeJson(manifestPath, { ...manifest, dependencies: { [dependencyName]: "1.0.0" } });
+    const dependencyRoot = join(fixture.targetPackageRoot, "node_modules", dependencyName);
+    await writeJson(join(dependencyRoot, "package.json"), {
+      name: dependencyName,
+      version: "1.0.0",
+      main: "missing.js",
+      types: "index.d.ts",
+    });
+    await writeFile(join(dependencyRoot, "index.d.ts"), "export declare const available: string;\n");
+    await assert.rejects(inspectFoundationPackage(fixture.targetPackageRoot), {
+      code: "PACKAGE_INVALID",
+      message: `Foundation target runtime dependency cannot be resolved: ${dependencyName}.`,
+    });
   } finally {
     await rm(fixture.root, { force: true, recursive: true });
   }

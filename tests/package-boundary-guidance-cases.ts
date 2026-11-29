@@ -179,7 +179,11 @@ function assertNodeTypesRejections(): void {
       );
     }
     if (section !== "devDependencies") {
-      for (const path of ["package.json", "packages/other/package.json", "spikes/other/package.json"]) {
+      for (const path of [
+        "package.json",
+        "packages/other/package.json",
+        "spikes/other/package.json",
+      ]) {
         assert.throws(
           () =>
             assertNodeTypesOwnership(

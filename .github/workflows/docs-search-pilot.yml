@@ -123,6 +123,14 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          archive="ripgrep-14.1.1-x86_64-unknown-linux-musl.tar.gz"
+          base="https://github.com/BurntSushi/ripgrep/releases/download/14.1.1"
+          curl -fsSL --retry 2 --max-time 60 -o "$RUNNER_TEMP/$archive" "$base/$archive"
+          curl -fsSL --retry 2 --max-time 60 -o "$RUNNER_TEMP/$archive.sha256" "$base/$archive.sha256"
+          digest="$(awk 'NR == 1 {print $1}' "$RUNNER_TEMP/$archive.sha256")"
+          [[ "$digest" =~ ^[a-fA-F0-9]{64}$ ]]
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" --strip-components=1 -C "$RUNNER_TEMP/search-bin" "${archive%.tar.gz}/rg"
           rg --version > "$RUNNER_TEMP/search-evidence/rg-version.txt"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rg-exact.time" node scripts/docs-search-benchmark.ts run rg-exact "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/rg-exact.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: QMD install and incremental indexing (manual only)

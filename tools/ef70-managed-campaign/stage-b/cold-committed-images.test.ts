@@ -20,7 +20,16 @@ import {
 
 test("EF70 committed image mode validation is strict and bounded", () => {
   assertCommittedSourceImageMode(0o644);
-  for (const value of [Number.NaN, Number.POSITIVE_INFINITY, -1, 0o1000, 0.5, Number.MAX_SAFE_INTEGER + 1, "420", null]) {
+  for (const value of [
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    -1,
+    0o1000,
+    0.5,
+    Number.MAX_SAFE_INTEGER + 1,
+    "420",
+    null,
+  ]) {
     assert.throws(
       () => assertCommittedSourceImageMode(value),
       /Committed source image selection is not bounded/u,

@@ -72,12 +72,7 @@ function assertBoundedRegularFile(
 }
 
 export function assertCommittedSourceImageMode(value: unknown): asserts value is number {
-  if (
-    typeof value !== "number" ||
-    !Number.isSafeInteger(value) ||
-    value < 0 ||
-    value > 0o777
-  ) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 0o777) {
     throw new Error("Committed source image selection is not bounded.");
   }
 }

@@ -89,6 +89,11 @@ Hard rules:
 - greening CI by shrinking governed scope, pending a root, or adding an
   unbounded suppression is forbidden.
 
+Optional documentation tooling (not a default product capability):
+- For a changed **user-executable documentation procedure** not already checked by document-origin E2E, read [optional procedure verification](docs/reference/optional-documentation-verification.md) and use its explicitly approved Doc Detective input on an isolated runner. Its AGPL CLI is external; do not install it in the portable package, execute untrusted Markdown, or turn on automatic discovery.
+- For conceptual docs/ADRs, links or the already tested portable CLI quickstart, reuse existing Docs Protocol checks and E2E. A passing CLI test is not proof a separate tutorial was executed; a Doc Detective test is not proof of all product behavior.
+- Semantic index providers remain research-only until the [approved comparison plan](docs/development/docs-optional-capabilities-pilot-2026-11-29.md) and measured resource gates permit explicit adoption. Never start a permanent watcher or download local models automatically.
+
 Start with:
 
 - [README.md](README.md)

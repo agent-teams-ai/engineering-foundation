@@ -157,15 +157,18 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
   };
 }
 export function commandFor(engine: Engine, query: string): { name: string; args: string[] } {
-  if (engine === "qmd-lexical")
+  if (engine === "qmd-lexical") {
     return { name: "qmd", args: ["search", query, "--format", "json", "--full-path", "-n", "10"] };
-  if (engine === "qmd-hybrid")
+  }
+  if (engine === "qmd-hybrid") {
     return {
       name: "qmd",
       args: ["query", query, "--format", "json", "--full-path", "-n", "10", "--no-rerank"],
     };
-  if (engine === "grepai")
+  }
+  if (engine === "grepai") {
     return { name: "grepai", args: ["search", query, "--json", "--compact", "--limit", "10"] };
+  }
   return { name: "mcp-local-rag", args: ["query", query] };
 }
 async function execute(

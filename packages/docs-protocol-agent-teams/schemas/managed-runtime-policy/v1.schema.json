@@ -5,8 +5,8 @@
   "const": {
     "schemaVersion": 1,
     "policyId": "agent-teams.docs-protocol-current-policy",
-    "policyVersion": "3.1.0",
-    "sourceDigest": "sha256:18db0135d1d6191ef78c1feb243f5dc672aaed9985f52be1a72af4fdd7e9bb4e",
+    "policyVersion": "3.2.0",
+    "sourceDigest": "sha256:92bf299e57a5bcf90cdf3e4c17c8dd0d3ca2c3f7c6d2d43d38db75ab188fe4cc",
     "productionDefault": {
       "id": "node-26-production-default",
       "status": "production-default",
@@ -51,7 +51,7 @@
           "node": ">=26.12.1 <27",
           "qualificationRuntime": {
             "nodeVersion": "26.12.1",
-            "pnpmVersion": "11.20.0",
+            "pnpmVersion": "11.24.0",
             "platform": "linux",
             "architecture": "x64"
           },

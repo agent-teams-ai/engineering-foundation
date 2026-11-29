@@ -113,7 +113,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const manifest = await read("../package.json");
   assert.equal(manifest.exports["./schemas/*"], "./schemas/*");
   assert.ok(manifest.files.includes("schemas"));
-  assert.equal(policy.policyVersion, "3.1.0");
+  assert.equal(policy.policyVersion, "3.2.0");
   assert.equal(policy.managedCandidate.status, "candidate-unqualified");
   assert.notEqual(policy.productionDefault.status, "QUALIFIED");
   assert.notEqual(policy.productionDefault.status, "CANARY");
@@ -136,7 +136,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const { stateDigest, ...body } = state;
   assert.equal(
     stateDigest,
-    "sha256:4d341bf95670510b9f828c895a3c7013b6bfef9ec7dd755e6249d5a34c7682ca",
+    "sha256:3cc39b565046f3358a020440ad198c8356ee86b730a6cdf0799eb08c296fd9f2",
   );
   assert.equal(
     stateDigest,
@@ -186,6 +186,12 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
         p.cohort.runtime.qualificationRuntime.pnpmVersion = "11.19.0";
       },
     ],
+    [
+      "previous exact qualification runtime",
+      (p) => {
+        p.cohort.runtime.qualificationRuntime.pnpmVersion = "11.20.0";
+      },
+    ],
   ]) {
     const invalid = profile();
     mutate(invalid);
@@ -193,6 +199,18 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
     await assert.rejects(assertConsumerIntegrationProfileSchema(invalid), expected, name);
     await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(invalid)), expected, name);
   }
+  const previous = profile();
+  previous.cohort.runtime.policy.version = "3.1.0";
+  await assert.rejects(assertConsumerIntegrationProfileSchema(previous), {
+    name: "TypeError",
+    message:
+      "docs-consumer-integration-profile-v4 validation failed: /cohort/runtime/policy/version must be equal to constant",
+  });
+  await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), {
+    name: "TypeError",
+    message:
+      /^Invalid managed profile v4: \[\{"instancePath":"\/cohort\/runtime\/policy\/version","schemaPath":"[^"]+","keyword":"const","params":\{"allowedValue":"3\.2\.0"\},"message":"must be equal to constant"\}\]$/u,
+  });
 });
 test("profile refuses mixed generations and policy swaps", async () => {
   for (const mutate of [

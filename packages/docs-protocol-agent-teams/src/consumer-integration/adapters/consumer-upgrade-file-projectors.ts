@@ -56,6 +56,22 @@ export interface ConsumerUpgradeFileProjection {
   readonly targetWorkspace?: Uint8Array;
 }
 
+function selectedManagedPnpmVersion(
+  cohort: ConsumerUpgradeAuthorityV2["cohort"] | ConsumerUpgradeAuthorityV3["cohort"],
+): "11.20.0" | "11.24.0" {
+  if (cohort.schemaVersion === 2) {
+    return "11.20.0";
+  }
+  const version = cohort.runtime.qualificationRuntime.pnpmVersion;
+  if (version !== "11.24.0") {
+    throw new ConsumerIntegrationNodeError(
+      "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
+      "Generation3 projection requires its exact policy-qualified pnpm coordinate.",
+    );
+  }
+  return version;
+}
+
 export async function projectConsumerUpgradeFiles(
   input: ConsumerUpgradeFileProjectionInput,
 ): Promise<ConsumerUpgradeFileProjection> {
@@ -77,6 +93,7 @@ export async function projectConsumerUpgradeFiles(
           cohort,
         }),
         cohort.runtime.node,
+        selectedManagedPnpmVersion(cohort),
         // This managed branch admits profile3 only when the target is cohort3.
         input.current.schemaVersion === 3,
       ),

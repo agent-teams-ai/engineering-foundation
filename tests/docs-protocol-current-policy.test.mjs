@@ -148,7 +148,7 @@ test("versioned Docs Protocol current policy validates and freezes its historica
 test("Node compatibility qualification selects current policy and rejects historical runtime lanes", async () => {
   const current = await readNodeCompatibilityPolicy(repositoryRoot);
   const repositoryDefault = (await readFile(fromRoot(".node-version"), "utf8")).trim();
-  assert.equal(current.policyVersion, "3.1.0");
+  assert.equal(current.policyVersion, "3.2.0");
   assert.equal(repositoryDefault, "26.12.1");
   for (const version of ["24.22.3", "26.12.1"]) {
     assert.doesNotThrow(() => assertNodeLane(version, current, repositoryDefault));

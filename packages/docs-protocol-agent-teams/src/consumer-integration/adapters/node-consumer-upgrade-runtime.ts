@@ -114,7 +114,7 @@ export async function managedUpgradeRuntime(
     typeof manager === "string"
       ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
       : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.20.0")) {
+  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.24.0")) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
@@ -125,7 +125,14 @@ export async function managedUpgradeRuntime(
     ["pnpm", "--version"],
     root,
     [0],
-    offline ? { ...childEnvironment, COREPACK_ENABLE_NETWORK: "0" } : childEnvironment,
+    {
+      ...childEnvironment,
+      // pnpm's version fast path drops CLI ignore flags. Both supported env
+      // spellings must forbid local/global hooks despite ambient false values.
+      pnpm_config_ignore_pnpmfile: "true",
+      PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+      ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
+    },
   );
   if (managerProbe.stdout.trim() !== pin[1]) {
     throw new ConsumerIntegrationNodeError(

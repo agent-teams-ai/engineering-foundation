@@ -274,6 +274,12 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}/producer-4
           TMPDIR: ${{ runner.temp }}/producer-4
         run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision current managed pnpm independently of the historical custody tools
+        if: ${{ matrix.pair.second == '4' || matrix.pair.second == '6' || matrix.pair.second == '8' }}
+        working-directory: b
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/producer-${{ matrix.pair.second }}
+        run: node scripts/provision-current-managed-pnpm.ts
       - name: Run both isolated test shards
         id: test-pair
         run: node a/scripts/run-ci-test-pair.mts test "$FIRST_SHARD" "$SECOND_SHARD"

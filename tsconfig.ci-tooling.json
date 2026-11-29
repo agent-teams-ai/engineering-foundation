@@ -241,6 +241,7 @@
     "tests/fixtures/effect-diagnostics/growth/generate.ts",
     "scripts/effect-registry-frozen-client.ts",
     "tests/effect-registry-frozen-client.test.ts",
-    "scripts/packed-documentation-local-references.ts"
+    "scripts/packed-documentation-local-references.ts",
+    "scripts/provision-current-managed-pnpm.ts"
   ]
 }

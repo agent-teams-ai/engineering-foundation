@@ -110,37 +110,46 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
   }
   return [...seen];
 }
-export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
-  const positive = questions.filter((q) => q.kind === "positive");
-  if (questions.length === 0 || positive.length === 0) {
-    throw new Error(
-      "Benchmark requires at least one independently inspectable source-backed question",
-    );
-  }
-  if (new Set(questions.map((q) => q.id)).size !== questions.length) {
+function validateBenchmarkReceipts(
+  questions: readonly Question[],
+  receipts: readonly Receipt[],
+): ReadonlyMap<string, Receipt> {
+  const questionIds = new Set(questions.map((q) => q.id));
+  if (questionIds.size !== questions.length) {
     throw new Error("Benchmark question IDs must be unique");
   }
-  const byId = new Map<string, Receipt>();
   const seenEngines = new Set(receipts.map((receipt) => receipt.engine));
   if (seenEngines.size > 1) {
     throw new Error("Metrics require receipts from exactly one engine");
   }
-  for (const r of receipts) {
-    if (byId.has(r.id) || !questions.some((q) => q.id === r.id)) {
+  const byId = new Map<string, Receipt>();
+  for (const receipt of receipts) {
+    if (byId.has(receipt.id) || !questionIds.has(receipt.id)) {
       throw new Error("Duplicate or foreign receipt");
     }
     if (
-      (r.status !== "ok" && r.status !== "error") ||
-      !Array.isArray(r.paths) ||
-      !r.paths.every((path) => typeof path === "string")
+      (receipt.status !== "ok" && receipt.status !== "error") ||
+      !Array.isArray(receipt.paths) ||
+      !receipt.paths.every((path) => typeof path === "string")
     ) {
       throw new Error("Invalid benchmark receipt");
     }
-    if (!Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) {
+    if (!Number.isFinite(receipt.elapsedMs) || receipt.elapsedMs < 0) {
       throw new Error("Invalid elapsed time");
     }
-    byId.set(r.id, r);
+    byId.set(receipt.id, receipt);
   }
+  return byId;
+}
+
+export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
+  const positive = questions.filter((q) => q.kind === "positive");
+  if (positive.length === 0) {
+    throw new Error(
+      "Benchmark requires at least one independently inspectable source-backed question",
+    );
+  }
+  const byId = validateBenchmarkReceipts(questions, receipts);
   let complete = 0,
     hits = 0,
     reciprocal = 0;

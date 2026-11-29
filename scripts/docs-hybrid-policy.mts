@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Document {
   readonly id: string;
@@ -126,7 +126,16 @@ function checkedSource(root: string, path: string): Buffer {
     throw new Error("Uncontained or oversized Markdown source");
   }
   const bytes = readFileSync(expected);
-  if (bytes.length !== stat.size || bytes.length > 4 * 1024 * 1024) {
+  const after = lstatSync(expected);
+  if (
+    !after.isFile() ||
+    after.ino !== stat.ino ||
+    after.dev !== stat.dev ||
+    after.mtimeMs !== stat.mtimeMs ||
+    after.ctimeMs !== stat.ctimeMs ||
+    bytes.length !== stat.size ||
+    bytes.length > 4 * 1024 * 1024
+  ) {
     throw new Error("Source changed during read");
   }
   return bytes;
@@ -171,10 +180,17 @@ export function providerDocuments(
   const byPath = new Map(files.map((f) => [join(mirror, f.name), f.document]));
   const found = new Map<string, Document>();
   for (const row of rows) {
-    if (!record(row) || typeof row.file !== "string" || !isAbsolute(row.file)) {
+    if (
+      !record(row) ||
+      typeof row.file !== "string" ||
+      row.file.startsWith("qmd://") ||
+      row.file.split(/[\\/]/u).includes("..")
+    ) {
       throw new Error("Invalid QMD result path");
     }
-    const doc = byPath.get(resolve(row.file));
+    // With --full-path, QMD renders paths inside its cwd relative to that cwd.
+    // The process runs in the owned parent of the source projection.
+    const doc = byPath.get(resolve(dirname(mirror), row.file));
     if (doc === undefined) {
       throw new Error("QMD result outside current catalog");
     }
@@ -189,5 +205,40 @@ export function queryText(value: string | undefined): string {
     throw new Error("Supply one nonempty query (maximum 500 characters; no control characters)");
   }
   return text;
+}
+
+
+const MODEL_BYTES = 333_590_944;
+const MODEL_SHA = "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63";
+export interface ModelReceipt {
+  readonly model: string;
+  readonly size: number;
+  readonly mtime: number;
+}
+
+export function modelReceipt(path: string): ModelReceipt {
+  const model = realpathSync(path);
+  const stat = lstatSync(model);
+  if (!stat.isFile() || !model.endsWith(".gguf") || stat.size !== MODEL_BYTES) {
+    throw new Error("An installed local GGUF embedding model is required");
+  }
+  return { model, size: stat.size, mtime: stat.mtimeMs };
+}
+
+export function verifyModel(model: ModelReceipt): void {
+  const digest = createHash("sha256");
+  const fd = openSync(model.model, "r");
+  try {
+    const block = Buffer.allocUnsafe(1024 * 1024);
+    let read: number;
+    while ((read = readSync(fd, block)) > 0) {
+      digest.update(block.subarray(0, read));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  if (digest.digest("hex") !== MODEL_SHA) {
+    throw new Error("Model SHA-256 mismatch; use the documented EmbeddingGemma artifact");
+  }
 }
 

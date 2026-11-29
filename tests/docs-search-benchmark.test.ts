@@ -270,14 +270,23 @@ void test("companion detects content changes with the same mtime and rejects for
     utimesSync(path, mtime, mtime);
     const after = snapshot(root, [document]);
     assert.notEqual(after.digest, before.digest);
-    const indexedPath = join(root, after.files[0]!.name);
+    const mirror = join(root, "sources");
+    const indexedPath = join(mirror, after.files[0]!.name);
     assert.deepEqual(
-      providerDocuments(JSON.stringify([{ file: indexedPath }]), root, after.files),
+      providerDocuments(JSON.stringify([{ file: indexedPath }]), mirror, after.files),
+      [document],
+    );
+    assert.deepEqual(
+      providerDocuments(JSON.stringify([{ file: "sources/" + after.files[0]!.name }]), mirror, after.files),
       [document],
     );
     assert.throws(
-      () => providerDocuments(JSON.stringify([{ file: join(root, "other.md") }]), root, after.files),
+      () => providerDocuments(JSON.stringify([{ file: join(root, "other.md") }]), mirror, after.files),
       /outside current catalog/u,
+    );
+    assert.throws(
+      () => providerDocuments(JSON.stringify([{ file: "sources/../sources/" + after.files[0]!.name }]), mirror, after.files),
+      /Invalid QMD/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

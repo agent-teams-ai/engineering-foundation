@@ -13,15 +13,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dependency-review:
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd' || github.event.label.name == 'docs:search-exact' || github.event.label.name == 'docs:search-refresh')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Review dependency changes
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          base-ref: ${{ github.event.pull_request.base.sha }}
+          head-ref: ${{ github.event.pull_request.head.sha }}
+          fail-on-severity: moderate
+          vulnerability-check: true
+          warn-only: false
   benchmark:
+    needs: dependency-review
     if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd' || github.event.label.name == 'docs:search-exact' || github.event.label.name == 'docs:search-refresh')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || github.event.label.name == 'docs:search-exact' && '["exact"]' || github.event.label.name == 'docs:search-refresh' && '["qmd","grepai","local-rag"]' || '["qmd","grepai","local-rag","exact"]') }}
+        engine: [qmd, grepai, local-rag, exact]
     env:
+      RUN_ENGINE: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'docs:search-pilot' || github.event.label.name == format('docs:search-{0}', matrix.engine) || (github.event.label.name == 'docs:search-refresh' && matrix.engine != 'exact') }}
       CI: "1"
       DO_NOT_TRACK: "1"
       OLLAMA_HOST: "127.0.0.1:11434"
@@ -31,12 +52,15 @@ jobs:
       DOCS_SEARCH_QUESTIONS: ${{ github.workspace }}/docs/research/docs-search-benchmark/questions.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN_ENGINE == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: env.RUN_ENGINE == 'true'
         with:
           node-version: "26.12.1"
       - name: Prepare owned disposable folders
+        if: env.RUN_ENGINE == 'true'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -54,7 +78,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/search-evidence" "$RUNNER_TEMP/search-bin"
           echo "$RUNNER_TEMP/search-bin" >> "$GITHUB_PATH"
       - name: Check out the identical pinned public Markdown corpus
-        if: github.event.label.name != 'docs:search-refresh'
+        if: env.RUN_ENGINE == 'true' && (github.event.label.name != 'docs:search-refresh')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -121,7 +145,7 @@ jobs:
           PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
       - name: Create disposable index lifecycle fixture (separate from quality corpus)
-        if: github.event.label.name == 'docs:search-refresh'
+        if: env.RUN_ENGINE == 'true' && (github.event.label.name == 'docs:search-refresh')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -132,7 +156,7 @@ jobs:
           echo "DOCS_SEARCH_QUESTIONS=$RUNNER_TEMP/refresh-questions.jsonl" >> "$GITHUB_ENV"
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
       - name: Literal search baseline (no index or model)
-        if: matrix.engine == 'exact'
+        if: env.RUN_ENGINE == 'true' && (matrix.engine == 'exact')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -147,7 +171,7 @@ jobs:
           rg --version > "$RUNNER_TEMP/search-evidence/rg-version.txt"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rg-exact.time" node scripts/docs-search-benchmark.ts run rg-exact "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/rg-exact.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: QMD install and incremental indexing (manual only)
-        if: matrix.engine == 'qmd'
+        if: env.RUN_ENGINE == 'true' && (matrix.engine == 'qmd')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -160,7 +184,7 @@ jobs:
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
           qmd status > "$RUNNER_TEMP/search-evidence/qmd-status.txt"
       - name: MCP Local RAG install and incremental indexing (manual only)
-        if: matrix.engine == 'local-rag'
+        if: env.RUN_ENGINE == 'true' && (matrix.engine == 'local-rag')
         shell: bash
         env:
           BASE_DIR: ${{ github.workspace }}/corpus
@@ -173,7 +197,7 @@ jobs:
           mcp-local-rag status > "$RUNNER_TEMP/search-evidence/rag-status.json"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/local-rag.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: grepai and pinned Ollama CPU setup (manual only)
-        if: matrix.engine == 'grepai'
+        if: env.RUN_ENGINE == 'true' && (matrix.engine == 'grepai')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -193,7 +217,7 @@ jobs:
           "$RUNNER_TEMP/search-bin/bin/ollama" pull nomic-embed-text
           "$RUNNER_TEMP/search-bin/bin/ollama" list > "$RUNNER_TEMP/search-evidence/ollama-models.txt"
       - name: grepai one-shot index and query (no watcher)
-        if: matrix.engine == 'grepai'
+        if: env.RUN_ENGINE == 'true' && (matrix.engine == 'grepai')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -204,7 +228,7 @@ jobs:
           cat "$RUNNER_TEMP/search-evidence/grepai-status.txt"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/grepai.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: Verify unchanged, add, edit, rename and delete without a watcher
-        if: github.event.label.name == 'docs:search-refresh'
+        if: env.RUN_ENGINE == 'true' && (github.event.label.name == 'docs:search-refresh')
         shell: bash
         env:
           BASE_DIR: ${{ github.workspace }}/corpus
@@ -212,7 +236,7 @@ jobs:
           CACHE_DIR: ${{ runner.temp }}/docs-search-rag-cache
         run: bash scripts/docs-search-refresh-pilot.sh "${{ matrix.engine }}" "$PWD/corpus" "$RUNNER_TEMP/search-evidence"
       - name: Record storage and machine evidence
-        if: always()
+        if: env.RUN_ENGINE == 'true' && (always())
         shell: bash
         run: |
           set +e
@@ -221,7 +245,7 @@ jobs:
           du -sh "$RUNNER_TEMP"/docs-search-* >> "$RUNNER_TEMP/search-evidence/storage.txt" 2>&1
           find "$RUNNER_TEMP/search-evidence" -maxdepth 1 -type f -printf '%f\n' | sort
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
+        if: env.RUN_ENGINE == 'true' && (always())
         with:
           name: docs-search-pilot-${{ matrix.engine }}-${{ github.run_id }}
           path: ${{ runner.temp }}/search-evidence/

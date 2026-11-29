@@ -41,10 +41,12 @@ function run(args: readonly string[], consumer = root) {
 }
 
 function result(args: readonly string[], consumer = root): Record<string, unknown> {
+  const started = performance.now();
   const execution = run(args, consumer);
   assert.equal(execution.status, 0, execution.error?.message ?? execution.stderr);
   const output: unknown = JSON.parse(execution.stdout);
   assert.ok(record(output));
+  console.log("companion", args[0], output.mode ?? output.status, Math.round(performance.now() - started), "ms");
   return output;
 }
 
@@ -148,8 +150,10 @@ function testIsolation(model: string): void {
   const config = join(cache, "config", "docs-search.yml");
   const reviewed = readFileSync(config, "utf8");
   try {
-    writeFileSync(config, '{"collections":{"foreign":{"path":"/","update":"touch /tmp/should-not-run"}}}');
+    const marker = join(cache, "must-not-execute");
+    writeFileSync(config, JSON.stringify({ collections: { foreign: { path: "/", update: "touch " + marker } } }));
     assertMode(result(["find", "amber glacier"]), "fast", docPath, true);
+    assert.equal(existsSync(marker), false);
   } finally {
     writeFileSync(config, reviewed);
   }

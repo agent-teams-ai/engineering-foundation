@@ -1,12 +1,8 @@
 // Consumer-owned companion. No external process is launched by the portable SDK.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
-  closeSync,
   existsSync,
   lstatSync,
-  openSync,
-  readSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -23,6 +19,9 @@ import {
   currentDocuments,
   decodeCatalog,
   hash,
+  modelReceipt,
+  verifyModel,
+  type ModelReceipt,
   providerDocuments,
   queryText,
   record,
@@ -33,9 +32,7 @@ import {
 
 const QMD_VERSION = "2.9.0";
 const INDEX = "docs-search";
-const MODEL_BYTES = 333_590_944;
-const MODEL_SHA = "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63";
-type Receipt = { digest: string; model: string; size: number; mtime: number };
+type Receipt = ModelReceipt & { digest: string };
 
 function invoke(
   entry: string,
@@ -54,7 +51,10 @@ function invoke(
     maxBuffer: 8 * 1024 * 1024,
   });
   if (result.error || result.status !== 0) {
-    throw new Error("Tool failed: " + (result.error?.message ?? String(result.status)));
+    throw new Error(
+      "Tool failed: " + (result.error?.message ?? String(result.status)) +
+        " " + (result.stderr ?? "").trim().slice(-400),
+    );
   }
   return result.stdout;
 }
@@ -115,32 +115,6 @@ function withLock<T>(cache: string, action: () => T): T {
     return action();
   } finally {
     rmdirSync(lock);
-  }
-}
-
-function modelReceipt(path: string): Omit<Receipt, "digest"> {
-  const model = realpathSync(path);
-  const stat = lstatSync(model);
-  if (!stat.isFile() || !model.endsWith(".gguf") || stat.size !== MODEL_BYTES) {
-    throw new Error("An installed local GGUF embedding model is required");
-  }
-  return { model, size: stat.size, mtime: stat.mtimeMs };
-}
-
-function verifyModel(model: Omit<Receipt, "digest">): void {
-  const digest = createHash("sha256");
-  const fd = openSync(model.model, "r");
-  try {
-    const block = Buffer.allocUnsafe(1024 * 1024);
-    let read: number;
-    while ((read = readSync(fd, block)) > 0) {
-      digest.update(block.subarray(0, read));
-    }
-  } finally {
-    closeSync(fd);
-  }
-  if (digest.digest("hex") !== MODEL_SHA) {
-    throw new Error("Model SHA-256 mismatch; use the documented EmbeddingGemma artifact");
   }
 }
 

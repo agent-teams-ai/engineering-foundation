@@ -6,7 +6,27 @@ on:
 permissions:
   contents: read
 jobs:
+  dependency-review:
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:hybrid-companion'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Review dependency changes
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          base-ref: ${{ github.event.pull_request.base.sha }}
+          head-ref: ${{ github.event.pull_request.head.sha }}
+          fail-on-severity: moderate
+          vulnerability-check: true
+          warn-only: false
   qualify:
+    needs: dependency-review
     if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:hybrid-companion'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -17,6 +37,13 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: "26.12.1"
+      - name: Temporary formatter diagnostic (prints canonical diff; tests original bytes)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npx --yes oxfmt@0.74.0 scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
+          git diff -- scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
+          git restore -- scripts/docs-hybrid-policy.mts scripts/docs-hybrid-search.mts scripts/docs-hybrid-companion-e2e.mts tests/docs-search-benchmark.test.ts
       - name: Focused deterministic policy tests
         run: node --test tests/docs-search-benchmark.test.ts
       - name: Prepare the real installed Docs Protocol consumer

@@ -223,8 +223,7 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
           const selectedRuntime =
             name === "public-managed-registry-canary.yml" &&
             id === "qualify" &&
-            step["name"] ===
-              "Select the exact public qualification pnpm after the private builder";
+            step["name"] === "Select the exact public qualification pnpm after the private builder";
           if (selectedRuntime) selectedRuntimeCount += 1;
           const version = selectedRuntime
             ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"

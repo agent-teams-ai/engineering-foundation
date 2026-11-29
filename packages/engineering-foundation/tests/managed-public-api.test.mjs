@@ -150,8 +150,7 @@ const reviewedOfflineRuntimeSignatures = [
       'readonly runtime: {\n    readonly selectedLane: "node-26-managed-qualified";\n    readonly node: ">=26.12.1 <27";\n    readonly pnpm: ">=11.17.0 <12";\n    readonly qualificationRuntime: {\n        readonly nodeVersion: "26.12.1";\n        readonly pnpmVersion: "11.24.0";\n        readonly platform: "linux";\n        readonly architecture: "x64";\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: `sha256:${string}`;\n    };\n};',
   },
   {
-    reference:
-      "@agent-teams/docs-protocol-agent-teams!UnselectedCohortV3#runtime:member",
+    reference: "@agent-teams/docs-protocol-agent-teams!UnselectedCohortV3#runtime:member",
     before:
       'readonly runtime: {\n    readonly policy: {\n        readonly id: "agent-teams.docs-protocol-current-policy";\n        readonly version: "3.1.0";\n        readonly digest: string;\n    };\n    readonly selectedLane: "node-24-production-default" | "node-26-managed-qualified";\n    readonly node: string;\n    readonly pnpm: string;\n    readonly qualificationRuntime: {\n        readonly nodeVersion: string;\n        readonly pnpmVersion: string;\n        readonly platform: string;\n        readonly architecture: string;\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: string;\n    };\n};',
     after:
@@ -260,7 +259,8 @@ test("ADR-0079 runtime signatures bind exact successors and reject unapproved te
     assert.deepEqual(reviewedPatchedRuntimeItem(after, approvals, true), after);
     for (const signature of [row.before, row.after]) {
       assert.throws(
-        () => reviewedPatchedRuntimeItem({ ...before, signature: `${signature}\n` }, approvals, true),
+        () =>
+          reviewedPatchedRuntimeItem({ ...before, signature: `${signature}\n` }, approvals, true),
         /exact reviewed released or promoted form/u,
       );
     }

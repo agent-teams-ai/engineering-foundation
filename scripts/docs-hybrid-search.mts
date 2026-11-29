@@ -1,0 +1,308 @@
+// Consumer-owned companion. No external process is launched by the portable SDK.
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import {
+  combine,
+  currentDocuments,
+  decodeCatalog,
+  hash,
+  providerDocuments,
+  queryText,
+  record,
+  snapshot,
+  type Document,
+  type Snapshot,
+} from "./docs-hybrid-policy.mts";
+
+const QMD_VERSION = "2.9.0";
+const INDEX = "docs-search";
+type Receipt = { digest: string; model: string; size: number; mtime: number };
+
+function invoke(
+  entry: string,
+  args: readonly string[],
+  cwd: string,
+  timeout: number,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const result = spawnSync(process.execPath, [entry, ...args], {
+    cwd,
+    env,
+    encoding: "utf8",
+    shell: false,
+    timeout,
+    killSignal: "SIGKILL",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error("Tool failed: " + (result.error?.message ?? String(result.status)));
+  }
+  return result.stdout;
+}
+
+function packageEntry(root: string, name: string, entry: string, version?: string): string {
+  const base = realpathSync(join(root, "node_modules", name));
+  const manifest: unknown = JSON.parse(readFileSync(join(base, "package.json"), "utf8"));
+  if (
+    !record(manifest) ||
+    manifest.name !== name ||
+    typeof manifest.version !== "string" ||
+    (version !== undefined && manifest.version !== version)
+  ) {
+    throw new Error("Unexpected installed package: " + name);
+  }
+  return join(base, entry);
+}
+
+function catalog(root: string, args: readonly string[] = []): Document[] {
+  const entry = packageEntry(root, "@agent-teams/docs-protocol", "dist/cli.js");
+  return decodeCatalog(invoke(entry, ["find", "--consumer", root, "--json", ...args], root, 20_000));
+}
+
+function fast(root: string, query: string): Document[] {
+  return combine([
+    catalog(root, ["--text", query]),
+    catalog(root, ["--text", query, "--fuzzy"]),
+  ]);
+}
+
+function ownedDirectory(path: string, create: boolean): string {
+  if (create && !existsSync(path)) {
+    mkdirSync(path, { mode: 0o700 });
+  }
+  const stat = lstatSync(path);
+  if (!stat.isDirectory() || realpathSync(path) !== path) {
+    throw new Error("Unsafe cache directory");
+  }
+  return path;
+}
+
+function cacheFor(root: string, create: boolean): string {
+  let parent = realpathSync(homedir());
+  for (const segment of [".cache", "agent-teams-docs-search", hash(root)]) {
+    parent = ownedDirectory(join(parent, segment), create);
+  }
+  return parent;
+}
+
+function withLock<T>(cache: string, action: () => T): T {
+  const lock = join(cache, "operation.lock");
+  mkdirSync(lock, { mode: 0o700 });
+  try {
+    return action();
+  } finally {
+    rmSync(lock, { recursive: false });
+  }
+}
+
+function modelReceipt(path: string): Omit<Receipt, "digest"> {
+  const model = realpathSync(path);
+  const stat = lstatSync(model);
+  if (!stat.isFile() || !model.endsWith(".gguf") || stat.size < 1024 * 1024) {
+    throw new Error("An installed local GGUF embedding model is required");
+  }
+  return { model, size: stat.size, mtime: stat.mtimeMs };
+}
+
+function readReceipt(cache: string): Receipt {
+  const path = join(cache, "receipt.json");
+  if (!lstatSync(path).isFile()) {
+    throw new Error("No completed index receipt");
+  }
+  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (
+    !record(value) ||
+    typeof value.digest !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(value.digest) ||
+    typeof value.model !== "string" ||
+    typeof value.size !== "number" ||
+    typeof value.mtime !== "number"
+  ) {
+    throw new Error("Invalid index receipt");
+  }
+  return { digest: value.digest, model: value.model, size: value.size, mtime: value.mtime };
+}
+
+function configText(mirror: string, model: string): string {
+  return JSON.stringify({
+    collections: { [INDEX]: { path: mirror, pattern: "*.md" } },
+    models: { embed: model },
+  });
+}
+
+function qmd(root: string, cache: string, args: readonly string[], timeout: number): string {
+  const entry = packageEntry(root, "@tobilu/qmd", "dist/cli/qmd.js", QMD_VERSION);
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH,
+    HOME: cache,
+    XDG_CACHE_HOME: join(cache, "qmd-cache"),
+    QMD_CONFIG_DIR: join(cache, "config"),
+    INDEX_PATH: join(cache, "index.sqlite"),
+    QMD_FORCE_CPU: "1",
+    QMD_EMBED_PARALLELISM: "1",
+    NO_COLOR: "1",
+    DO_NOT_TRACK: "1",
+  };
+  return invoke(entry, ["--index", INDEX, ...args], cache, timeout, env);
+}
+
+function synchronize(mirror: string, source: Snapshot): void {
+  const wanted = new Set(source.files.map((f) => f.name));
+  for (const entry of readdirSync(mirror, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^[a-f0-9]{64}\.md$/u.test(entry.name)) {
+      throw new Error("Unexpected entry in owned projection");
+    }
+    if (!wanted.has(entry.name)) {
+      rmSync(join(mirror, entry.name));
+    }
+  }
+  for (const file of source.files) {
+    const path = join(mirror, file.name);
+    if (!existsSync(path) || !readFileSync(path).equals(file.bytes)) {
+      writeFileSync(path, file.bytes, { mode: 0o600 });
+    }
+  }
+}
+
+function assertIndex(root: string, cache: string, source: Snapshot): void {
+  const status = qmd(root, cache, ["status"], 20_000);
+  if (
+    !new RegExp("Total:\\s+" + source.files.length + " files indexed", "u").test(status) ||
+    /Pending:\s+\d+ need embedding/u.test(status) ||
+    !/Vectors:\s+[1-9]\d* embedded/u.test(status)
+  ) {
+    throw new Error("QMD did not prove complete embeddings for the catalog");
+  }
+}
+
+function refresh(root: string, modelPath: string | undefined): unknown {
+  if (process.platform !== "linux") {
+    throw new Error("Hybrid refresh currently qualified for Linux only");
+  }
+  const cache = cacheFor(root, true);
+  return withLock(cache, () => {
+    const model = modelReceipt(modelPath ?? readReceipt(cache).model);
+    const source = snapshot(root, catalog(root));
+    if (source.files.length === 0) {
+      throw new Error("No current Markdown to index");
+    }
+    const mirror = ownedDirectory(join(cache, "sources"), true);
+    const config = ownedDirectory(join(cache, "config"), true);
+    const receipt = join(cache, "receipt.json");
+    rmSync(receipt, { force: true });
+    synchronize(mirror, source);
+    const configPath = join(config, INDEX + ".yml");
+    if (existsSync(configPath) && !lstatSync(configPath).isFile()) {
+      throw new Error("Unsafe QMD configuration file");
+    }
+    writeFileSync(configPath, configText(mirror, model.model), { mode: 0o600 });
+    qmd(root, cache, ["update"], 120_000);
+    qmd(root, cache, ["embed", "--max-docs-per-batch", "25", "--max-batch-mb", "32"], 1_800_000);
+    assertIndex(root, cache, source);
+    if (snapshot(root, catalog(root)).digest !== source.digest) {
+      throw new Error("Catalog changed during refresh; retry explicitly");
+    }
+    writeFileSync(receipt, JSON.stringify({ digest: source.digest, ...model }), { mode: 0o600 });
+    return { status: "ready", indexed: source.files.length, digest: source.digest };
+  });
+}
+
+function hybrid(root: string, query: string): Document[] {
+  if (process.platform !== "linux") {
+    throw new Error("Hybrid currently qualified for Linux only");
+  }
+  const cache = cacheFor(root, false);
+  return withLock(cache, () => {
+    const receipt = readReceipt(cache);
+    const model = modelReceipt(receipt.model);
+    if (model.size !== receipt.size || model.mtime !== receipt.mtime) {
+      throw new Error("Local model changed; refresh required");
+    }
+    const source = snapshot(root, catalog(root));
+    if (source.digest !== receipt.digest) {
+      throw new Error("Index stale; explicit refresh required");
+    }
+    const mirror = ownedDirectory(join(cache, "sources"), false);
+    const config = ownedDirectory(join(cache, "config"), false);
+    const configPath = join(config, INDEX + ".yml");
+    if (
+      !lstatSync(configPath).isFile() ||
+      readFileSync(configPath, "utf8") !== configText(mirror, receipt.model)
+    ) {
+      throw new Error("QMD configuration changed; refresh required");
+    }
+    const result = qmd(
+      root,
+      cache,
+      ["query", "lex: " + query + "\nvec: " + query, "--no-rerank", "--format", "json", "--full-path", "-n", "20"],
+      30_000,
+    );
+    const matches = providerDocuments(result, mirror, source.files);
+    if (snapshot(root, catalog(root)).digest !== source.digest) {
+      throw new Error("Catalog changed during query");
+    }
+    return matches;
+  });
+}
+
+function find(root: string, query: string, useFast: boolean): unknown {
+  if (useFast) {
+    return { mode: "fast", documents: fast(root, query) };
+  }
+  const exact = currentDocuments(catalog(root)).filter(
+    (doc) => doc.id.toLowerCase() === query.toLowerCase() || doc.repositoryPath === query,
+  );
+  if (exact.length > 0) {
+    return { mode: "exact", documents: exact };
+  }
+  try {
+    return { mode: "hybrid", documents: hybrid(root, query) };
+  } catch (error) {
+    // Catalog failures are not swallowed: fast() revalidates the live authority.
+    return {
+      mode: "fast",
+      fallback: error instanceof Error ? error.message : "Hybrid unavailable",
+      documents: fast(root, query),
+    };
+  }
+}
+
+function main(): void {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { fast: { type: "boolean" }, root: { type: "string" }, model: { type: "string" } },
+  });
+  const [command, query] = positionals;
+  const root = realpathSync(resolve(values.root ?? "."));
+  let result: unknown;
+  if (command === "find" && positionals.length === 2 && values.model === undefined) {
+    result = find(root, queryText(query), values.fast === true);
+  } else if (command === "refresh" && positionals.length === 1 && values.fast === undefined) {
+    result = refresh(root, values.model);
+  } else {
+    throw new Error("Usage: find [--fast] QUERY [--root PATH] | refresh --model PATH [--root PATH]");
+  }
+  console.log(JSON.stringify(result, null, 2));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+  }
+}

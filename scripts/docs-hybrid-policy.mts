@@ -1,0 +1,196 @@
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+
+export interface Document {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly repositoryPath: string;
+  readonly status: string;
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+export interface SourceFile {
+  readonly document: Document;
+  readonly name: string;
+  readonly bytes: Buffer;
+  readonly digest: string;
+}
+export interface Snapshot {
+  readonly files: readonly SourceFile[];
+  readonly digest: string;
+}
+const RETIRED = new Set([
+  "superseded",
+  "obsolete",
+  "deprecated",
+  "archived",
+  "withdrawn",
+  "rejected",
+  "retired",
+  "historical",
+]);
+export const hash = (bytes: string | Buffer): string =>
+  createHash("sha256").update(bytes).digest("hex");
+
+export function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseDocument(value: unknown): Document {
+  if (
+    !record(value) ||
+    typeof value.id !== "string" ||
+    typeof value.title !== "string" ||
+    typeof value.summary !== "string" ||
+    typeof value.status !== "string" ||
+    typeof value.repositoryPath !== "string" ||
+    !record(value.metadata)
+  ) {
+    throw new Error("Invalid canonical document");
+  }
+  const p = value.repositoryPath;
+  if (
+    !/^[A-Za-z0-9._@/-]+\.md$/u.test(p) ||
+    p.length > 512 ||
+    p.split("/").some((part) => part === "" || part === "." || part === "..")
+  ) {
+    throw new Error("Unsafe canonical Markdown path");
+  }
+  return {
+    id: value.id,
+    title: value.title,
+    summary: value.summary,
+    status: value.status,
+    repositoryPath: p,
+    metadata: value.metadata,
+  };
+}
+
+export function decodeCatalog(stdout: string): Document[] {
+  const envelope: unknown = JSON.parse(stdout);
+  if (
+    !record(envelope) ||
+    (envelope.schemaVersion !== 2 && envelope.schemaVersion !== 3) ||
+    envelope.command !== "docs.find" ||
+    envelope.outcome !== "success" ||
+    !record(envelope.result) ||
+    !Array.isArray(envelope.result.documents) ||
+    envelope.result.matches !== envelope.result.documents.length ||
+    envelope.result.documents.length > 2000
+  ) {
+    throw new Error("Incomplete or unsupported Docs Protocol catalog");
+  }
+  const documents = envelope.result.documents.map(parseDocument);
+  if (
+    new Set(documents.map((d) => d.id)).size !== documents.length ||
+    new Set(documents.map((d) => d.repositoryPath)).size !== documents.length
+  ) {
+    throw new Error("Duplicate canonical document");
+  }
+  return documents;
+}
+
+function nonemptyRelation(value: unknown): boolean {
+  return (
+    (typeof value === "string" && value.trim() !== "") ||
+    (Array.isArray(value) && value.some((entry) => typeof entry === "string" && entry.trim() !== ""))
+  );
+}
+
+export function currentDocuments(documents: readonly Document[]): Document[] {
+  // Only this companion's discovery policy; the catalog owns actual status semantics.
+  return documents.filter(
+    (d) =>
+      !RETIRED.has(d.status.toLowerCase()) &&
+      !nonemptyRelation(d.metadata.superseded_by),
+  );
+}
+
+function checkedSource(root: string, path: string): Buffer {
+  const expected = join(root, path);
+  const actual = realpathSync(expected);
+  const location = relative(root, actual);
+  const stat = lstatSync(expected);
+  if (
+    actual !== expected ||
+    isAbsolute(location) ||
+    location.startsWith(".." + sep) ||
+    !stat.isFile() ||
+    stat.size > 4 * 1024 * 1024
+  ) {
+    throw new Error("Uncontained or oversized Markdown source");
+  }
+  const bytes = readFileSync(expected);
+  if (bytes.length !== stat.size || bytes.length > 4 * 1024 * 1024) {
+    throw new Error("Source changed during read");
+  }
+  return bytes;
+}
+
+export function snapshot(root: string, documents: readonly Document[]): Snapshot {
+  let size = 0;
+  const files = currentDocuments(documents)
+    .toSorted((a, b) => a.repositoryPath.localeCompare(b.repositoryPath, "en"))
+    .map((document) => {
+      const bytes = checkedSource(root, document.repositoryPath);
+      size += bytes.length;
+      if (size > 64 * 1024 * 1024) {
+        throw new Error("Hybrid source exceeds 64 MiB; use fast mode");
+      }
+      return {
+        document,
+        name: hash(document.repositoryPath) + ".md",
+        bytes,
+        digest: hash(bytes),
+      };
+    });
+  const digest = hash(
+    JSON.stringify(files.map(({ document, digest: content }) => [document, content])),
+  );
+  return { files, digest };
+}
+
+export function providerDocuments(
+  stdout: string,
+  mirror: string,
+  files: readonly SourceFile[],
+): Document[] {
+  const rows: unknown = JSON.parse(stdout);
+  if (!Array.isArray(rows) || rows.length > 20) {
+    throw new Error("Invalid QMD response");
+  }
+  const byPath = new Map(files.map((f) => [join(mirror, f.name), f.document]));
+  const found = new Map<string, Document>();
+  for (const row of rows) {
+    if (!record(row) || typeof row.file !== "string" || !isAbsolute(row.file)) {
+      throw new Error("Invalid QMD result path");
+    }
+    const doc = byPath.get(resolve(row.file));
+    if (doc === undefined) {
+      throw new Error("QMD result outside current catalog");
+    }
+    found.set(doc.id, doc);
+  }
+  return [...found.values()].slice(0, 10);
+}
+
+export function queryText(value: string | undefined): string {
+  const text = value?.trim().normalize("NFC");
+  if (!text || text.length > 500 || text.startsWith("--") || /[\u0000-\u001f\u007f]/u.test(text)) {
+    throw new Error("Supply one nonempty query (maximum 500 characters; no control characters)");
+  }
+  return text;
+}
+
+export function combine(
+  groups: readonly (readonly Document[])[],
+): Document[] {
+  const found = new Map<string, Document>();
+  for (const document of currentDocuments(groups.flat())) {
+    if (!found.has(document.id)) {
+      found.set(document.id, document);
+    }
+  }
+  return [...found.values()].slice(0, 10);
+}

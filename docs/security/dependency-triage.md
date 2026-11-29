@@ -129,3 +129,35 @@ an upstream correction provides a reason to change it.
 Reassess before enabling notifications, response caching, shared registry
 topology, or a new cache caller, and whenever upstream changes the advisory
 or relevant implementation.
+
+## Selected ESLint host security correction
+
+Review date: 2026-11-29. Stack Toolchain's exact ESLint 10.3.0 peer retains
+minimatch 10.2.6 in an ordinary consumer resolution.
+[GHSA-g3hv-75wg-m249 / CVE-2026-118764](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+affects minimatch versions from 7.0.0 through those before 11.0.1.
+The reported amplification requires `optimizationLevel >= 2`. The inspected
+[ESLint 10.3.0 glob helper](https://github.com/eslint/eslint/blob/78892043a36da4aa7640b59c99344b00c181048a/lib/eslint/eslint-helpers.js)
+passes only `dot: true`; minimatch 10.2.6 defaults that level to 1. This bounds
+the inspected caller's exposure. It does not patch the package or dismiss the alert.
+
+Upstream [ESLint #21492](https://github.com/eslint/eslint/pull/21492) selects
+minimatch `^11.0.5`. The correction first shipped in ESLint 10.15.0; this source
+selects the newer eligible [10.16.0 release](https://github.com/eslint/eslint/releases/tag/v10.16.0).
+Its Node engine admits both selected Node 24 and Node 26 profiles. The ordinary
+Stack catalog and published exact peer move together. No minimatch override,
+peer exception or new resolver is introduced.
+
+The existing packed npm/pnpm consumers read both the parser-relative and actual
+runtime-consumer ESLint hosts and each host's own minimatch before evaluation.
+They require
+ESLint 10.16.0 and the patched `^11.0.5` dependency range, record the observed
+versions and repeat the observation after a frozen reinstall. This cannot be
+satisfied by a separate patched minimatch at the consumer root. Existing rule,
+public-type, rejecting and compiler-load checks remain required.
+
+The historical 10.3.0 rule extraction, third-party notices and provenance retain
+their exact identities. Source preparation is not release or consumer adoption.
+Both normal lock generators, frozen installations, installed-graph checks and
+the complete native package matrix must succeed before delivery. Consumers then
+adopt the actual published Stack successor and exact host through their own gates.

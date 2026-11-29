@@ -34,6 +34,7 @@
     "scripts/public-docs-documented-e2e.ts",
     "scripts/pack-quality-assets.ts",
     "tools/**/*.mts",
+    "tools/prepare-eslint-security-locks.ts",
     "scripts/materialize-validated-coverage.mjs",
     "tests/**/*.mts",
     "tests/support/release-changesets-fixture.ts",

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/pro
 import { createRequire } from "node:module";
 import { dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import semver from "semver";
 import { runCommand } from "./pack-test-support.mjs";
 
 const legacyTripwire = `
@@ -86,11 +87,30 @@ async function installedVersion(manifest: string, name: string): Promise<string>
   return version;
 }
 
+async function verifyInstalledEslintHost(issuer: ReturnType<typeof createRequire>): Promise<void> {
+  const manifest = await realpath(issuer.resolve("eslint/package.json"));
+  const hostVersion = await installedVersion(manifest, "eslint");
+  assert.equal(hostVersion, "10.16.0");
+  const host = createRequire(manifest);
+  const minimatchVersion = await installedVersion(
+    await realpath(host.resolve("minimatch/package.json")),
+    "minimatch",
+  );
+  assert.ok(
+    semver.satisfies(minimatchVersion, "^11.0.5"),
+    "The actual ESLint host must resolve its patched minimatch dependency",
+  );
+  process.stdout.write(
+    JSON.stringify({ event: "packed-eslint-security-graph", hostVersion, minimatchVersion }) + "\n",
+  );
+}
+
 async function verifyInstalledSyntaxGraph(stackManifest: string): Promise<void> {
   const stack = createRequire(stackManifest);
   const parserManifest = await realpath(stack.resolve("eslint-parser-oxc/package.json"));
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
+  await verifyInstalledEslintHost(parser);
   const scopeManifest = await realpath(
     stack.resolve("@typescript-eslint/scope-manager/package.json"),
   );
@@ -215,10 +235,7 @@ async function withInstalledModules(
 /** Qualifies the installed public export with an explicit supported ESLint host. */
 export async function qualifyInstalledEslintSyntax(consumerRoot: string): Promise<void> {
   const installed = createRequire(join(resolve(consumerRoot), "package.json"));
-  assert.equal(
-    await installedVersion(installed.resolve("eslint/package.json"), "eslint"),
-    "10.3.0",
-  );
+  await verifyInstalledEslintHost(installed);
   const toolchain = createRequire(installed.resolve("stack-toolchain/package.json"));
   const compilerManifest = toolchain.resolve("typescript/package.json");
   assert.equal(await installedVersion(compilerManifest, "typescript"), "7.0.2");
@@ -262,7 +279,7 @@ export async function verifyInstalledEslintSyntaxArtifacts(
   // This artifact-owned pin constrains the parser's range without a direct runtime import.
   assert.equal(dependencies["@typescript-eslint/visitor-keys"], "8.73.0");
   assert.equal(dependencies["@eslint/core"], "1.2.1");
-  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.3.0");
+  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.16.0");
   assert.equal(record(record(metadata["peerDependenciesMeta"])["eslint"])["optional"], true);
   const root = dirname(manifest);
   const notices = await readFile(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");

@@ -1,0 +1,158 @@
+name: Stack ESLint security preflight
+
+on:
+  push:
+    branches: [fix/stack-eslint-security]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: stack-eslint-security-${{ github.sha }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: ${{ github.repository == 'agent-teams-ai/engineering-foundation' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      NX_DAEMON: "false"
+      GIT_AUTHOR_NAME: Илия
+      GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
+      GIT_COMMITTER_NAME: Илия
+      GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        id: setup-pnpm
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        id: setup-bun
+        with: { bun-version: "1.4.3" }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Retain the original generation2 qualification runtime
+        run: printf 'PACK_TEST_GENERATION2_NODE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.21.0" }
+      - name: Retain the historical managed Node24 test source
+        run: printf 'MANAGED_TEST_NODE24_SOURCE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.10.0" }
+      - name: Retain the historical managed Node26 test source
+        run: printf 'MANAGED_TEST_NODE26_SOURCE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .node-version
+      - name: Bind the actual source and physical toolchain
+        id: identity
+        env:
+          ADMITTED_BUN: ${{ steps.setup-bun.outputs.bun-path }}
+          ADMITTED_PNPM_DIRECTORY: ${{ steps.setup-pnpm.outputs.bin-dest }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          umask 077
+          evidence="$RUNNER_TEMP/stack-eslint-security-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir "$evidence"
+          mkdir "$evidence/tmp"
+          printf 'STACK_SECURITY_EVIDENCE=%s\n' "$evidence" >> "$GITHUB_ENV"
+          printf 'TMPDIR=%s\n' "$evidence/tmp" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE=%s\n' "$ADMITTED_BUN" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT=%s/pnpm\n' "$ADMITTED_PNPM_DIRECTORY" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_FOUNDATION_SOURCE_SHA=%s\n' "$GITHUB_SHA" >> "$GITHUB_ENV"
+          git rev-parse HEAD 'HEAD^{tree}' origin/main > "$evidence/source-before.txt"
+          git merge-base HEAD origin/main >> "$evidence/source-before.txt"
+          cat "$evidence/source-before.txt"
+      - name: Generate the ordinary Bun lock for the selected host
+        run: bun install --lockfile-only --ignore-scripts --linker=isolated
+      - run: bun tools/dev.mts install
+      - name: Generate both locks through the existing release-profile resolver
+        run: node tools/prepare-eslint-security-locks.ts
+      - run: bun tools/dev.mts install
+      - run: bun tools/dev.mts build
+      - name: Apply ordinary cleanup only to owned TypeScript
+        run: |
+          node packages/stack-toolchain/dist/cli.js fix -- \
+            scripts/packed-eslint-syntax-installation.ts \
+            scripts/packed-eslint-syntax-qualification.ts \
+            tools/prepare-eslint-security-locks.ts
+      - name: Retain exact preparation bytes and native Git identities
+        if: ${{ always() && steps.identity.outcome == 'success' }}
+        run: |
+          set -Eeuo pipefail
+          owned=(
+            bun.lock
+            pnpm-lock.yaml
+            scripts/packed-eslint-syntax-installation.ts
+            scripts/packed-eslint-syntax-qualification.ts
+            tools/prepare-eslint-security-locks.ts
+          )
+          git diff --no-ext-diff --no-textconv --binary --full-index HEAD -- > "$STACK_SECURITY_EVIDENCE/source.diff"
+          git status --short > "$STACK_SECURITY_EVIDENCE/status.txt"
+          sha256sum "${owned[@]}" > "$STACK_SECURITY_EVIDENCE/generated.sha256"
+          for path in "${owned[@]}"; do
+            printf '%s  %s\n' "$(git hash-object -- "$path")" "$path"
+          done > "$STACK_SECURITY_EVIDENCE/generated.git-blobs"
+          cp "$(git rev-parse --git-path index)" "$STACK_SECURITY_EVIDENCE/index"
+          GIT_INDEX_FILE="$STACK_SECURITY_EVIDENCE/index" git add -u
+          GIT_INDEX_FILE="$STACK_SECURITY_EVIDENCE/index" git write-tree > "$STACK_SECURITY_EVIDENCE/working-tree.txt"
+          for file in source.diff status.txt generated.sha256 generated.git-blobs working-tree.txt; do
+            printf '\nPREPARATION_FILE %s\n' "$file"
+            cat "$STACK_SECURITY_EVIDENCE/$file"
+          done
+      - name: Require the exact frozen source before preflight
+        run: |
+          set -Eeuo pipefail
+          git diff --exit-code --no-ext-diff --no-textconv HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(cat "$STACK_SECURITY_EVIDENCE/working-tree.txt")" = "$(git rev-parse 'HEAD^{tree}')"
+      - name: Provision the existing managed-runtime test inputs
+        run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision the pinned native API verifier
+        run: npm install --global npm@11.19.0 --ignore-scripts
+      - name: Check the complete committed source delta
+        run: bun tools/dev.mts check:changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: bun tools/dev.mts check:fast
+      - run: bun tools/dev.mts security:workflows
+      - name: Run the existing focused syntax and public type cases
+        run: |
+          node scripts/run-selected-tests.mjs \
+            packages/stack-toolchain/tests/eslint-syntax-admission.test.ts \
+            packages/stack-toolchain/tests/eslint-syntax-load.test.ts \
+            packages/stack-toolchain/tests/eslint-syntax-parser.test.ts \
+            packages/stack-toolchain/tests/eslint-syntax-rules.test.ts \
+            packages/stack-toolchain/tests/eslint-syntax-semantics.test.ts \
+            packages/stack-toolchain/tests/eslint-syntax-types.test.ts
+      - name: Confirm the required checks preserved the exact source
+        run: |
+          git diff --exit-code --no-ext-diff --no-textconv HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          git rev-parse HEAD 'HEAD^{tree}' > "$STACK_SECURITY_EVIDENCE/qualified-source.txt"
+      - name: Retain the original preparation evidence
+        if: ${{ always() && steps.identity.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: stack-eslint-security-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.STACK_SECURITY_EVIDENCE }}/source-before.txt
+            ${{ env.STACK_SECURITY_EVIDENCE }}/source.diff
+            ${{ env.STACK_SECURITY_EVIDENCE }}/status.txt
+            ${{ env.STACK_SECURITY_EVIDENCE }}/generated.sha256
+            ${{ env.STACK_SECURITY_EVIDENCE }}/generated.git-blobs
+            ${{ env.STACK_SECURITY_EVIDENCE }}/working-tree.txt
+            ${{ env.STACK_SECURITY_EVIDENCE }}/qualified-source.txt
+          if-no-files-found: error
+          retention-days: 30

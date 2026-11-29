@@ -27,7 +27,7 @@ separate packages rather than mandatory dependencies of every installation.
 ### Compiler-free ESLint syntax rules
 
 The typed ESM subpath `stack-toolchain/eslint-syntax` exports `parser`, `plugin`
-and `configs.recommended` for an explicit ESLint **10.3.0** host. It retains the
+and `configs.recommended` for an explicit ESLint **10.16.0** host. It retains the
 twenty syntax-only rules from typescript-eslint **8.59.1** under their existing
 `@typescript-eslint` rule names. Parsing uses the public native
 `eslint-parser-oxc` **0.1.1** API and the actual **8.73.0** scope-manager
@@ -53,6 +53,15 @@ disable reporting, fixes and suggestions. Projects also retain explicit
 overrides such as their own `no-explicit-any` policy. The optional entry does
 not change the existing Oxlint CLI or initialize when importing the root
 `stack-toolchain` API.
+
+Upgrade Stack and its explicit ESLint host together. This source selects
+**10.16.0** in place of the earlier exact **10.3.0** peer, so consumers must
+regenerate their ordinary lockfile and repeat their existing syntax gate when
+adopting the successor minor release. ESLint 10.16.0 includes the upstream
+[minimatch security correction](https://github.com/eslint/eslint/pull/21492).
+The retained ESLint 10.3.0 rule extraction and its provenance remain unchanged;
+they identify copied rule semantics, not the currently selected executable host.
+Source selection does not establish publication or installed qualification.
 
 Install the exact ESLint host in the consuming project. The parser itself has a
 mandatory ESLint peer, so a lazy root entry does not promise an ESLint-free

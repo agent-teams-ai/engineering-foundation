@@ -452,3 +452,75 @@ containing a space and `#`. The cold/warm real frozen probe also passes the new 
 and rejects a mismatched private producer declaration without changing its lock or
 installed metadata. Strict native tooling and the unchanged root source policy
 pass; the next ordinary installation and complete native matrix remain required.
+
+## Selected security host successor, 2026-11-29
+
+Status: source preparation; ordinary lock regeneration and native qualification
+pending. The earlier 10.3.0 observations in this document remain historical.
+The selected successor uses the existing Stack owner and public syntax entry.
+
+ESLint 10.3.0 retains the affected minimatch 10.x dependency. The official
+[ESLint correction](https://github.com/eslint/eslint/pull/21492) first shipped
+in 10.15.0; select the newer eligible 10.16.0 host, whose `^11.0.5` minimatch
+range excludes the advisory. Keep the extracted 10.3.0 rule implementation,
+source/license ledger, parser 0.1.1 and shared scope 8.73.0 unchanged. The
+[security record](../security/dependency-triage.md#selected-eslint-host-security-correction)
+records the precise advisory, observed caller and remaining delivery boundary.
+
+Change the exact canonical Bun and pnpm catalogs together and let ordinary
+Bun 1.4.3 and the isolated pnpm 11.20.0 projection generate their real locks.
+The existing publish projection resolves the source `catalog:` peer to
+10.16.0; do not hand-edit a packed manifest, lock graph, version or changelog.
+A minor Stack Changeset records the deliberately changed exact host contract.
+Consumers upgrade Stack and their explicit ESLint host together.
+
+Reuse all existing source rule and strict type fixtures, the ESM/CJS compiler
+tripwires and their rejecting controls, and the four ordinary npm/pnpm
+explicit-host/no-explicit-host packed installations. Preserve generated locks
+through frozen reinstalls. The installed qualifier additionally observes the
+parser-relative and actual runtime-consumer ESLint hosts and each host's own
+patched minimatch package; an unrelated root package cannot stand in for either.
+No language-rule implementation, generic advisory scanner, new public API or
+additional package manager is part of this correction.
+
+The incremental estimate is 0 production-library lines, 20-35 qualification
+lines and small existing pin/expectation edits; generated locks, documentation,
+native installation and release work are separate. Estimated effort is 0.5-1.5
+engineer-days with the existing runtimes and registries available. Confidence in
+fit is 9/10, expected reliability within this exact host profile 8/10 and
+implementation/maintenance complexity 3/10. These are planning judgments, not
+measured reliability or completed qualification.
+
+Keep concurrent releases separate. The source preparation base is the accepted
+release #493 at `9285758e4bfb0bec9e67d8577162a34c158ef3ca`. Before publication,
+reconcile the actual accepted producer base and complete required changed, fast,
+workflow-security and focused gates. Before merge, obtain independent review and the explicitly
+requested complete native `full-ci` matrix on the final head/base. Ordinary
+Changesets/OIDC release and actual registry/provenance verification follow.
+The observed consumer advisory is resolved only after its separate exact
+published-package adoption and required gates; preparing this source is not
+consumer closure.
+
+### Selected preparation host
+
+The first local ordinary Bun lock generation completed, but its frozen install
+was terminated by SIGKILL and the executor became unavailable. That attempt does
+not qualify the source. The selected fallback is the existing Ubuntu 24.04
+hosted-runner profile, restricted to pushes of `fix/stack-eslint-security`.
+It retains the repository's exact Bun 1.4.3, Node 26.12.1 and pnpm 11.20.0,
+including the existing historical Node test inputs. The small strict TypeScript
+command delegates both lock generators to the existing `refreshVersionLocks`;
+it does not implement a resolver or run Changesets versioning.
+
+The preparation job has only read permissions. It records the actual source
+commit, complete tracked working tree, native Git blob IDs, file SHA256 values
+and full original Git diff after resolver and explicit owned-file cleanup.
+Generated changes are reviewed and applied through the normal source owner.
+Preflight refuses a changed working tree; after the exact generated files are
+published, a fresh run performs the literal required changed, fast and workflow
+security commands plus the existing focused syntax/type suites on that frozen
+head. The changed route includes its complete Node repository check and all four
+ordinary packed syntax installations. This is preparation before opening a PR;
+it does not replace the separately requested final-head/base native full-CI
+matrix, independent review, protected merge or trusted release. No workflow
+token can publish source, open a PR or release packages.

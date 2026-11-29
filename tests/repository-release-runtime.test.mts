@@ -80,7 +80,9 @@ void test("workflows preserve the private pnpm and exact public canary selection
         path === ".github/workflows/public-managed-registry-canary.yml" &&
         workflow.jobs?.["qualify"]?.steps?.includes(setup) === true &&
         setup.name === "Select the exact public qualification pnpm after the private builder";
-      if (selectedRuntime) selectedRuntimeCount += 1;
+      if (selectedRuntime) {
+        selectedRuntimeCount += 1;
+      }
       const version = selectedRuntime
         ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"
         : "11.20.0";

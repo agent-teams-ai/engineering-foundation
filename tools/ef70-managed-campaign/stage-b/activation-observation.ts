@@ -14,9 +14,10 @@ export interface ProcessIdentity {
 }
 export interface ProcessSample extends ProcessIdentity {
   readonly observedAt: string;
-  readonly executable: string;
-  readonly cwd: string;
-  readonly arguments: readonly string[];
+  readonly executable: string | null;
+  readonly cwd: string | null;
+  readonly arguments: readonly string[] | null;
+  readonly restricted?: { readonly operation: "cmdline" | "exe" | "cwd"; readonly code: "EACCES" | "EPERM" };
   readonly selectedEnvironment: Readonly<Record<string, string>>;
   readonly environmentScope: "selected-keys" | "not-read-non-witness";
 }
@@ -75,25 +76,32 @@ export function sample(
   witness?: InstallationWitnessSelection,
   reader: ProcessSampleReader = nativeProcessSampleReader,
 ): ProcessSample | undefined {
+  let mayBeWitness =
+    witness === undefined ||
+    (selected.ppid === witness.controllerPid &&
+      selected.pgid === witness.controllerPid &&
+      selected.session === witness.controllerPid);
+  let operation: "cmdline" | "exe" | "cwd" = "cmdline";
+  let args: string[] | null = null;
   try {
     const argv = reader.read(`/proc/${selected.pid}/cmdline`);
     if (argv.length > 128 * 1024) {
       throw new Error("Process observation is overlong.");
     }
-    const executable = reader.realpath(`/proc/${selected.pid}/exe`);
-    const cwd = reader.realpath(`/proc/${selected.pid}/cwd`);
-    const args = utf8(argv).split("\0").filter(Boolean);
+    args = utf8(argv).split("\0").filter(Boolean);
+    mayBeWitness &&=
+      witness === undefined || JSON.stringify(args) === JSON.stringify(witness.arguments);
     if (reader.identity(selected.pid)?.start !== selected.start) {
       return undefined;
     }
+    operation = "exe";
+    const executable = reader.realpath(`/proc/${selected.pid}/exe`);
+    operation = "cwd";
+    const cwd = reader.realpath(`/proc/${selected.pid}/cwd`);
     const needsEnvironment =
-      witness === undefined ||
-      (selected.ppid === witness.controllerPid &&
-        selected.pgid === witness.controllerPid &&
-        selected.session === witness.controllerPid &&
-        executable === witness.executable &&
-        cwd === witness.cwd &&
-        JSON.stringify(args) === JSON.stringify(witness.arguments));
+      mayBeWitness &&
+      (witness === undefined ||
+        (executable === witness.executable && cwd === witness.cwd));
     const environment = needsEnvironment
       ? reader.read(`/proc/${selected.pid}/environ`)
       : undefined;
@@ -126,6 +134,22 @@ export function sample(
   } catch (error) {
     if (absent(error)) {
       return undefined;
+    }
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    // A process already ruled out by owner identity/argv is not a witness.
+    // Keep its PID/start and the exact denied procfs operation for settlement.
+    if (witness && !mayBeWitness && (code === "EACCES" || code === "EPERM")) {
+      const partial = {
+        ...selected,
+        observedAt: new Date().toISOString(),
+        executable: null,
+        cwd: null,
+        arguments: args,
+        selectedEnvironment: {},
+        environmentScope: "not-read-non-witness",
+        restricted: { operation, code },
+      } as const;
+      return reader.identity(selected.pid)?.start === selected.start ? partial : undefined;
     }
     throw error;
   }

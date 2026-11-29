@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai'))
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || '["qmd","grepai","local-rag"]') }}
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || '["qmd","grepai","local-rag"]') }}
     env:
       CI: "1"
       DO_NOT_TRACK: "1"
@@ -107,8 +107,8 @@ jobs:
                       f.unlink()
           scoped = sorted(selected)
           evidence = Path(os.environ["RUNNER_TEMP"], "search-evidence")
-          evidence.joinpath("scope.txt").write_text("\\n".join(scoped) + "\\n")
-          evidence.joinpath("scope.sha256").write_text(hashlib.sha256(("\\n".join(scoped) + "\\n").encode()).hexdigest() + "\\n")
+          evidence.joinpath("scope.txt").write_text("\n".join(scoped) + "\n")
+          evidence.joinpath("scope.sha256").write_text(hashlib.sha256(("\n".join(scoped) + "\n").encode()).hexdigest() + "\n")
           print("Frozen Markdown corpus", len(scoped), "files /", len(expected), "gold paths")
           PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"

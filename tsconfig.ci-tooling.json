@@ -28,6 +28,7 @@
     "scripts/packed-release-checks.ts",
     "scripts/packaging-pnpm.ts",
     "scripts/public-docs-quickstart.ts",
+    "scripts/docs-search-benchmark.ts",
     "scripts/sdk-generation-e2e.ts",
     "scripts/packed-sdk-generation.ts",
     "tests/generated-sdk-observation-cases.ts",

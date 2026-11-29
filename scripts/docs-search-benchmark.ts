@@ -1,0 +1,134 @@
+import { spawn } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export type Engine = "qmd-lexical" | "qmd-hybrid" | "grepai" | "local-rag";
+export type Question = Readonly<{ id: string; lang: "en" | "ru"; question: string; gold: readonly string[]; kind: "positive" | "negative-unverified"; status: string }>;
+export type Receipt = Readonly<{ id: string; engine: Engine; status: "ok" | "error"; paths: readonly string[]; elapsedMs: number; error?: string }>;
+function record(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null && !Array.isArray(v); }
+export function decodeQuestions(source: string): Question[] {
+  const seen = new Set<string>();
+  return source.split(/\r?\n/u).filter(Boolean).map(line => {
+    const v: unknown = JSON.parse(line);
+    if (!record(v) || typeof v.id !== "string" || !/^[A-Z0-9-]+$/u.test(v.id)
+      || (v.lang !== "en" && v.lang !== "ru") || typeof v.question !== "string"
+      || v.question.length < 5 || v.question.length > 500
+      || !Array.isArray(v.gold) || !v.gold.every((x: unknown) => typeof x === "string")
+      || (v.kind !== "positive" && v.kind !== "negative-unverified") || typeof v.status !== "string")
+      throw new Error("Invalid benchmark question");
+    if (seen.has(v.id)) throw new Error("Duplicate benchmark question");
+    seen.add(v.id);
+    if ((v.kind === "positive" && v.gold.length !== 1) ||
+      (v.kind === "negative-unverified" && v.gold.length !== 0))
+      throw new Error("Invalid gold cardinality");
+    return { id: v.id, lang: v.lang, question: v.question,
+      gold: v.gold as string[], kind: v.kind, status: v.status };
+  });
+}
+function normalize(candidate: string, root: string): string {
+  const prefix = "qmd://docs-pilot/";
+  const p = candidate.startsWith(prefix) ? candidate.slice(prefix.length) : candidate;
+  if (p.startsWith("qmd://")) throw new Error("Unknown QMD collection");
+  const absolute = isAbsolute(p) ? resolve(p) : resolve(root, p);
+  const r = relative(root, absolute);
+  if (!r || r === ".." || r.startsWith(".." + sep) || isAbsolute(r)) throw new Error("Foreign path");
+  const file = r.split(sep).join("/");
+  if (!/^[a-z0-9-]+\/docs\/.+\.md$/u.test(file)) throw new Error("Unrecognized Markdown path");
+  return file;
+}
+export function parseResults(engine: Engine, stdout: string, root: string): string[] {
+  const values: unknown = JSON.parse(stdout);
+  if (!Array.isArray(values)) throw new Error("Provider returned non-array");
+  const seen = new Set<string>();
+  for (const result of values) {
+    if (!record(result)) throw new Error("Invalid result");
+    const p = engine.startsWith("qmd") ? result.file : engine === "grepai" ? result.file_path : result.filePath;
+    if (typeof p !== "string") throw new Error("Missing result path");
+    seen.add(normalize(p, root));
+    if (seen.size === 10) break;
+  }
+  return [...seen];
+}
+export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
+  const positive = questions.filter(q => q.kind === "positive");
+  const byId = new Map<string, Receipt>();
+  for (const r of receipts) {
+    if (byId.has(r.id) || !questions.some(q => q.id === r.id)) throw new Error("Duplicate or foreign receipt");
+    if (!Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) throw new Error("Invalid elapsed time");
+    byId.set(r.id, r);
+  }
+  let complete = 0, hits = 0, reciprocal = 0;
+  const latency: number[] = [];
+  for (const q of positive) {
+    const r = byId.get(q.id);
+    if (!r || r.status !== "ok") continue;
+    complete++; latency.push(r.elapsedMs);
+    const rank = r.paths.indexOf(q.gold[0]!);
+    if (rank >= 0 && rank < 5) hits++;
+    if (rank >= 0 && rank < 10) reciprocal += 1 / (rank + 1);
+  }
+  const percentile = (p: number) => latency.length
+    ? [...latency].sort((a,b) => a-b)[Math.ceil(p * latency.length) - 1] ?? null : null;
+  const full = complete === positive.length && receipts.length === questions.length;
+  return {
+    status: full ? "complete" : "incomplete",
+    positiveTotal: positive.length, positiveComplete: complete,
+    negativeUnadjudicated: questions.length - positive.length,
+    recallAt5: full ? hits / positive.length : null,
+    mrrAt10: full ? reciprocal / positive.length : null,
+    p50QueryMs: percentile(0.5), p95QueryMs: percentile(0.95),
+    caveat: "Exact candidate path retrieval, not human-adjudicated relevance or factual correctness."
+  };
+}
+export function commandFor(engine: Engine, query: string): { name: string; args: string[] } {
+  if (engine === "qmd-lexical") return { name: "qmd", args: ["search", query, "--format", "json", "--full-path", "-n", "10"] };
+  if (engine === "qmd-hybrid") return { name: "qmd", args: ["query", query, "--format", "json", "--full-path", "-n", "10", "--no-rerank"] };
+  if (engine === "grepai") return { name: "grepai", args: ["search", query, "--json", "--compact", "--limit", "10"] };
+  return { name: "mcp-local-rag", args: ["query", query] };
+}
+async function execute(name: string, args: readonly string[], cwd: string): Promise<{ out: string; err: string; code: number; ms: number }> {
+  const t = performance.now(), child = spawn(name, args, { cwd, shell: false, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1" } });
+  let out = "", err = "";
+  const timeout = setTimeout(() => child.kill("SIGKILL"), 90_000);
+  child.stdout.on("data", (part: Buffer) => { out += part.toString("utf8"); if (out.length > 2_000_000) child.kill("SIGKILL"); });
+  child.stderr.on("data", (part: Buffer) => { err += part.toString("utf8"); if (err.length > 2_000_000) child.kill("SIGKILL"); });
+  const code = await new Promise<number>(done => { child.once("error", () => done(127)); child.once("close", c => done(c ?? 1)); });
+  clearTimeout(timeout);
+  return { out, err, code, ms: Math.round(performance.now() - t) };
+}
+async function main() {
+  const [mode, arg1, arg2, arg3, arg4] = process.argv.slice(2);
+  if (mode === "run") {
+    const engines: readonly string[] = ["qmd-lexical", "qmd-hybrid", "grepai", "local-rag"];
+    if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4) throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT");
+    const engine = arg1 as Engine, root = resolve(arg2);
+    const questions = decodeQuestions(await readFile(arg3, "utf8"));
+    const receipts: Receipt[] = [];
+    for (const q of questions) {
+      const { name, args } = commandFor(engine, q.question);
+      const result = await execute(name, args, root);
+      try {
+        if (result.code !== 0) throw new Error("Exit " + result.code);
+        receipts.push({ id: q.id, engine, status: "ok", paths: parseResults(engine, result.out, root), elapsedMs: result.ms });
+      } catch (e) {
+        receipts.push({ id: q.id, engine, status: "error", paths: [], elapsedMs: result.ms, error: String(e).slice(0, 180) + " " + result.err.slice(-140) });
+      }
+      if (receipts.length % 10 === 0) console.error(engine, receipts.length, "/", questions.length);
+    }
+    await writeFile(arg4, receipts.map(r => JSON.stringify(r)).join("\n") + "\n");
+    const result = evaluate(questions, receipts);
+    console.log(JSON.stringify({ engine, ...result }, null, 2));
+    process.exitCode = result.status === "complete" ? 0 : 2;
+  } else if (mode === "evaluate") {
+    if (!arg1 || !arg2) throw new Error("Usage: evaluate QUESTIONS RECEIPTS");
+    const questions = decodeQuestions(await readFile(arg1, "utf8"));
+    const receipts = (await readFile(arg2, "utf8")).split(/\r?\n/u).filter(Boolean).map(line => JSON.parse(line) as Receipt);
+    const result = evaluate(questions, receipts);
+    console.log(JSON.stringify(result, null, 2));
+    process.exitCode = result.status === "complete" ? 0 : 2;
+  } else throw new Error("Expected run or evaluate");
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main().catch(e => { console.error(String(e)); process.exitCode = 2; });
+}

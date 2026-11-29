@@ -13,6 +13,7 @@
     "source-inline-types.test.ts",
     "package-export-matcher.test.ts",
     "public-docs-documented.test.ts",
+    "docs-search-benchmark.test.ts",
     "sdk-json-record.test.ts",
     "architecture-baseline-replacement.test.ts",
     "findings-baseline-write-safety.test.ts",

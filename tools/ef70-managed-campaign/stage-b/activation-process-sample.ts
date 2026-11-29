@@ -158,12 +158,14 @@ function isPotentialInstaller(
   cwd: string,
   expected: InstallerProcessSelection,
 ): boolean {
-  return process.ppid === expected.controllerPid &&
+  return (
+    process.ppid === expected.controllerPid &&
     process.pgid === expected.controllerPid &&
     process.session === expected.controllerPid &&
     executable === expected.executable &&
     cwd === expected.cwd &&
-    JSON.stringify(argv) === JSON.stringify(expected.arguments);
+    JSON.stringify(argv) === JSON.stringify(expected.arguments)
+  );
 }
 
 class ProcessSampling {
@@ -309,7 +311,8 @@ class ProcessSampling {
       return undefined;
     }
     const cwdPath = path(cwd, "cwd");
-    const eligible = installer === undefined ||
+    const eligible =
+      installer === undefined ||
       isPotentialInstaller(before, args, executablePath, cwdPath, installer);
     // Every original PID/start remains bound to settlement, including an
     // excluded non-witness. Exact installer access failures stay fatal.
@@ -318,8 +321,8 @@ class ProcessSampling {
       return undefined;
     }
     this.phase = "pass-" + pass + "-environment-parse";
-    const selectedEnvironment = originalEnvironment ??
-      (environment === undefined ? {} : environmentFrom(environment));
+    const selectedEnvironment =
+      originalEnvironment ?? (environment === undefined ? {} : environmentFrom(environment));
     this.phase = "pass-" + pass + "-fields-parse";
     return {
       executable: executablePath,

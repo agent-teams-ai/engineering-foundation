@@ -356,8 +356,13 @@ test("EF70 validates native proc PID paths and rejects oversized links", () => {
 });
 
 function installerProbe() {
-  const state = { argv: knownArguments as readonly string[], exe: "/node26", cwd: "/consumer",
-    denyEnvironment: false, drift: false };
+  const state = {
+    argv: knownArguments as readonly string[],
+    exe: "/node26",
+    cwd: "/consumer",
+    denyEnvironment: false,
+    drift: false,
+  };
   const counts = { cmdline: 0, environ: 0 };
   const records: SamplingObservation[] = [];
   const reader: ProcReader = {
@@ -388,17 +393,37 @@ function installerProbe() {
       }
       counts.environ += 1;
       if (state.denyEnvironment) {
-        throw new ProcLookupError(pid, field, Object.assign(new Error("Access denied"), { code: "EACCES" }));
+        throw new ProcLookupError(
+          pid,
+          field,
+          Object.assign(new Error("Access denied"), { code: "EACCES" }),
+        );
       }
-      return Buffer.from("pnpm_config_store_dir=/empty\0COREPACK_HOME=/corepack-home\0COREPACK_ENABLE_NETWORK=0\0");
+      return Buffer.from(
+        "pnpm_config_store_dir=/empty\0COREPACK_HOME=/corepack-home\0COREPACK_ENABLE_NETWORK=0\0",
+      );
     },
   };
   const installer: InstallerProcessSelection = {
-    controllerPid: selected.ppid, executable: "/node26", cwd: "/consumer", arguments: knownArguments,
+    controllerPid: selected.ppid,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: knownArguments,
   };
   return {
-    state, counts, records, installer,
-    run: (expected = installer) => sample(selected, (value) => { records.push(value); }, reader, expected),
+    state,
+    counts,
+    records,
+    installer,
+    run: (expected = installer) =>
+      sample(
+        selected,
+        (value) => {
+          records.push(value);
+        },
+        reader,
+        expected,
+      ),
   };
 }
 

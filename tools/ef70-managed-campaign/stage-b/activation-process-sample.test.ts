@@ -9,10 +9,7 @@ import {
   type ProcReader,
   type ProcessIdentity,
 } from "./activation-proc-io.ts";
-import {
-  sample,
-  type SamplingObservation,
-} from "./activation-process-sample.ts";
+import { sample, type SamplingObservation } from "./activation-process-sample.ts";
 
 const selected: ProcessIdentity = {
   pid: 7247,
@@ -83,9 +80,11 @@ function fixture() {
     counts,
     records,
     reader,
-    run: (retain = (value: SamplingObservation) => {
-      records.push(structuredClone(value));
-    }) => sample(selected, retain, reader),
+    run: (
+      retain = (value: SamplingObservation) => {
+        records.push(structuredClone(value));
+      },
+    ) => sample(selected, retain, reader),
   };
 }
 
@@ -479,4 +478,3 @@ test("EF70 accepts optional environment terminal NUL and rejects duplicate selec
     }
   }
 });
-

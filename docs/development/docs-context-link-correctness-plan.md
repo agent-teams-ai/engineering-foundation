@@ -193,3 +193,52 @@ an uncovered risk. No local npm publication or production-key substitution.
 
 Completion requires both the accepted batch delivery and this scoped published
 correction, with actual evidence for each stage and honest limits on wider claims.
+
+## Qualification addendum: Windows containment test
+
+The first complete native run for implementation head
+`a6b210ac713416752ae56d75ef8fa4f86ff631fa`,
+[CI 46210256770](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46210256770),
+reported a `ProcessTimeoutError` in the existing
+`contains descendants of a non-Node Windows command` test, in
+`tests/local-mode-process-runner.test.mjs`. Its source is identical to the base,
+and the earlier implementation run passed it. The observed failure proves that
+the request deadline was exceeded; it does not establish OS load or a defect
+in process containment. Installed Docs SDK qualification passed on all three
+native platforms.
+
+This is a successful-execution and containment test, not a five-second deadline
+contract. It hardcodes `timeoutMs: 5_000`, while the same file already supplies
+the Windows `PROCESS_DEADLINE_MS = 45_000`. The managed adapter starts the
+request deadline before spawning its Windows wrapper, so launcher startup is
+included. Reuse that existing constant only for this failed test.
+
+The correction is one test line. Preserve successful `await execution`, PID
+capture, the 30-second readiness bound, the three-second post-execution liveness
+check, the 65-second outer test timeout, the bounded `ping -n 60` descendant
+and forced cleanup in `finally`. A timeout remains a rejection and cannot turn
+into a passing result. The request timer includes launch and clears after
+successful process-exit observation; final settlement may include bounded
+cleanup/capture. The 45-second request and three-second exit check retain nominal
+margin against the usual approximately 59 seconds for 60 loopback pings,
+not an absolute wall-clock guarantee. The [ping argument](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ping)
+is a request count, not a duration contract.
+
+An unchanged rerun would leave the tight fixture deadline in place. A launcher
+redesign would broaden production scope without evidence for it. Both are
+excluded from this correction. Do not alter adjacent tests, runtime deadlines,
+CI timeouts, inventories, assertions, skip conditions, dependencies or gates.
+The existing JavaScript file receives narrow maintenance, not a rewrite.
+This test-only correction needs no additional package changeset.
+
+Commit this reviewed addendum before the test edit. Then make the one-line
+correction, obtain independent exact-head review and require the full native
+matrix on the corrected final head/base. Keep all existing source/release and
+actual npm acceptance criteria. The failed old run stays failed evidence;
+completed jobs from another revision cannot qualify the correction.
+
+Review before implementation: root self-review confirmed the narrow scope and
+unchanged failure propagation. The independent scope/architecture reviewer
+APPROVED this one-line plan against source `a6b210ac`; the qualification reviewer
+separately checked the pinned executor and clarified the cleanup/timing limit
+above. No production change or additional fixture change was justified.

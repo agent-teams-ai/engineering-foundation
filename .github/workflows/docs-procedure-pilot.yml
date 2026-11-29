@@ -40,13 +40,25 @@ jobs:
             --test "^docs-runtime-preflight$" \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --dry-run > "${RUNNER_TEMP}/docs-procedure-resolved.json"
-          echo "Doc Detective resolved test plan (review-only, no secrets):"
-          sed -n "1,160p" "$RUNNER_TEMP/docs-procedure-resolved.json"
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
-            const plan = readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8");
-            if (!plan.includes("docs-runtime-preflight") || (plan.match(/"runCode"/g) || []).length !== 2 || /"runShell"|"goTo"|"checkLink"|"click"|"type"|"screenshot"|"httpRequest"/.test(plan)) {
-              throw new Error("Expected exactly two Bash runCode steps from source fences and no unrelated actions");
+            const source = "docs/reference/optional-docs-runtime-preflight.md";
+            const plan = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8"));
+            const specs = plan.specs;
+            const tests = Array.isArray(specs) ? specs.flatMap((spec) => spec.tests ?? []) : [];
+            const test = tests.length === 1 && tests[0].testId === "docs-runtime-preflight" ? tests[0] : null;
+            const contexts = test?.contexts;
+            const steps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
+            const expected = [...readFileSync(source, "utf8").matchAll(/```bash\\r?\\n([\\s\\S]*?)\\r?\\n```/g)].map((match) => match[1].trim());
+            const actual = Array.isArray(steps) ? steps.map((step) =>
+              step.runCode && typeof step.runCode === "object" && step.runCode.language === "bash"
+                ? String(step.runCode.code).trim()
+                : null
+            ) : null;
+            console.log(JSON.stringify({ selectedTests: tests.map((entry) => entry.testId), expectedSteps: expected.length, actualSteps: actual?.length }, null, 2));
+            if (actual === null || actual.length !== 2 || expected.length !== 2 ||
+                actual.some((value, index) => value === null || value !== expected[index])) {
+              throw new Error("Doc Detective must select exactly the original two Bash code fences and no other actions");
             }
           '
       - name: Execute the same explicitly reviewed documentation

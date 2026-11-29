@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: a29a344dbf7f09ae75d78c5bb03524a23fa0193c
+          ref: c7f27e2bc046960f994c92044c41bad36c74c301
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -19,7 +19,7 @@ jobs:
       - name: Assert exact candidate source and physical runtime
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "a29a344dbf7f09ae75d78c5bb03524a23fa0193c"
+          test "$(git rev-parse HEAD)" = "c7f27e2bc046960f994c92044c41bad36c74c301"
           test "$(node --version)" = "v26.12.1"
       - name: Execute original focused procfs, evidence and activation tests
         run: |
@@ -49,6 +49,10 @@ jobs:
           set -Eeuo pipefail
           bun tools/dev.mts build
           node packages/stack-toolchain/dist/cli.js fix -- \
+            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts
+          git diff --exit-code -- \
             tools/ef70-managed-campaign/stage-b/activation-failure.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts

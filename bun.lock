@@ -11,6 +11,7 @@
         "@modelcontextprotocol/server": "catalog:",
         "@openai/codex": "catalog:",
         "@types/node": "catalog:",
+        "@types/semver": "catalog:",
         "@typescript-eslint/scope-manager": "catalog:",
         "ajv": "catalog:",
         "c8": "catalog:",
@@ -195,6 +196,7 @@
     "@openai/codex": "0.146.0",
     "@types/node": "24.13.3",
     "@types/proper-lockfile": "4.1.4",
+    "@types/semver": "7.8.0",
     "@typescript-eslint/scope-manager": "8.73.0",
     "@typescript-eslint/visitor-keys": "8.73.0",
     "ajv": "8.20.0",
@@ -711,6 +713,8 @@
     "@types/proper-lockfile": ["@types/proper-lockfile@4.1.4", "", { "dependencies": { "@types/retry": "0.12.5" } }, "sha512-uo2ABllncSqg9F1D4nugVl9v93RmjxF6LJzQLMLDdPaXCUIDPeOJ21Gbqi43xNKzBi/WQ0Q0dICqufzQbMjipQ=="],
 
     "@types/retry": ["@types/retry@0.12.5", "", {}, "sha512-3xSjTp3v03X/lSQLkczaN9UIEwJMoMCA1+Nb5HfbJEQWogdeQIyVtTvxPXDQjZ5zws8rFQfVfRdz03ARihPJgw=="],
+
+    "@types/semver": ["@types/semver@7.8.0", "", {}, "sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ=="],
 
     "@types/unist": ["@types/unist@3.0.3", "", {}, "sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q=="],
 

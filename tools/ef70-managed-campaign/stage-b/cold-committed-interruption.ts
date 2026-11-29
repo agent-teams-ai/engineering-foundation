@@ -6,6 +6,7 @@ import {
   type ProcessIdentity,
 } from "./cold-process-observation.ts";
 import { spawn } from "node:child_process";
+import { committedSourceImagesPresent } from "./cold-committed-images.ts";
 import { observationChildEnvironment } from "../owned-root.ts";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -108,19 +109,7 @@ const restoredImages = originalOperations.map((entry) => {
   };
 });
 const sourceImagesPresent = (): boolean =>
-  restoredImages.every((entry) => {
-    try {
-      return (
-        bytes(join(c.consumer, entry.path)).equals(entry.bytes) &&
-        image(c.consumer, entry.path).mode === entry.mode
-      );
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-        return false;
-      }
-      throw error;
-    }
-  });
+  committedSourceImagesPresent(c.consumer, restoredImages);
 if (sourceImagesPresent()) {
   throw new Error(
     "The selected target is already restored; no fresh inverse interruption is possible.",

@@ -156,6 +156,7 @@ jobs:
             tools/ef70-managed-campaign/stage-b/activation-process-evidence.ts \
             tools/ef70-managed-campaign/stage-b/activation-process-evidence.test.ts \
             tools/ef70-managed-campaign/stage-b/cold-committed-interruption.ts \
+            tools/ef70-managed-campaign/stage-b/cold-committed-images.ts \
             tools/ef70-managed-campaign/stage-b/cold-interruption.ts \
             tools/ef70-managed-campaign/stage-b/cold-process-observation.ts \
             tools/ef70-managed-campaign/stage-b/context.ts \

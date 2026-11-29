@@ -218,6 +218,10 @@ export function succeeded(result: PnpmResult): void {
   assert.equal(result.status, 0, result.stdout + result.stderr);
 }
 
+function hookSource(marker: string): string {
+  return `require("node:fs").appendFileSync(${JSON.stringify(marker)}, "ran\\n"); module.exports = {};\n`;
+}
+
 /** Test-only dispatch preserves real pnpm execution; it never supplies a version observation. */
 export async function runtimeProbeFixture(context: TestContext) {
   const entry = await pnpmEntry();
@@ -226,15 +230,13 @@ export async function runtimeProbeFixture(context: TestContext) {
   const project = join(root, "project");
   await Promise.all([mkdir(project), mkdir(join(root, "home"))]);
   const markers = [join(root, "LOCAL_HOOK_RAN"), join(root, "GLOBAL_HOOK_RAN")];
-  const hook = (marker: string) =>
-    `require("node:fs").appendFileSync(${JSON.stringify(marker)}, "ran\\n"); module.exports = {};\n`;
   const dispatcher = join(root, "TEST-corepack-dispatch.mjs");
   const globalHook = join(root, "global-pnpmfile.cjs");
   const inputs = new Map([
     [join(project, "package.json"), '{"private":true,"packageManager":"pnpm@11.24.0"}\n'],
     [join(project, "pnpm-workspace.yaml"), "packages: []\nignorePnpmfile: false\n"],
-    [join(project, ".pnpmfile.cjs"), hook(markers[0]!)],
-    [globalHook, hook(markers[1]!)],
+    [join(project, ".pnpmfile.cjs"), hookSource(markers[0]!)],
+    [globalHook, hookSource(markers[1]!)],
     [
       dispatcher,
       `import assert from "node:assert/strict";\nassert.equal(process.argv[2], "pnpm");\nprocess.argv.splice(1, 2, ${JSON.stringify(entry)});\nawait import(${JSON.stringify(pathToFileURL(entry).href)});\n`,

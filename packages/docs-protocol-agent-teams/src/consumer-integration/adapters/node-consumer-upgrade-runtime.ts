@@ -120,20 +120,14 @@ export async function managedUpgradeRuntime(
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
     );
   }
-  const managerProbe = await run(
-    "corepack",
-    ["pnpm", "--version"],
-    root,
-    [0],
-    {
-      ...childEnvironment,
-      // pnpm's version fast path drops CLI ignore flags. Both supported env
-      // spellings must forbid local/global hooks despite ambient false values.
-      pnpm_config_ignore_pnpmfile: "true",
-      PNPM_CONFIG_IGNORE_PNPMFILE: "true",
-      ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
-    },
-  );
+  const managerProbe = await run("corepack", ["pnpm", "--version"], root, [0], {
+    ...childEnvironment,
+    // pnpm's version fast path drops CLI ignore flags. Both supported env
+    // spellings must forbid local/global hooks despite ambient false values.
+    pnpm_config_ignore_pnpmfile: "true",
+    PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+    ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
+  });
   if (managerProbe.stdout.trim() !== pin[1]) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",

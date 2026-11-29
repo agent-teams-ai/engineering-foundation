@@ -52,7 +52,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
-            --no-auto-update \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --allow-unsafe --plain
       - name: Assert no browser runtime was downloaded

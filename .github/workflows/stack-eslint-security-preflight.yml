@@ -122,6 +122,7 @@ jobs:
       - name: Provision the pinned native API verifier
         run: npm install --global npm@11.19.0 --ignore-scripts
       - name: Check the complete committed source delta
+        id: changed
         run: bun tools/dev.mts check:changed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -141,6 +142,19 @@ jobs:
           git diff --exit-code --no-ext-diff --no-textconv HEAD --
           test -z "$(git ls-files --others --exclude-standard)"
           git rev-parse HEAD 'HEAD^{tree}' > "$STACK_SECURITY_EVIDENCE/qualified-source.txt"
+      - name: Retain the original changed-check diagnostic output
+        if: ${{ always() && (steps.changed.outcome == 'success' || steps.changed.outcome == 'failure') }}
+        run: |
+          shopt -s nullglob
+          logs=(.worker-tmp/check-changed-*.log)
+          test "${#logs[@]}" -gt 0
+          for log in "${logs[@]}"; do
+            test -f "$log"
+            test ! -L "$log"
+            test "$(stat --format=%s -- "$log")" -le 1048576
+            cp -- "$log" "$STACK_SECURITY_EVIDENCE/"
+            cat -- "$log"
+          done
       - name: Retain the original preparation evidence
         if: ${{ always() && steps.identity.outcome == 'success' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -154,5 +168,6 @@ jobs:
             ${{ env.STACK_SECURITY_EVIDENCE }}/generated.git-blobs
             ${{ env.STACK_SECURITY_EVIDENCE }}/working-tree.txt
             ${{ env.STACK_SECURITY_EVIDENCE }}/qualified-source.txt
+            ${{ env.STACK_SECURITY_EVIDENCE }}/check-changed-*.log
           if-no-files-found: error
           retention-days: 30

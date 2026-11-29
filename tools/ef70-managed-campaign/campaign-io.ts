@@ -113,6 +113,7 @@ export function executeCommand(request: RecordedCommand): CommandResult {
   const actualEnvironment = { ...environment };
   if (!observer) {
     for (const key of [
+      "EF70_HOSTED_CWD_READLINK",
       "EF70_GITHUB_READ_TOKEN",
       "EF_CAMPAIGN_GITHUB_TOKEN",
       "GITHUB_TOKEN",

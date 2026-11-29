@@ -12,6 +12,7 @@ import {
 } from "../dist/consumer-integration/adapters/node-managed-restoration.js";
 import { restoreCommittedManagedConsumer } from "../dist/consumer-integration/adapters/node-managed-committed-restoration.js";
 import {
+  assertRetainedImages,
   fixtureGit as git,
   retainedFixture,
   retainedSourceNodePins,
@@ -41,6 +42,7 @@ async function published(t: TestContext, sourceNodePin: RetainedSourceNodePin) {
   const result = await forward;
   assert.equal(result.outcome, "upgraded");
   assert.ok(result.receipt);
+  await assertRetainedImages(f, true);
   assert.equal(
     result.receipt.operations.some(({ path }) => path === ".node-version"),
     sourceNodePin !== "26.12.1\n",

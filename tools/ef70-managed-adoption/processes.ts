@@ -4,6 +4,7 @@ import { join, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { row, type Row } from "../ef70-managed-campaign/campaign-io.ts";
 import { resolveInstalledPublicKernel } from "../ef70-managed-campaign/installed-public-kernel.ts";
+import { hostedCwd, type HostedCwdObservation } from "../ef70-managed-campaign/hosted-cwd.ts";
 import { AdoptionEvidence, errorObservation, invoke } from "./evidence.ts";
 import { bytes, localEvidenceInventory, rootIdentity, sha256, text } from "./files.ts";
 
@@ -12,6 +13,37 @@ export interface ProcessIdentity {
   readonly ppid: number;
   readonly state: string;
   readonly start: string;
+}
+type CwdReadResult = Pick<HostedCwdObservation, "outcome" | "cwd">;
+export interface ProcessReader {
+  readonly effectiveUid: number;
+  names(): readonly string[];
+  uid(pid: number): number;
+  identity(pid: number): ProcessIdentity | undefined;
+  realpathCwd(pid: number): string;
+  readlinkCwd(pid: number): string;
+  hostedCwd?(pid: number): CwdReadResult;
+}
+interface CwdReadFailure {
+  readonly process: ProcessIdentity;
+  readonly observedDirectoryUid: number;
+  readonly operation: "realpath" | "readlink";
+  readonly code: "ENOENT" | "ESRCH" | "EACCES" | "EPERM";
+}
+interface HostedProcessObservation {
+  readonly process: ProcessIdentity;
+  readonly observedDirectoryUid: number;
+  readonly before: ProcessIdentity | null;
+  readonly beforeUid: number | null;
+  readonly after?: ProcessIdentity | null;
+  readonly afterUid?: number | null;
+  readonly result?: CwdReadResult;
+  readonly accepted: boolean;
+}
+interface CwdObservations {
+  readonly unknown: Row[];
+  readonly failures: CwdReadFailure[];
+  readonly hostedReads: HostedProcessObservation[];
 }
 function absent(error: unknown): boolean {
   return (
@@ -36,53 +68,199 @@ export function processIdentity(pid: number): ProcessIdentity | undefined {
     throw error;
   }
 }
-function observedCwd(observed: ProcessIdentity): string | undefined {
+const nativeProcesses: ProcessReader = {
+  get effectiveUid() {
+    const uid = process.geteuid?.();
+    assert(uid !== undefined, "Effective process user must be observable");
+    return uid;
+  },
+  names: () => readdirSync("/proc"),
+  uid: (pid) => lstatSync("/proc/" + pid).uid,
+  identity: processIdentity,
+  realpathCwd: (pid) => realpathSync("/proc/" + pid + "/cwd"),
+  readlinkCwd: (pid) => readlinkSync("/proc/" + pid + "/cwd"),
+  hostedCwd,
+};
+function cwdFailure(
+  error: unknown,
+  observed: ProcessIdentity,
+  observedDirectoryUid: number,
+  operation: CwdReadFailure["operation"],
+  failures: CwdReadFailure[],
+): CwdReadFailure["code"] {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  if (code !== "ENOENT" && code !== "ESRCH" && code !== "EACCES" && code !== "EPERM") {
+    throw error;
+  }
+  failures.push({ process: observed, observedDirectoryUid, operation, code });
+  return code;
+}
+function matchesLiveProcess(
+  expected: ProcessIdentity,
+  current: ProcessIdentity | null,
+  expectedUid: number,
+  currentUid: number | null,
+): boolean {
+  return (
+    current?.pid === expected.pid &&
+    current.start === expected.start &&
+    current.state !== "Z" &&
+    currentUid === expectedUid
+  );
+}
+function retainUnknown(current: ProcessIdentity | null, observations: CwdObservations): void {
+  if (current !== null && current.state !== "Z") {
+    observations.unknown.push({
+      pid: current.pid,
+      process: current,
+      error: {
+        name: "Error",
+        message: "A live cwd observation has no stable UID/PID/start binding",
+      },
+    });
+  }
+}
+function currentCwdIsBound(
+  observed: ProcessIdentity,
+  observedDirectoryUid: number,
+  observations: CwdObservations,
+  reader: ProcessReader,
+): boolean {
+  const current = reader.identity(observed.pid) ?? null;
+  const currentUid = current === null ? null : reader.uid(observed.pid);
+  if (matchesLiveProcess(observed, current, observedDirectoryUid, currentUid)) {
+    return true;
+  }
+  retainUnknown(current, observations);
+  return false;
+}
+function hostedProcessCwd(
+  observed: ProcessIdentity,
+  observedDirectoryUid: number,
+  observations: CwdObservations,
+  reader: ProcessReader,
+): string | undefined {
+  const pid = observed.pid;
+  const before = reader.identity(pid) ?? null;
+  const beforeUid = before === null ? null : reader.uid(pid);
+  if (!matchesLiveProcess(observed, before, observedDirectoryUid, beforeUid)) {
+    observations.hostedReads.push({
+      process: observed,
+      observedDirectoryUid,
+      before,
+      beforeUid,
+      accepted: false,
+    });
+    retainUnknown(before, observations);
+    return undefined;
+  }
+  assert(reader.hostedCwd !== undefined);
+  const result = reader.hostedCwd(pid);
+  const after = reader.identity(pid) ?? null;
+  const afterUid = after === null ? null : reader.uid(pid);
+  const accepted =
+    matchesLiveProcess(observed, after, observedDirectoryUid, afterUid) &&
+    result.outcome === "observed" &&
+    typeof result.cwd === "string";
+  observations.hostedReads.push({
+    process: observed,
+    observedDirectoryUid,
+    before,
+    beforeUid,
+    after,
+    afterUid,
+    result,
+    accepted,
+  });
+  if (accepted) {
+    return result.cwd;
+  }
+  retainUnknown(after, observations);
+  return undefined;
+}
+function permissionFailure(code: CwdReadFailure["code"]): boolean {
+  return code === "EACCES" || code === "EPERM";
+}
+function observedCwd(
+  observed: ProcessIdentity,
+  observedDirectoryUid: number,
+  observations: CwdObservations,
+  reader: ProcessReader,
+): string | undefined {
+  let realpathCode: CwdReadFailure["code"];
   try {
-    return realpathSync("/proc/" + observed.pid + "/cwd");
+    return reader.realpathCwd(observed.pid);
   } catch (error) {
-    if (!absent(error)) {
-      throw error;
-    }
+    realpathCode = cwdFailure(
+      error,
+      observed,
+      observedDirectoryUid,
+      "realpath",
+      observations.failures,
+    );
   }
   try {
-    return readlinkSync("/proc/" + observed.pid + "/cwd");
+    return reader.readlinkCwd(observed.pid);
   } catch (error) {
-    if (!absent(error)) {
-      throw error;
+    const readlinkCode = cwdFailure(
+      error,
+      observed,
+      observedDirectoryUid,
+      "readlink",
+      observations.failures,
+    );
+    if (
+      permissionFailure(realpathCode) &&
+      permissionFailure(readlinkCode) &&
+      reader.hostedCwd !== undefined
+    ) {
+      return hostedProcessCwd(observed, observedDirectoryUid, observations, reader);
     }
-    const current = processIdentity(observed.pid);
+    const current = reader.identity(observed.pid);
     assert(
       current?.start !== observed.start || current.state === "Z",
       "A live owned-user cwd is unobservable",
     );
+    retainUnknown(current ?? null, observations);
     return undefined;
   }
 }
-export function processCensus(roots: readonly string[], prior: readonly ProcessIdentity[] = []) {
+export function processCensus(
+  roots: readonly string[],
+  prior: readonly ProcessIdentity[] = [],
+  reader: ProcessReader = nativeProcesses,
+) {
   const rechecked = prior.map((previous) => ({
     previous,
-    current: processIdentity(previous.pid) ?? null,
+    current: reader.identity(previous.pid) ?? null,
   }));
   const livePrior = rechecked.filter(({ previous, current }) => current?.start === previous.start);
   const ownedCwd: Row[] = [],
     foreignUid: Row[] = [],
     unknown: Row[] = [];
-  const names = readdirSync("/proc").filter((name) => /^[1-9][0-9]*$/u.test(name));
+  const cwdReadFailures: CwdReadFailure[] = [];
+  const hostedCwdReads: HostedProcessObservation[] = [];
+  const observations: CwdObservations = {
+    unknown,
+    failures: cwdReadFailures,
+    hostedReads: hostedCwdReads,
+  };
+  const names = reader.names().filter((name) => /^[1-9][0-9]*$/u.test(name));
   assert(names.length <= 8192);
   for (const name of names) {
     const pid = Number(name);
     try {
-      const stat = lstatSync("/proc/" + name),
-        observed = processIdentity(pid);
+      const uid = reader.uid(pid),
+        observed = reader.identity(pid);
       if (observed === undefined) {
         continue;
       }
-      if (stat.uid !== process.geteuid?.()) {
-        foreignUid.push({ pid, uid: stat.uid });
+      if (uid !== reader.effectiveUid) {
+        foreignUid.push({ pid, uid });
         continue;
       }
-      const cwd = observedCwd(observed);
-      if (cwd === undefined || processIdentity(pid)?.start !== observed.start) {
+      const cwd = observedCwd(observed, uid, observations, reader);
+      if (cwd === undefined || !currentCwdIsBound(observed, uid, observations, reader)) {
         continue;
       }
       if (
@@ -106,6 +284,8 @@ export function processCensus(roots: readonly string[], prior: readonly ProcessI
     ownedCwd,
     foreignUid,
     unknown,
+    cwdReadFailures,
+    hostedCwdReads,
     scope:
       "Previously attributed PID/start identities plus current effective-user cwd census; not complete host/process-tree visibility.",
   };

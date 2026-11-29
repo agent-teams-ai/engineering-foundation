@@ -27,7 +27,7 @@ every new TypeScript source and test. Source feedback is not consumer admission.
 
 F comes only from the real EF push `github.sha`.
 C and the target cohort come from the admitted original artifact. The artifact
-must bind the published H2 source `3ba06019e92aa2a5e1f3a1b823ac6b73ad92267a`,
+must bind the published H2 source `23806f22ae9b1302578aedb7da9b7280f202894e`,
 its actual successful preflight, the actual EF run/attempt and complete job/step
 census. Unknown future identities are not synthesized.
 
@@ -94,6 +94,24 @@ offline C fixture. HEAD/tree remain F. Original P/completion/receipt bytes remai
 unchanged. Actual PID/start, closed streams, source images, public idle state and
 retained runtime debt are captured. Unknown custody stops without retry,
 rollback, guard removal, backup deletion or a full-host process-tree claim.
+
+## Hosted cwd observation
+
+Both jobs explicitly opt into the shared `EF70_HOSTED_CWD_READLINK=1` observer.
+After both ordinary cwd reads are denied, it may invoke only the fixed OS
+sudo/timeout/readlink command to observe a same-UID process's kernel cwd metadata.
+The shared helper restricts the hosted repository/ref, canonical root-owned
+binaries, token-free command environment and captured streams. The census binds
+the observation to the same UID, PID and start identity before, after and at final
+classification. The capability flag is removed from product and installation
+child environments.
+
+A refused, unavailable, malformed or changing observation retains live unknown
+custody. There is no PID, process-group or age exemption, and all existing
+settlement barriers remain required. The command and stream bounds do not prove a
+hard wall-clock deadline or descendant cleanup. The existing early adoption gate
+runs the shared process and hosted observer regressions before the complete
+changed-source checks; ordinary preflight success remains source feedback only.
 
 ## Final caller and result boundary
 

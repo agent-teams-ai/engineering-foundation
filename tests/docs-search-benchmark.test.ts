@@ -9,7 +9,9 @@ import {
   parseResults,
 } from "../scripts/docs-search-benchmark.ts";
 const corpus = resolve("/tmp/search-benchmark-corpus");
-const scope = decodeScope("engineering-foundation/docs/architecture/document-authoring-protocol.md");
+const scope = decodeScope(
+  "engineering-foundation/docs/architecture/document-authoring-protocol.md",
+);
 const fixture = [
   JSON.stringify({
     id: "EF01-en",

@@ -117,11 +117,12 @@ export function parseResults(
     if (!record(result)) {
       throw new Error("Invalid result");
     }
-    const p = engine.startsWith("qmd") || engine === "rg-exact"
-      ? result.file
-      : engine === "grepai"
-        ? result.file_path
-        : result.filePath;
+    const p =
+      engine.startsWith("qmd") || engine === "rg-exact"
+        ? result.file
+        : engine === "grepai"
+          ? result.file_path
+          : result.filePath;
     if (typeof p !== "string") {
       throw new Error("Missing result path");
     }
@@ -251,8 +252,19 @@ export function commandFor(engine: Engine, query: string): { name: string; args:
     return {
       name: "rg",
       args: [
-        "--files-with-matches", "--null", "--fixed-strings", "--ignore-case",
-        "--no-ignore", "--hidden", "--glob", "*.md", "--sort", "path", "--", query, ".",
+        "--files-with-matches",
+        "--null",
+        "--fixed-strings",
+        "--ignore-case",
+        "--no-ignore",
+        "--hidden",
+        "--glob",
+        "*.md",
+        "--sort",
+        "path",
+        "--",
+        query,
+        ".",
       ],
     };
   }
@@ -322,6 +334,9 @@ async function execute(
   clearTimeout(timeout);
   return { out, err, code, ms: Math.round(performance.now() - t) };
 }
+function successfulExit(engine: Engine, code: number, out: string): boolean {
+  return code === 0 || (engine === "rg-exact" && code === 1 && out === "");
+}
 async function main() {
   const [mode, arg1, arg2, arg3, arg4, arg5] = process.argv.slice(2);
   if (mode === "run") {
@@ -338,7 +353,7 @@ async function main() {
       const { name, args } = commandFor(engine, q.question);
       const result = await execute(name, args, root, engine);
       try {
-        if (result.code !== 0 && !(engine === "rg-exact" && result.code === 1 && !result.out)) {
+        if (!successfulExit(engine, result.code, result.out)) {
           throw new Error("Exit " + result.code);
         }
         receipts.push({

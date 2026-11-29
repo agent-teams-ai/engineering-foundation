@@ -59,3 +59,21 @@ document after deletion. No watcher, production runtime, second index
 implementation or user-machine scan is introduced. The probe is bounded
 evidence for those fixtures, not a guarantee of arbitrary concurrent worktree
 freshness. Review retained time/status receipts separately from quality scores.
+
+## Recorded hosted research evidence (2026-11-29)
+
+The pinned 144-document, 76-question comparison at source revision `ca45e789b6cfaee1441be0acfb17e8146edfb901` completed for all three engines ([run 46309392043](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46309392043)). Positive path labels: 36 English and 36 Russian; four negative questions remain unadjudicated. The figures are exact candidate-path retrieval, not factual correctness or a human-adjudicated relevance benchmark.
+
+| Engine | EN Recall@5 | RU Recall@5 | Overall Recall@5 | p50 query (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| grepai (Ollama nomic-embed-text) | 36/36 | 13/36 | 49/72 | 84 |
+| MCP Local RAG | 33/36 | 5/36 | 38/72 | 1057 |
+| QMD typed lex+vec, no rerank | 32/36 | 31/36 | 63/72 | 1536 |
+| QMD BM25 | 5/36 | 0/36 | 5/72 | 98 |
+| ripgrep literal, separate run | 0/36 | 0/36 | 0/72 | 9 |
+
+The separate [literal baseline](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46310161405) used full natural-language queries, not extracted identifiers. It is not evidence against identifier-based search.
+
+The [index lifecycle fixture](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46310427678) passed QMD and MCP Local RAG without a watcher. grepai returned stale indexed text after an immediate edit: its next index command reported zero reindexed files. Retain that failed receipt; do not recommend grepai as a default freshness-safe engine. This fixture does not qualify concurrent index writers, production-scale CPU/RAM, or other languages. A slower edit/refresh or forced reindex is a separate diagnostic, not a replacement for the immediate-edit failure.
+
+Decision: prefer QMD hybrid as the candidate for multilingual search; grepai is an English-first research candidate only until freshness is resolved; MCP Local RAG is an alternative. No automatic provider installation, watcher, or default activation is authorized by these results. Repeat qualification and independent review remain required.

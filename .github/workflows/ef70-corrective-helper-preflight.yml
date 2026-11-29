@@ -28,9 +28,11 @@ jobs:
       GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_HELPER_PARENT: c70c0b1730708eb7523dcbd669cf0de92fccdd18
+      EF70_HELPER_PARENT: bebb9c068d25dfdbfbec6a65ea99c02495d973eb
+      EF70_HELPER_SOURCE: c70c0b1730708eb7523dcbd669cf0de92fccdd18
       EF70_HELPER_BASE: 65fec62e709b3c021a7115d40de7a737a56561b0
       EF70_HELPER_TREE: eee87f6cd8b365f2dc6515dd688cf6ee3dfc1db0
+      EF70_HELPER_PREFLIGHT_TREE: cc10825b06f304118f4386913d8cd7661366c315
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,7 +84,7 @@ jobs:
           selected_cpus="$(python3 -c 'import os; cpus=sorted(os.sched_getaffinity(0)); assert len(cpus)>=2; print(",".join(map(str,cpus[:2])))')"
           printf '%s\n' "$selected_cpus" > "$quality_root/cpuset.txt"
           printf 'EF70_CPUSET=%s\n' "$selected_cpus" >> "$GITHUB_ENV"
-      - name: Bind the original helper source and exact source-only workflow
+      - name: Bind the original cleanup repair and exact source chain
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -94,6 +96,7 @@ jobs:
 
           source = os.environ["GITHUB_SHA"]
           parent = os.environ["EF70_HELPER_PARENT"]
+          helper = os.environ["EF70_HELPER_SOURCE"]
           base = os.environ["EF70_HELPER_BASE"]
           ref = "refs/heads/test/ef70-corrective-helper-20261129"
           workflow = ".github/workflows/ef70-corrective-helper-preflight.yml"
@@ -112,12 +115,20 @@ jobs:
           assert event["repository"]["full_name"] == repository
           assert git("rev-parse", "HEAD") == source
           assert git("rev-list", "--parents", "-n", "1", "HEAD").split() == [source, parent]
-          assert git("rev-list", "--parents", "-n", "1", parent).split() == [parent, base]
-          assert git("rev-parse", parent + "^{tree}") == os.environ["EF70_HELPER_TREE"]
-          assert git("diff", "--name-only", "--no-renames", parent, source).splitlines() == [workflow]
+          assert git("rev-list", "--parents", "-n", "1", parent).split() == [parent, helper]
+          assert git("rev-list", "--parents", "-n", "1", helper).split() == [helper, base]
+          assert git("rev-parse", helper + "^{tree}") == os.environ["EF70_HELPER_TREE"]
+          assert git("rev-parse", parent + "^{tree}") == os.environ["EF70_HELPER_PREFLIGHT_TREE"]
+          assert git("diff", "--name-only", "--no-renames", helper, parent).splitlines() == [workflow]
+          assert git("diff", "--name-only", "--no-renames", parent, source).splitlines() == sorted([
+              workflow, "tools/ef70-managed-campaign/hosted-cwd.test.ts"])
           expected = sorted([workflow, "tools/ef70-managed-campaign/hosted-cwd.ts",
                              "tools/ef70-managed-campaign/hosted-cwd.test.ts"])
           assert git("diff", "--name-only", "--no-renames", base, source).splitlines() == expected
+          assert git("rev-parse", "HEAD:tools/ef70-managed-campaign/hosted-cwd.ts") == (
+              "961e382a617444426562c1c47df57231781da332")
+          assert git("rev-parse", "HEAD:tools/ef70-managed-campaign/hosted-cwd.test.ts") == (
+              "abc03f0f7f7b38501a7874a8aabb2e8112731fe6")
           assert git("status", "--porcelain=v1", "--untracked-files=all") == ""
           rows = []
           for name in expected:
@@ -130,7 +141,9 @@ jobs:
               rows.append({"path": name, "mode": mode, "gitBlob": blob, "bytes": len(data),
                            "sha256": hashlib.sha256(data).hexdigest()})
           receipt = {"schemaVersion": 1, "source": source, "tree": git("rev-parse", "HEAD^{tree}"),
-                     "parent": parent, "base": base, "helperTree": os.environ["EF70_HELPER_TREE"],
+                     "parent": parent, "helperSource": helper, "base": base,
+                     "helperTree": os.environ["EF70_HELPER_TREE"],
+                     "originalPreflightTree": os.environ["EF70_HELPER_PREFLIGHT_TREE"],
                      "repository": repository, "ref": ref,
                      "workflow": workflow, "workflowSHA": os.environ["GITHUB_WORKFLOW_SHA"],
                      "runId": os.environ["GITHUB_RUN_ID"], "runAttempt": os.environ["GITHUB_RUN_ATTEMPT"],
@@ -197,6 +210,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           taskset -c "$EF70_CPUSET" bun tools/dev.mts check:fast 2>&1 | tee "$EF70_QUALITY_ROOT/check-fast.log"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code
       - name: Capture bounded owner changed-check diagnostics
         if: ${{ always() }}
         shell: bash

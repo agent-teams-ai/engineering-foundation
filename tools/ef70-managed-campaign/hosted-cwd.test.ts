@@ -248,7 +248,11 @@ test("hosted cwd corrective diagnostic preserves uncertain timeout custody and c
   const f = fixture({
     environment: corrective,
     run: () =>
-      returned({ status: 124, stdout: Buffer.from("/outside\0"), stderr: Buffer.from("timeout\n") }),
+      returned({
+        status: 124,
+        stdout: Buffer.from("/outside\0"),
+        stderr: Buffer.from("timeout\n"),
+      }),
   });
   const observed = hostedCwd(pid, f.dependencies);
   assert.equal(observed.outcome, "refused");

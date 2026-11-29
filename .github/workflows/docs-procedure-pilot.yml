@@ -45,8 +45,8 @@ jobs:
           node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const plan = readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8");
-            if (!plan.includes("docs-runtime-preflight") || (plan.match(/runShell/g) || []).length !== 2) {
-              throw new Error("Expected exactly two explicit source-backed runShell steps; refused empty or changed plan");
+            if (!plan.includes("docs-runtime-preflight") || (plan.match(/"runCode"/g) || []).length !== 2 || /"runShell"|"goTo"|"checkLink"|"click"|"type"|"screenshot"|"httpRequest"/.test(plan)) {
+              throw new Error("Expected exactly two Bash runCode steps from source fences and no unrelated actions");
             }
           '
       - name: Execute the same explicitly reviewed documentation

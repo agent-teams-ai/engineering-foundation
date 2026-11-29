@@ -15,6 +15,8 @@ export interface ProcessAnchor extends ProcessIdentity {
   readonly effectiveUID: number;
 }
 interface ProcessFields {
+  /** Set only when a coherent non-witness does not require sensitive environ observation. */
+  readonly environmentScope?: "non-witness-no-environ";
   readonly executable: string;
   readonly cwd: string;
   readonly arguments: readonly string[];
@@ -23,7 +25,16 @@ interface ProcessFields {
 export interface ProcessSample extends ProcessAnchor, ProcessFields {
   readonly observedAt: string;
 }
+
+/** The already captured original install invocation, not a new source of authority. */
+export interface InstallerProcessSelection {
+  readonly controllerPid: number;
+  readonly executable: string;
+  readonly cwd: string;
+  readonly arguments: readonly string[];
+}
 export interface SampleFieldsEvidence {
+  readonly environmentScope?: "non-witness-no-environ";
   readonly executable: string;
   readonly cwd: string;
   readonly argumentCount: number;
@@ -61,6 +72,7 @@ export function fieldEvidence(value: ProcessFields): SampleFieldsEvidence {
     argumentBytes: Buffer.byteLength(args),
     argumentsDigest: hash(args),
     argumentsEncoding: "json-array-utf8",
+    ...(value.environmentScope === undefined ? {} : { environmentScope: value.environmentScope }),
     selectedEnvironment: Object.fromEntries(
       environmentKeys
         .filter((key) => Object.hasOwn(value.selectedEnvironment, key))
@@ -142,6 +154,7 @@ function environmentFrom(bytes: Buffer): Readonly<Record<string, string>> {
 class ProcessSampling {
   private readonly selected: ProcessIdentity;
   private readonly reader: ProcReader;
+  private readonly installer: InstallerProcessSelection | undefined;
   private readonly identities: { phase: string; current: ProcessIdentity | null }[] = [];
   private readonly anchors: { phase: string; current: ProcessAnchor }[] = [];
   private readonly passes: SampleFieldsEvidence[] = [];
@@ -149,9 +162,10 @@ class ProcessSampling {
   private disposition: SamplingObservation["disposition"] = "refused";
   private lookupFailure: SamplingObservation["lookupFailure"];
 
-  constructor(selected: ProcessIdentity, reader: ProcReader) {
+  constructor(selected: ProcessIdentity, reader: ProcReader, installer?: InstallerProcessSelection) {
     this.selected = { ...selected };
     this.reader = reader;
+    this.installer = installer;
   }
   observation(
     value?: ProcessSample,
@@ -267,12 +281,13 @@ class ProcessSampling {
       }
       this.phase = "pass-" + pass + "-argv-parse";
       const argumentValues = argumentsFrom(argv);
-      const environment = this.read("environ");
-      if (environment === undefined) {
+      const installer = this.installer;
+      // Preserve the original observation route for callers without a selected
+      // installer. The H1 route checks non-sensitive process facts first.
+      const initialEnvironment = installer === undefined ? this.read("environ") : undefined;
+      if (installer === undefined && initialEnvironment === undefined) {
         return undefined;
       }
-      this.phase = "pass-" + pass + "-environment-parse";
-      const selectedEnvironment = environmentFrom(environment);
       const executable = this.read("exe");
       if (executable === undefined) {
         return undefined;
@@ -283,12 +298,33 @@ class ProcessSampling {
       if (cwd === undefined) {
         return undefined;
       }
+      const cwdPath = path(cwd, "cwd");
+      const eligible =
+        installer === undefined ||
+        (before.ppid === installer.controllerPid &&
+          before.pgid === installer.controllerPid &&
+          before.session === installer.controllerPid &&
+          executablePath === installer.executable &&
+          cwdPath === installer.cwd &&
+          JSON.stringify(argumentValues) === JSON.stringify(installer.arguments));
+      // An excluded process still receives two complete PID/start/UID-bound
+      // passes and remains charged to original process settlement. Only the
+      // actual potential installer needs an environ read. Its denial is fatal.
+      const environment = installer === undefined
+        ? initialEnvironment
+        : eligible ? this.read("environ") : undefined;
+      if (eligible && environment === undefined) {
+        return undefined;
+      }
+      this.phase = "pass-" + pass + "-environment-parse";
+      const selectedEnvironment = environment === undefined ? {} : environmentFrom(environment);
       this.phase = "pass-" + pass + "-fields-parse";
       const observed: ProcessFields = {
         executable: executablePath,
-        cwd: path(cwd, "cwd"),
+        cwd: cwdPath,
         arguments: argumentValues,
         selectedEnvironment,
+        ...(eligible ? {} : { environmentScope: "non-witness-no-environ" as const }),
       };
       this.passes.push(fieldEvidence(observed));
       const after = this.anchor("pass-" + pass + "-after");
@@ -322,8 +358,9 @@ export function sample(
   selected: ProcessIdentity,
   retain: (observation: SamplingObservation) => void,
   reader: ProcReader = nativeProcReader,
+  installer?: InstallerProcessSelection,
 ): ProcessSample | undefined {
-  const observation = new ProcessSampling(selected, reader);
+  const observation = new ProcessSampling(selected, reader, installer);
   let value: ProcessSample | undefined;
   try {
     value = observation.observe();

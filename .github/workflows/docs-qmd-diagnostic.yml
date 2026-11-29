@@ -38,7 +38,17 @@ jobs:
         shell: bash
         run: |
           set +e
-          qmd query $'lex: recovery journal\nvec: recovery after failed update' --no-rerank --format json --full-path -n 10 > "$RUNNER_TEMP/qmd-query.stdout" 2> "$RUNNER_TEMP/qmd-query.stderr"
+          env -u CI qmd query \nvec: recovery after failed update' --no-rerank --format json --full-path -n 10 > "$RUNNER_TEMP/qmd-query.stdout" 2> "$RUNNER_TEMP/qmd-query.stderr"
+          status=$?
+          echo "QMD_QUERY_EXIT=$status"
+          echo "QMD_QUERY_STDERR_BEGIN"
+          sed -n '1,100p' "$RUNNER_TEMP/qmd-query.stderr"
+          echo "QMD_QUERY_STDERR_END"
+          echo "QMD_QUERY_STDOUT_BEGIN"
+          sed -n '1,30p' "$RUNNER_TEMP/qmd-query.stdout"
+          echo "QMD_QUERY_STDOUT_END"
+          exit "$status"
+lex: recovery journal\nvec: recovery after failed update' --no-rerank --format json --full-path -n 10 > "$RUNNER_TEMP/qmd-query.stdout" 2> "$RUNNER_TEMP/qmd-query.stderr"
           status=$?
           echo "QMD_QUERY_EXIT=$status"
           echo "QMD_QUERY_STDERR_BEGIN"

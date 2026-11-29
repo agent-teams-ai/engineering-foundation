@@ -134,3 +134,90 @@ can still change the digest, so only a trusted disposable runner and
 independent review provide the appropriate execution boundary. Keep
 search-engine evidence tied to the exact unchanged search inputs rather
 than claiming an unrelated documentation change requalified all search runs.
+
+## P5 — owner-authorized operational hybrid search (2026-11-29)
+
+The owner explicitly authorizes an optional operational search feature with
+hybrid mode as its default and a lightweight fast mode. This supersedes the
+earlier research-only restriction **only for the separate consumer-owned
+companion**. The portable SDK, MCP tools, profiles and existing `find` wire
+contracts remain unchanged. This PR ships a reusable Node TypeScript companion
+and documented consumer activation; publishing a new npm package or rolling it
+out to every consumer is not implied.
+
+### Decision
+
+Reuse the exact qualified QMD 2.9.0 CLI as the initial hybrid provider
+(explicit lex/vec, no query-expansion LLM or reranker). Its observed multilingual
+Recall@5 is 63/72 and its rapid-edit lifecycle passed. grepai v1.2.0 has a
+confirmed mtime truncation stale-index defect despite 36/36 English recall;
+do not create or maintain a fork solely to regain one or a few benchmark hits.
+Retain upstream issue evidence and reconsider an upstream-fixed release only
+after a new benchmark and lifecycle run. Do not run two embedding engines
+for every agent query.
+
+### Deliverable and boundaries
+
+- `node scripts/docs-hybrid-search.mts find "question"` is **hybrid by
+  default** in the activated companion; `find --fast "question"` uses only
+  installed Docs Protocol literal/fuzzy search. Exact ID or path matches
+  retain canonical priority. Unavailable, stale, busy or incompatible QMD
+  produces an explicit fast fallback with reason (never pretend hybrid ran).
+- `refresh` is an explicit operator action; builds a disposable projection
+  of only the current successful Docs Protocol catalog's Markdown sources,
+  never arbitrary repository folders. Keep a user-owned external cache
+  isolated by real worktree path; lock concurrent refresh/query, preserve
+  unchanged source bytes and native QMD incremental embedding. No watcher,
+  automatic model installation, background daemon, cloud embeddings, arbitrary
+  shell/hooks, user config adoption, or source writes.
+- Read the catalog through the installed exact Docs Protocol binary/API.
+  Filter retired/superseded/rejected documents by current catalog status
+  and explicit supersession metadata where present. Return canonical ID,
+  path, status, title and summary, not stale vector snippets. A result is
+  advisory; read its current source before acting. No-match is not proof
+  of absence. Catalog violation fails closed, not a successful fallback.
+- Validate canonical relative paths, containment, bounded source bytes and
+  the source fingerprint; compare current catalog/content against the
+  published cache receipt. Missing/changed files, worktree mismatch,
+  interrupted refresh, empty/bad receipts, unknown provider paths and changed
+  snapshot during query cannot be represented as a fresh hybrid result.
+  A bounded read/hash scan is not an embedding job. Fast mode does not
+  touch the index, launch QMD or perform this extra scan.
+- Keep QMD config/model/cache directories under the isolated operator-owned
+  cache; invoke fixed argv with no shell, fixed provider version, CPU-only,
+  bounded result size and time. Never run QMD inside an untrusted checkout
+  or load its project-local config. Explicit refresh may download the model;
+  query only uses already qualified cache. Initial platform qualification
+  Linux; fast path is portable Node, native Windows/macOS hybrid claims need
+  separate evidence.
+- Agent routing: document command, quick fast switch, no automatic refresh,
+  explicit fallback, and existing document-origin tests. Add a real installed
+  consumer + QMD workflow exercising hybrid default, fast path without QMD,
+  positive source lookup, stale edit, refresh, deletion, and retired status.
+  Add small deterministic adapter tests for invalid paths/receipts and
+  fallback; reuse existing test inventory rather than a second product runner.
+- No change to core package versions, immutable schemas, release/CI policies,
+  or upstream source. Merge only after exact-head checks and independent review.
+
+### Seven author critique rounds before implementation
+
+1. **DRY:** use existing Docs Protocol catalog and fast query, QMD's real
+   native index; no custom embedding database, ranking engine or registry.
+2. **Availability:** explicit optional setup; default hybrid for the companion,
+   fast fallback stays functional even when QMD isn't installed.
+3. **Freshness:** full canonical content fingerprint before query, verify
+   after query; no timestamp-only oracle. Interrupted refresh invalidates
+   its receipt; changed source cannot masquerade as current.
+4. **Authority:** join provider paths to current catalog, filter lifecycle,
+   exact lookup precedes advisory ranking, no untrusted snippet execution.
+5. **Isolation:** external private worktree cache; no inherited project config
+   or trust override, fixed commands, bounded paths/files and process limits.
+6. **Resources:** one engine, one writer, no watcher/daemon or per-agent
+   embedding; explicit refresh; fast mode bypasses all model/cache operations.
+7. **Delivery:** test actual installed tool and real docs, prove negative
+   cases and unchanged-index behavior, record limits honestly, preserve review
+   requirement. Estimate 250–400 source LOC plus focused tests/workflow,
+   complexity 5/10, expected reliability 8/10, confidence 7/10 until E2E.
+
+This is a deliberately narrow companion feature, not a new generic Docs
+Protocol plugin runtime or an automatic installation in existing consumers.

@@ -112,6 +112,12 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
 }
 export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
   const positive = questions.filter((q) => q.kind === "positive");
+  if (questions.length === 0 || positive.length === 0) {
+    throw new Error("Benchmark requires at least one independently inspectable source-backed question");
+  }
+  if (new Set(questions.map((q) => q.id)).size !== questions.length) {
+    throw new Error("Benchmark question IDs must be unique");
+  }
   const byId = new Map<string, Receipt>();
   const seenEngines = new Set(receipts.map((receipt) => receipt.engine));
   if (seenEngines.size > 1) {
@@ -120,6 +126,13 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
   for (const r of receipts) {
     if (byId.has(r.id) || !questions.some((q) => q.id === r.id)) {
       throw new Error("Duplicate or foreign receipt");
+    }
+    if (
+      (r.status !== "ok" && r.status !== "error") ||
+      !Array.isArray(r.paths) ||
+      !r.paths.every((path) => typeof path === "string")
+    ) {
+      throw new Error("Invalid benchmark receipt");
     }
     if (!Number.isFinite(r.elapsedMs) || r.elapsedMs < 0) {
       throw new Error("Invalid elapsed time");

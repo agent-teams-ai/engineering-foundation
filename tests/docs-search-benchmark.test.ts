@@ -91,6 +91,19 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
   );
   assert.throws(() => parseResults("local-rag", '{"error":"offline"}', corpus), /non-array/u);
 });
+void test("empty and malformed evidence cannot produce successful benchmark results", () => {
+  assert.throws(() => evaluate([], []), /at least one/u);
+  const negatives = decodeQuestions(fixture).filter((q) => q.kind === "negative-unverified");
+  assert.throws(() => evaluate(negatives, []), /at least one/u);
+  const positive = decodeQuestions(fixture)[0]!;
+  assert.throws(() => evaluate([positive, positive], []), /unique/u);
+  assert.throws(
+    () => evaluate([positive], [
+      { id: positive.id, engine: "qmd-lexical", status: "ok", paths: [42] as unknown as string[], elapsedMs: 1 },
+    ]),
+    /Invalid benchmark receipt/u,
+  );
+});
 void test("candidate-path metrics require complete receipts and do not grade unreviewed negatives", () => {
   const questions = decodeQuestions(fixture);
   const receipt = {

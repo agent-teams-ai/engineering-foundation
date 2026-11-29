@@ -4,7 +4,7 @@ This is a **read-only, documentation-origin test of the external Doc Detective a
 
 On a disposable CI host running Node 26, first verify that Node can start:
 
-<!-- test {"testId":"docs-runtime-preflight","detectSteps":false} -->
+<!-- test {"testId":"docs-runtime-preflight","detectSteps":false,"runOn":[{"platforms":["linux"]}]} -->
 
 ```bash
 node --version

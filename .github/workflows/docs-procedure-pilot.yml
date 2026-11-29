@@ -21,6 +21,7 @@ jobs:
       CI: "1"
       DOC_DETECTIVE_AUTOINSTALL: "0"
       DOC_DETECTIVE_SKIP_AUTO_UPDATE: "1"
+      DO_NOT_TRACK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,11 +30,14 @@ jobs:
         with:
           node-version: "26.12.1"
       - name: Resolve only the reviewed Markdown procedure
+        id: resolve
         shell: bash
         run: |
           set -Eeuo pipefail
           npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
-            --no-auto-update \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --dry-run > "${RUNNER_TEMP}/docs-procedure-resolved.json"
           node --input-type=module -e '
@@ -51,3 +55,9 @@ jobs:
             --no-auto-update \
             --input docs/reference/optional-docs-runtime-preflight.md \
             --allow-unsafe --plain
+      - name: Assert no browser runtime was downloaded
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ ! -d "${HOME}/.cache/doc-detective/browsers" ]]
+          [[ ! -d "${HOME}/.doc-detective/browsers" ]]

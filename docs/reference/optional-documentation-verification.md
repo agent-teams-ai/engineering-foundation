@@ -26,13 +26,17 @@ Run the [manual GitHub Actions workflow](../../.github/workflows/docs-procedure-
 ```bash
 export CI=1 DOC_DETECTIVE_AUTOINSTALL=0 DOC_DETECTIVE_SKIP_AUTO_UPDATE=1
 npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
-  --no-auto-update --input docs/reference/optional-docs-runtime-preflight.md --dry-run
+  --no-auto-update --no-telemetry --config .github/doc-detective-pilot.json \
+  --test "^docs-runtime-preflight$" \
+  --input docs/reference/optional-docs-runtime-preflight.md --dry-run
 npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
-  --no-auto-update --input docs/reference/optional-docs-runtime-preflight.md \
+  --no-auto-update --no-telemetry --config .github/doc-detective-pilot.json \
+  --test "^docs-runtime-preflight$" \
+  --input docs/reference/optional-docs-runtime-preflight.md \
   --allow-unsafe --plain
 ```
 
-The first run **must** produce a non-empty, reviewed resolved plan with the expected test and `runShell` steps. Only after confirming exact contents may the second command run. Do not point `--input` at the whole repository, and do not enable auto-detection of arbitrary Markdown steps.
+The pinned `.github/doc-detective-pilot.json` sets global `detectSteps: false`, suppressing separately synthesized Markdown tests. It selects only a non-browser Linux execution context. Explicit `--test` additionally rejects unrelated inline tests. `DOC_DETECTIVE_AUTOINSTALL=0` disables *eager* installs only; Doc Detective can still lazily download assets if selected steps require them. The pilot therefore **also asserts that no browsers were installed**.\n\nThe first run **must** produce a non-empty, reviewed resolved plan with the expected test and `runShell` steps. Only after confirming exact contents may the second command run. Do not point `--input` at the whole repository, and do not enable auto-detection of arbitrary Markdown steps.
 
 The pilot action is triggered only by manual `workflow_dispatch` or an explicitly applied `docs:pilot` PR label. It uses an unprivileged GitHub-hosted Linux runner with `contents: read`, no forwarded GitHub auth, a single allowlisted Markdown file, pinned third-party version, disabled self-update and disabled browser auto-install. Its eight-minute timeout bounds resource use. If runtime assets are unexpectedly required, measure and review before extending the pilot.
 

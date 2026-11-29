@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync } from
 import { isAbsolute, join, relative, sep } from "node:path";
 import { digest, evidence, utf8, type JsonRecord } from "../stage-a/io.ts";
 import { bytes } from "./context.ts";
+import { captureActivationLocalEvidence } from "./local-evidence-tree.ts";
 
 export interface ProcessIdentity {
   readonly pid: number;
@@ -127,6 +128,12 @@ export function fileState(path: string, label: string): JsonRecord {
     throw error;
   }
 }
+export function localTreeState(consumer: string, label: string): readonly JsonRecord[] {
+  return captureActivationLocalEvidence(consumer, (name, content) =>
+    evidence(`${label}/${name}`, content),
+  );
+}
+
 export function treeState(
   root: string,
   label: string,

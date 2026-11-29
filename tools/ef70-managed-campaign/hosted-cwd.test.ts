@@ -19,6 +19,7 @@ const binaries = ["/usr/bin/sudo", "/usr/bin/timeout", "/usr/bin/readlink"];
 
 function returned(overrides: Partial<Result> = {}): Result {
   return {
+    pid: 4321,
     status: 0,
     signal: null,
     error: null,

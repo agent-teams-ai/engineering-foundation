@@ -4,9 +4,11 @@ import { join, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { row, type Row } from "../ef70-managed-campaign/campaign-io.ts";
 import { resolveInstalledPublicKernel } from "../ef70-managed-campaign/installed-public-kernel.ts";
-import { hostedCwd, type HostedCwdObservation } from "../ef70-managed-campaign/hosted-cwd.ts";
+import { hostedCwd, type CwdReadResult } from "../ef70-managed-campaign/hosted-cwd.ts";
+import { ProcessObserverBudget } from "../ef70-managed-campaign/process-observer-budget.ts";
 import { AdoptionEvidence, errorObservation, invoke } from "./evidence.ts";
 import { bytes, localEvidenceInventory, rootIdentity, sha256, text } from "./files.ts";
+import { absent, observerBudget, observerFailure } from "./process-observation-evidence.ts";
 
 export interface ProcessIdentity {
   readonly pid: number;
@@ -14,7 +16,6 @@ export interface ProcessIdentity {
   readonly state: string;
   readonly start: string;
 }
-type CwdReadResult = Pick<HostedCwdObservation, "outcome" | "cwd">;
 export interface ProcessReader {
   readonly effectiveUid: number;
   names(): readonly string[];
@@ -22,7 +23,7 @@ export interface ProcessReader {
   identity(pid: number): ProcessIdentity | undefined;
   realpathCwd(pid: number): string;
   readlinkCwd(pid: number): string;
-  hostedCwd?(pid: number): CwdReadResult;
+  hostedCwd?(pid: number, beforeCommand?: () => void): CwdReadResult;
 }
 interface CwdReadFailure {
   readonly process: ProcessIdentity;
@@ -44,11 +45,7 @@ interface CwdObservations {
   readonly unknown: Row[];
   readonly failures: CwdReadFailure[];
   readonly hostedReads: HostedProcessObservation[];
-}
-function absent(error: unknown): boolean {
-  return (
-    error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ESRCH")
-  );
+  readonly budget: ProcessObserverBudget;
 }
 export function processIdentity(pid: number): ProcessIdentity | undefined {
   try {
@@ -79,8 +76,19 @@ const nativeProcesses: ProcessReader = {
   identity: processIdentity,
   realpathCwd: (pid) => realpathSync("/proc/" + pid + "/cwd"),
   readlinkCwd: (pid) => readlinkSync("/proc/" + pid + "/cwd"),
-  hostedCwd,
+  hostedCwd: (pid, beforeCommand) => hostedCwd(pid, undefined, beforeCommand),
 };
+// A failed helper belongs to this reader, not to the target PID that it inspected.
+// Preserve the first exact shared budget for the lifetime of this launcher reader.
+// Successful and unattempted observations never enter this bounded custody latch.
+const uncertainHelpers = new WeakMap<ProcessReader, ProcessObserverBudget>();
+function retainedHelperObserver(reader: ProcessReader) {
+  return uncertainHelpers.get(reader)?.snapshot() ?? null;
+}
+function assertHelperCustody(reader: ProcessReader, budget: ProcessObserverBudget): void {
+  budget.assertSettled();
+  uncertainHelpers.get(reader)?.assertSettled();
+}
 function cwdFailure(
   error: unknown,
   observed: ProcessIdentity,
@@ -154,8 +162,33 @@ function hostedProcessCwd(
     retainUnknown(before, observations);
     return undefined;
   }
+  if (uncertainHelpers.has(reader)) {
+    observations.hostedReads.push({
+      process: observed,
+      observedDirectoryUid,
+      before,
+      beforeUid,
+      accepted: false,
+    });
+    retainUnknown(before, observations);
+    return undefined;
+  }
   assert(reader.hostedCwd !== undefined);
-  const result = reader.hostedCwd(pid);
+  observations.budget.select();
+  let result: CwdReadResult;
+  try {
+    result = observations.budget.observed(
+      { pid, start: observed.start, uid: observedDirectoryUid },
+      reader.hostedCwd(pid, () => observations.budget.check("before-hosted-command")),
+    );
+  } finally {
+    if (observations.budget.snapshot().unresolvedHelperAttempts.length > 0) {
+      // Do not replace the first raw/cause history with a later empty census.
+      if (!uncertainHelpers.has(reader)) {
+        uncertainHelpers.set(reader, observations.budget);
+      }
+    }
+  }
   const after = reader.identity(pid) ?? null;
   const afterUid = after === null ? null : reader.uid(pid);
   const accepted =
@@ -229,7 +262,9 @@ export function processCensus(
   roots: readonly string[],
   prior: readonly ProcessIdentity[] = [],
   reader: ProcessReader = nativeProcesses,
+  budget: ProcessObserverBudget = new ProcessObserverBudget(),
 ) {
+  budget.check("before-census");
   const rechecked = prior.map((previous) => ({
     previous,
     current: reader.identity(previous.pid) ?? null,
@@ -244,10 +279,12 @@ export function processCensus(
     unknown,
     failures: cwdReadFailures,
     hostedReads: hostedCwdReads,
+    budget,
   };
   const names = reader.names().filter((name) => /^[1-9][0-9]*$/u.test(name));
   assert(names.length <= 8192);
   for (const name of names) {
+    budget.check("before-census-entry");
     const pid = Number(name);
     try {
       const uid = reader.uid(pid),
@@ -271,10 +308,22 @@ export function processCensus(
         ownedCwd.push({ process: observed, cwd });
       }
     } catch (error) {
+      if (budget.snapshot().violation !== null) {
+        // Preserve a writer error and its cause; ENOENT here is not target disappearance.
+        throw error;
+      }
       if (!absent(error)) {
         unknown.push({ pid, error: errorObservation(error) });
       }
     }
+  }
+  budget.check("after-census");
+  const retained = retainedHelperObserver(reader);
+  if (retained !== null) {
+    unknown.push({
+      error: { name: "Error", message: "Hosted cwd helper custody remains uncertain" },
+      observer: retained,
+    });
   }
   return {
     observedAt: new Date().toISOString(),
@@ -286,40 +335,110 @@ export function processCensus(
     unknown,
     cwdReadFailures,
     hostedCwdReads,
+    observer: budget.snapshot(),
+    retainedHelperObserver: retained,
     scope:
-      "Previously attributed PID/start identities plus current effective-user cwd census; not complete host/process-tree visibility.",
+      "Previously attributed PID/start identities, retained helper custody and current effective-user cwd census; not complete host/process-tree visibility.",
   };
 }
+export function isProcessCensusSettled(census: ReturnType<typeof processCensus>): boolean {
+  return (
+    census.livePrior.length === 0 &&
+    census.ownedCwd.length === 0 &&
+    census.unknown.length === 0 &&
+    census.observer.unresolvedHelperAttempts.length === 0 &&
+    census.observer.violation === null &&
+    census.observer.retentionFailure === null &&
+    census.retainedHelperObserver === null
+  );
+}
+interface ObservationDependencies {
+  readonly reader: ProcessReader;
+  now(): number;
+}
+interface SettlementDependencies extends ObservationDependencies {
+  wait(milliseconds: number): Promise<void>;
+}
+type SettlementEvidence = Pick<AdoptionEvidence, "record"> & {
+  readonly config: {
+    readonly consumer: string;
+    readonly roots: { readonly root: string };
+  };
+};
 export function assertNoOwnedProcesses(
-  evidence: AdoptionEvidence,
+  evidence: Pick<AdoptionEvidence, "record">,
   roots: readonly string[],
   label: string,
+  dependencies: ObservationDependencies = {
+    reader: nativeProcesses,
+    now: () => performance.now(),
+  },
 ): void {
-  const census = processCensus(roots);
-  evidence.record(label, census);
-  assert.equal(census.ownedCwd.length, 0);
-  assert.equal(census.unknown.length, 0);
+  const budget = observerBudget(evidence, label, dependencies.now);
+  let census: ReturnType<typeof processCensus> | undefined;
+  try {
+    census = processCensus(roots, [], dependencies.reader, budget);
+    evidence.record(label, census);
+    budget.check("after-retirement-census-record");
+    assertHelperCustody(dependencies.reader, budget);
+    assert.equal(census.ownedCwd.length, 0);
+    assert.equal(census.unknown.length, 0);
+  } catch (error) {
+    observerFailure(
+      evidence,
+      label,
+      () => ({
+        observer: budget.snapshot(),
+        retainedHelperObserver: retainedHelperObserver(dependencies.reader),
+        lastObservation: census ?? null,
+      }),
+      error,
+    );
+  }
 }
 export async function requireSettled(
-  evidence: AdoptionEvidence,
+  evidence: SettlementEvidence,
   prior: readonly ProcessIdentity[],
   label: string,
+  dependencies: SettlementDependencies = {
+    reader: nativeProcesses,
+    now: () => performance.now(),
+    wait: delay,
+  },
 ): Promise<void> {
   const roots = [evidence.config.consumer, evidence.config.roots.root];
-  let census = processCensus(roots, prior);
-  evidence.record(label + "-processes-first", census);
-  const deadline = Date.now() + 10_000;
-  while (
-    (census.livePrior.length > 0 || census.ownedCwd.length > 0 || census.unknown.length > 0) &&
-    Date.now() < deadline
-  ) {
-    await delay(250);
-    census = processCensus(roots, prior);
+  const budget = observerBudget(evidence, label, dependencies.now);
+  let census: ReturnType<typeof processCensus> | undefined;
+  try {
+    census = processCensus(roots, prior, dependencies.reader, budget);
+    evidence.record(label + "-processes-first", census);
+    budget.check("after-first-record");
+    while (
+      census.retainedHelperObserver === null &&
+      (census.livePrior.length > 0 || census.ownedCwd.length > 0 || census.unknown.length > 0)
+    ) {
+      budget.check("before-reconciliation-wait");
+      await dependencies.wait(250);
+      census = processCensus(roots, prior, dependencies.reader, budget);
+    }
+    evidence.record(label + "-processes-final", census);
+    budget.check("after-final-record");
+    assertHelperCustody(dependencies.reader, budget);
+    assert.equal(census.livePrior.length, 0, "Previously attributed process remains");
+    assert.equal(census.ownedCwd.length, 0, "Owned-user process still uses selected roots");
+    assert.equal(census.unknown.length, 0, "Process custody remains unobservable");
+  } catch (error) {
+    observerFailure(
+      evidence,
+      label,
+      () => ({
+        observer: budget.snapshot(),
+        retainedHelperObserver: retainedHelperObserver(dependencies.reader),
+        lastObservation: census ?? null,
+      }),
+      error,
+    );
   }
-  evidence.record(label + "-processes-final", census);
-  assert.equal(census.livePrior.length, 0, "Previously attributed process remains");
-  assert.equal(census.ownedCwd.length, 0, "Owned-user process still uses selected roots");
-  assert.equal(census.unknown.length, 0, "Process custody remains unobservable");
 }
 export async function publicBarrier(installation: string, consumer: string): Promise<Row> {
   const { entrypointURL } = resolveInstalledPublicKernel(installation);

@@ -12,6 +12,8 @@ export interface StableLocalFile {
   readonly bytes: Buffer;
   readonly mode: number;
   readonly links: string;
+  readonly dev: number;
+  readonly ino: number;
 }
 
 const retainedAtomicTemporaryPath =
@@ -47,6 +49,23 @@ function localEvidenceByteLimit(maximumBytes: number): bigint {
     throw new RangeError("Local evidence byte limit must stay within the existing 64 MiB cap.");
   }
   return BigInt(maximumBytes);
+}
+
+function numericalLocalIdentity(
+  stat: BigIntStats,
+  path: string,
+): Pick<StableLocalFile, "dev" | "ino"> {
+  if (
+    stat.dev < 0n ||
+    stat.dev > BigInt(Number.MAX_SAFE_INTEGER) ||
+    stat.ino < 0n ||
+    stat.ino > BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    throw new Error(
+      `Local owner evidence identity exceeds safe numerical range: ${JSON.stringify({ path, dev: stat.dev.toString(), ino: stat.ino.toString() })}`,
+    );
+  }
+  return { dev: Number(stat.dev), ino: Number(stat.ino) };
 }
 
 // Atomic publication retains the owned temporary as one of two hard links. Retiring
@@ -110,6 +129,7 @@ export function readStableLocalEvidenceFile(
       bytes: content,
       mode: Number(afterRead.mode & 0o777n),
       links: afterRead.nlink.toString(),
+      ...numericalLocalIdentity(afterRead, path),
     };
   } finally {
     closeSync(descriptor);

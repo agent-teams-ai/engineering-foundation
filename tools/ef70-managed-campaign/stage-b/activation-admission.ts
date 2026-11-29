@@ -1,8 +1,7 @@
 import { assertOwnedCasePath, observationChildEnvironment } from "../owned-root.ts";
 import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { resolveInstalledPublicKernel } from "../installed-public-kernel.ts";
 import {
   array,
   command,
@@ -39,6 +38,7 @@ import {
   installedState,
   processTable,
   treeState,
+  localTreeState,
 } from "./activation-observation.ts";
 
 type ActivationContext = Awaited<ReturnType<typeof context>>;
@@ -177,14 +177,8 @@ function sourceState(c: ActivationContext, data: ReturnType<typeof readColdSelec
 
 async function admitArtifacts(c: ActivationContext, data: ReturnType<typeof readColdSelection>) {
   const { preparation, receipt, plan } = data;
-  const publicRequire = createRequire(join(c.installation, "package.json"));
-  const kernelRoot = dirname(
-    publicRequire.resolve("@agent-teams/repository-mutation/package.json"),
-  );
-  const kernel = object(
-    await import(pathToFileURL(publicRequire.resolve("@agent-teams/repository-mutation")).href),
-    "public kernel",
-  );
+  const { kernelRoot, entrypointURL } = resolveInstalledPublicKernel(c.installation);
+  const kernel = object(await import(entrypointURL), "public kernel");
   await invoke(kernel, "assertKnownFileTransactionPlan", [plan]);
   const { receiptDigest, ...receiptBody } = receipt;
   requireEqual(
@@ -319,10 +313,7 @@ export async function admitActivationFailure(inputPath: string) {
   evidence("cold/interruption.json", cold.bytes);
   evidence("cold/receipt-at-stop.json", coldReceipt.bytes);
   evidence("cold/processes-at-stop.json", coldProcesses.bytes);
-  jsonEvidence(
-    "before-local-evidence.json",
-    treeState(join(c.consumer, ".agent-teams-local"), "before-local", true),
-  );
+  jsonEvidence("before-local-evidence.json", localTreeState(c.consumer, "before-local"));
   const installedBefore = installedState(c.consumer, "before");
   requireEqual(
     object(installedBefore["modules"], "prior module root")["kind"],

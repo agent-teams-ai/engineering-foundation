@@ -1,5 +1,13 @@
 # @agent-teams/engineering-foundation
 
+## 4.2.0
+
+### Minor Changes
+
+- [#491](https://github.com/agent-teams-ai/engineering-foundation/pull/491) [`2cb1f29`](https://github.com/agent-teams-ai/engineering-foundation/commit/2cb1f2905d68a71bcc198e362a3a204e36bf7a70) Thanks [@777genius](https://github.com/777genius)! - Expose a development-only generated SDK output observation entrypoint. Reuse existing contract evidence without changing the normal capability configuration or introducing a generator.
+
+  Release Feature Module Standard with the updated exact Foundation development dependency in its packed manifest while retaining its compatible optional peer range.
+
 ## 4.1.0
 
 ### Minor Changes

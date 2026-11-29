@@ -288,7 +288,6 @@ void test("public llms.txt links parse completely and resolve to the intended re
         rawTarget: reference.rawTarget,
       });
       assert.equal(resolved.kind, "file");
-      assert.ok(resolved.kind === "file");
       assert.equal(resolved.repositoryPath, entry.descriptor.repositoryPath);
       assert.equal(resolved.fragment, "");
     }

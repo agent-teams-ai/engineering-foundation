@@ -72,6 +72,7 @@ See the [Feature Module Standard adoption](architecture/feature-module-standard.
 
 ## Active bounded delivery
 
+- [Docs delivery and context-link correctness](development/docs-context-link-correctness-plan.md): independently reviewed plan for a bounded public SDK link correction and verified npm delivery; implementation has not started.
 - [Docs query correctness and adoption clarity](development/docs-query-correctness-and-adoption-plan.md): failed-catalog evidence, actionable diagnostics and portable workflow clarification implemented after two plan-review rounds; final installed qualification and implementation review tracked in PR #495.
 - [Optional Effect diagnostics integration](research/effect-diagnostics-integration-2026-11-25.md): plan for one optional Stack entry, installed GM/Effect consumers and a bounded compiler-cost sample; two plan-review rounds complete; implementation and qualification in progress.
 

@@ -143,12 +143,6 @@ child.once("close", (code, actualSignal) => {
 });
 const pid = child.pid,
   original = pid === undefined ? undefined : identity(pid);
-const witnessSelection = {
-  controllerPid: original?.pid ?? -1,
-  executable: c.node26,
-  cwd: c.consumer,
-  arguments: installArgs,
-};
 const observed = new Map<string, ProcessSample>();
 const witnesses: ProcessSample[] = [];
 const captureErrors: string[] = [],
@@ -180,6 +174,12 @@ try {
   ) {
     throw new Error("Actual controller process custody was not observed.");
   }
+  const witnessSelection = {
+    controllerPid: original.pid,
+    executable: c.node26,
+    cwd: c.consumer,
+    arguments: installArgs,
+  };
   for (;;) {
     if (closed) {
       break;

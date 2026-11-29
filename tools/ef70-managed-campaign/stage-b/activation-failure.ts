@@ -146,9 +146,15 @@ child.once("close", (code, actualSignal) => {
 const pid = child.pid,
   original = pid === undefined ? undefined : identity(pid);
 const capture = new ActivationProcessCapture([[c.node24, ...args], installArgs]);
-const installerSelection = pid === undefined ? undefined : {
-  controllerPid: pid, executable: c.node26, cwd: c.consumer, arguments: installArgs,
-};
+const installerSelection =
+  pid === undefined
+    ? undefined
+    : {
+        controllerPid: pid,
+        executable: c.node26,
+        cwd: c.consumer,
+        arguments: installArgs,
+      };
 const witnesses: ProcessSample[] = [];
 const captureErrors: string[] = [],
   sentSignals: NodeJS.Signals[] = [];
@@ -194,7 +200,12 @@ try {
     const table = descendantProcesses(census, original.pid);
     capture.select(table);
     for (const entry of table) {
-      const value = sample(entry, (observation) => capture.record(observation), nativeProcReader, installerSelection);
+      const value = sample(
+        entry,
+        (observation) => capture.record(observation),
+        nativeProcReader,
+        installerSelection,
+      );
       if (!value) {
         continue;
       }

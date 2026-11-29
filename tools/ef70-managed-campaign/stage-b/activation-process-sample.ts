@@ -162,7 +162,11 @@ class ProcessSampling {
   private disposition: SamplingObservation["disposition"] = "refused";
   private lookupFailure: SamplingObservation["lookupFailure"];
 
-  constructor(selected: ProcessIdentity, reader: ProcReader, installer?: InstallerProcessSelection) {
+  constructor(
+    selected: ProcessIdentity,
+    reader: ProcReader,
+    installer?: InstallerProcessSelection,
+  ) {
     this.selected = { ...selected };
     this.reader = reader;
     this.installer = installer;
@@ -322,8 +326,8 @@ class ProcessSampling {
         return undefined;
       }
       this.phase = "pass-" + pass + "-environment-parse";
-      const selectedEnvironment = originalEnvironment ??
-        (environment === undefined ? {} : environmentFrom(environment));
+      const selectedEnvironment =
+        originalEnvironment ?? (environment === undefined ? {} : environmentFrom(environment));
       this.phase = "pass-" + pass + "-fields-parse";
       const observed: ProcessFields = {
         executable: executablePath,

@@ -9,7 +9,11 @@ import {
   type ProcReader,
   type ProcessIdentity,
 } from "./activation-proc-io.ts";
-import { sample, type InstallerProcessSelection, type SamplingObservation } from "./activation-process-sample.ts";
+import {
+  sample,
+  type InstallerProcessSelection,
+  type SamplingObservation,
+} from "./activation-process-sample.ts";
 
 const selected: ProcessIdentity = {
   pid: 7247,
@@ -482,11 +486,15 @@ test("EF70 accepts optional environment terminal NUL and rejects duplicate selec
 
 test("EF70 retains two coherent non-witness passes without reading its environment", () => {
   const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid, executable: "/node26", cwd: "/consumer", arguments: install,
+    controllerPid: selected.ppid,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: install,
   };
   for (const difference of ["parent", "argv", "exe", "cwd"]) {
     const f = fixture();
-    const candidate = difference === "parent" ? { ...exact, controllerPid: selected.ppid + 1 } : exact;
+    const candidate =
+      difference === "parent" ? { ...exact, controllerPid: selected.ppid + 1 } : exact;
     if (difference === "argv") f.values.cmdline = Buffer.from("/node26\0not-installer\0");
     if (difference === "exe") f.values.exe = Buffer.from("/other-node");
     if (difference === "cwd") f.values.cwd = Buffer.from("/other-consumer");
@@ -508,7 +516,10 @@ test("EF70 retains two coherent non-witness passes without reading its environme
 test("EF70 retains actual installer environ refusal after a coherent candidate match", () => {
   const f = fixture();
   const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid, executable: "/node26", cwd: "/consumer", arguments: install,
+    controllerPid: selected.ppid,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: install,
   };
   f.state.beforeRead = (field) => {
     if (field === "environ") {
@@ -524,7 +535,10 @@ test("EF70 retains actual installer environ refusal after a coherent candidate m
 test("EF70 refuses a process that switches from candidate to non-witness between passes", () => {
   const f = fixture();
   const exact: InstallerProcessSelection = {
-    controllerPid: selected.ppid, executable: "/node26", cwd: "/consumer", arguments: install,
+    controllerPid: selected.ppid,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: install,
   };
   f.state.beforeRead = (field, count) => {
     if (field === "cmdline" && count === 2) f.values.cmdline = Buffer.from("/node26\0other\0");

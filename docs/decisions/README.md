@@ -11,6 +11,8 @@ editing the accepted decision.
 
 ## Accepted
 
+- [ADR-0078: Preserve Declared Managed Consumer Node Compatibility](0078-preserve-declared-managed-consumer-node-compatibility.md)
+
 - [ADR-0077: Truthful Portable Find Failure Results](0077-truthful-portable-find-failure-results.md)
 
 - [ADR-0076: Patched Managed Runtime and Selected Generation3 Lock](0076-patched-managed-runtime-and-selected-generation3-lock.md)

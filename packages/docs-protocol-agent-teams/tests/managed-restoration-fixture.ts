@@ -118,7 +118,7 @@ function fixtureSourceImages(
         packageManager: "pnpm@11.20.0",
         engines: {
           node: {
-            "24.21.0\n": current.cohort.runtime.node,
+            "24.21.0\n": ">=24.21.0 <25 || >=26.12.1 <27",
             "26.11.1\n": ">=24.21.0 <25 || >=26.11.1 <27",
             "26.12.1\n": ">=24.22.3 <25 || >=26.12.1 <27",
           }[sourceNodePin],
@@ -158,6 +158,12 @@ function fixtureSourceImages(
     ],
   ]);
   return { manifest, originals, routeDigest, docsScriptsDigest };
+}
+
+function manifestEngines(bytes: Uint8Array): unknown {
+  const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
+  assert.ok(typeof value === "object" && value !== null && "engines" in value);
+  return value.engines;
 }
 
 export async function retainedFixture(
@@ -348,6 +354,10 @@ export function retainedScenario(
   }
 }
 export async function assertRetainedImages(f: Fixture, target: boolean) {
+  assert.deepEqual(
+    manifestEngines(await readFile(join(f.root, "package.json"))),
+    manifestEngines(f.originals.get("package.json")!),
+  );
   for (const [path, bytes] of target ? f.postimages : f.originals) {
     assert.deepEqual(await readFile(join(f.root, path)), bytes, path);
   }

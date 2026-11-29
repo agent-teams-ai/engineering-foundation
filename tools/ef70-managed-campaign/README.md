@@ -56,11 +56,28 @@ evidence. Process observations distinguish captured child identities from the
 limited same-user process census and never claim whole-host visibility.
 If resolving a proc cwd target is denied, the observer tries the existing proc
 link read and rechecks the PID/start identity before using that path. Both
-operations keep their normal operating-system permission checks. Failed reads
-retain the observed identity, directory UID, operation and error code. A live
-same-user process whose cwd remains inaccessible is unresolved debt; recorded
+ordinary operations keep their normal operating-system permission checks. Failed
+reads retain the observed identity, directory UID, operation and error code.
+
+When both ordinary reads are denied, the explicitly selected hosted observer may
+use the Ubuntu runner's existing passwordless `sudo` capability for one additional
+metadata observation. Its only privileged operation is the fixed system
+`readlink --zero -- /proc/<validated PID>/cwd`, wrapped in the fixed system
+`timeout` utility. It uses absolute system executables, a closed argument list,
+an empty stdin, a token-free environment and `/` as its working directory. The
+helper records its actual outcome, configured output and time bounds, and exact
+PID/start and directory UID observations before and after the read. It accepts
+only a successful, unambiguous absolute cwd result with unchanged identity. A
+timeout is a refusal, not proof that every operating-system process has exited.
+
+The observer selection is removed from production child environments. Candidate
+code, Node, the published controller and package-manager commands keep their
+ordinary runner identity. No OS access policy is changed. A live same-user
+process whose cwd remains inaccessible is still unresolved debt; recorded
 children, occupied consumer paths and unresolved live processes still prevent
-recovery. A different process group or session is not evidence of release.
+recovery. A different process group or session is not evidence of release. The
+early native census exercises this same observation path before the long producer
+checks and must succeed on the actual hosted runner.
 
 ## Execution and custody
 

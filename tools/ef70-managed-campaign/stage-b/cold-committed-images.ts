@@ -41,6 +41,17 @@ function sameIdentity(left: FileStat, right: FileStat): boolean {
   return left.birthtimeNs === right.birthtimeNs && left.dev === right.dev && left.ino === right.ino;
 }
 
+function sameSnapshot(left: FileStat, right: FileStat): boolean {
+  return (
+    sameIdentity(left, right) &&
+    left.ctimeNs === right.ctimeNs &&
+    left.mode === right.mode &&
+    left.mtimeNs === right.mtimeNs &&
+    left.nlink === right.nlink &&
+    left.size === right.size
+  );
+}
+
 function assertBoundedRegularFile(
   stat: FileStat,
   path: string,
@@ -49,8 +60,8 @@ function assertBoundedRegularFile(
     throw new Error(`Committed source image is not a bounded regular file: ${path}`);
   }
   // The published 0.5.2 recovery owner links the verified rollback inode at
-  // the destination, then retires the rollback name. Two links are therefore
-  // a real but incomplete CAS publication state: wait, never accept it.
+  // the destination, then retires the rollback name. Two links are a real
+  // but incomplete CAS publication state: wait, never accept it.
   if (stat.nlink === 2n) {
     return "transient-two-link";
   }
@@ -60,47 +71,61 @@ function assertBoundedRegularFile(
   return "exclusive";
 }
 
-function observeExclusiveImage(root: string, image: CommittedSourceImage): boolean {
+function validateImageSelection(image: CommittedSourceImage): void {
+  if (!image.path || image.path.includes("\0") || isAbsolute(image.path)) {
+    throw new Error("Committed source image path must be relative and nonempty.");
+  }
+  for (const segment of image.path.split("/")) {
+    if (!segment || segment === "." || segment === "..") {
+      throw new Error("Committed source image path is not canonical.");
+    }
+  }
   if (
-    image.path.length === 0 ||
-    image.path.includes("\0") ||
-    isAbsolute(image.path) ||
-    image.path
-      .split("/")
-      .some((segment) => segment.length === 0 || segment === "." || segment === "..") ||
     !Number.isSafeInteger(image.mode) ||
     image.mode < 0 ||
     image.mode > 0o777 ||
     image.bytes.length > maximumObservedBytes
   ) {
-    throw new Error("Committed source image selection is not bounded and relative.");
+    throw new Error("Committed source image selection is not bounded.");
   }
+}
+
+function selectedPath(root: string, image: CommittedSourceImage): string {
+  validateImageSelection(image);
   const absolute = resolve(root, image.path);
   const relativePath = relative(root, absolute);
   if (
-    relativePath.length === 0 ||
+    !relativePath ||
     relativePath === ".." ||
     relativePath.startsWith(`..${sep}`) ||
     isAbsolute(relativePath)
   ) {
     throw new Error("Committed source image escapes its consumer root.");
   }
-  const before = missing(() => lstatSync(absolute, { bigint: true }));
-  if (before === undefined) {
-    return false;
+  return absolute;
+}
+
+function readBoundedDescriptor(descriptor: number, expectedBytes: number): Buffer | undefined {
+  const content = Buffer.alloc(expectedBytes + 1);
+  let offset = 0;
+  while (offset < content.length) {
+    const count = readSync(descriptor, content, offset, content.length - offset, null);
+    if (count === 0) {
+      break;
+    }
+    offset += count;
   }
-  if (assertBoundedRegularFile(before, absolute) === "transient-two-link") {
-    return false;
-  }
-  if (before.size !== BigInt(image.bytes.length)) {
-    return false;
-  }
+  return offset === expectedBytes ? content.subarray(0, offset) : undefined;
+}
+
+function readStableImage(
+  path: string,
+  image: CommittedSourceImage,
+  before: FileStat,
+): boolean {
   let descriptor: number;
   try {
-    descriptor = openSync(
-      absolute,
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-    );
+    descriptor = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch (error) {
     if (errorCode(error) === "ENOENT") {
       return false;
@@ -109,60 +134,56 @@ function observeExclusiveImage(root: string, image: CommittedSourceImage): boole
   }
   try {
     const opened = fstatSync(descriptor, { bigint: true });
-    if (assertBoundedRegularFile(opened, absolute) === "transient-two-link") {
+    if (assertBoundedRegularFile(opened, path) === "transient-two-link") {
       return false;
     }
     if (
-      !sameIdentity(before, opened) ||
-      before.size !== opened.size ||
-      before.mode !== opened.mode ||
+      !sameSnapshot(before, opened) ||
       opened.size !== BigInt(image.bytes.length) ||
       Number(opened.mode & 0o777n) !== image.mode
     ) {
       return false;
     }
-    const content = Buffer.alloc(image.bytes.length + 1);
-    let offset = 0;
-    while (offset < content.length) {
-      const count = readSync(descriptor, content, offset, content.length - offset, null);
-      if (count === 0) {
-        break;
-      }
-      offset += count;
-    }
-    const after = fstatSync(descriptor, { bigint: true });
-    if (assertBoundedRegularFile(after, absolute) === "transient-two-link") {
+    const content = readBoundedDescriptor(descriptor, image.bytes.length);
+    if (content === undefined) {
       return false;
     }
+    const after = fstatSync(descriptor, { bigint: true });
     if (
-      !sameIdentity(opened, after) ||
-      opened.size !== after.size ||
-      opened.mode !== after.mode ||
-      opened.mtimeNs !== after.mtimeNs ||
-      opened.ctimeNs !== after.ctimeNs
+      assertBoundedRegularFile(after, path) === "transient-two-link" ||
+      !sameSnapshot(opened, after)
     ) {
       return false;
     }
-    const current = missing(() => lstatSync(absolute, { bigint: true }));
+    const current = missing(() => lstatSync(path, { bigint: true }));
     if (current === undefined) {
       return false;
     }
-    if (assertBoundedRegularFile(current, absolute) === "transient-two-link") {
-      return false;
-    }
     if (
-      !sameIdentity(after, current) ||
-      after.size !== current.size ||
-      after.mode !== current.mode ||
-      after.mtimeNs !== current.mtimeNs ||
-      after.ctimeNs !== current.ctimeNs
+      assertBoundedRegularFile(current, path) === "transient-two-link" ||
+      !sameSnapshot(after, current)
     ) {
       return false;
     }
-    return offset === image.bytes.length && content.subarray(0, offset).equals(image.bytes);
+    return content.equals(image.bytes);
   } finally {
     closeSync(descriptor);
   }
+}
+
+function observeExclusiveImage(root: string, image: CommittedSourceImage): boolean {
+  const path = selectedPath(root, image);
+  const before = missing(() => lstatSync(path, { bigint: true }));
+  if (before === undefined) {
+    return false;
+  }
+  if (assertBoundedRegularFile(before, path) === "transient-two-link") {
+    return false;
+  }
+  if (before.size !== BigInt(image.bytes.length)) {
+    return false;
+  }
+  return readStableImage(path, image, before);
 }
 
 export function committedSourceImagesPresent(

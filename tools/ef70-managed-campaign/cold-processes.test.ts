@@ -273,14 +273,17 @@ test("EF70 native Linux census keeps an unused consumer free of unresolved proce
   }
 });
 
-function deniedFixture(identities: readonly (ProcessIdentity | undefined)[] = [identity(6120)]) {
+function deniedFixture(
+  identities: readonly (ProcessIdentity | undefined)[] = [identity(6120)],
+  failures: readonly [string, string] = ["EACCES", "EPERM"],
+) {
   return fakeProc([
     {
       pid: 6120,
       uid: effectiveUid,
       identities,
-      realpath: fault("EACCES"),
-      readlink: fault("EPERM"),
+      realpath: fault(failures[0]),
+      readlink: fault(failures[1]),
     },
   ]);
 }
@@ -338,15 +341,7 @@ test("EF70 hosted metadata is never used for an ordinary disappearance observati
     ["ENOENT", "EACCES"],
     ["EPERM", "ENOENT"],
   ]) {
-    const fixture = fakeProc([
-      {
-        pid: 6120,
-        uid: effectiveUid,
-        identities: [identity(6120)],
-        realpath: fault(realpathCode!),
-        readlink: fault(readlinkCode!),
-      },
-    ]);
+    const fixture = deniedFixture([identity(6120)], [realpathCode!, readlinkCode!]);
     const observed = processObservation(consumerRoot, [], {
       ...fixture.reader,
       hostedCwd: () => {
@@ -354,6 +349,30 @@ test("EF70 hosted metadata is never used for an ordinary disappearance observati
       },
     });
     assert.deepEqual(observed.unresolvedCwd, [identity(6120)]);
+    assert.deepEqual(observed.hostedCwdReads, []);
+  }
+});
+
+test("EF70 mixed cwd failures retain a live replacement before final binding", () => {
+  const original = identity(6120),
+    replacement = identity(6120, { start: "4000" });
+  const failures = [
+    ["EACCES", "ENOENT"],
+    ["EPERM", "ENOENT"],
+    ["ENOENT", "EACCES"],
+    ["ENOENT", "ENOENT"],
+  ] as const;
+  for (const [realpathCode, readlinkCode] of failures) {
+    const fixture = deniedFixture([original, replacement], [realpathCode, readlinkCode]);
+    const observed = processObservation(consumerRoot, [], {
+      ...fixture.reader,
+      hostedCwd: () => {
+        throw new Error("Mixed disappearance failures must not select privileged observation");
+      },
+    });
+    assert.deepEqual(observed.livePrior, []);
+    assert.deepEqual(observed.ownedCwd, []);
+    assert.deepEqual(observed.unresolvedCwd, [replacement]);
     assert.deepEqual(observed.hostedCwdReads, []);
   }
 });

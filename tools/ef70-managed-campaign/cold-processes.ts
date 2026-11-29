@@ -242,7 +242,7 @@ function processCwd(
       return hostedProcessCwd(observed, observedDirectoryUid, observations, reader);
     }
     const remaining = reader.identity(pid);
-    if (remaining?.start === observed.start && remaining.state !== "Z") {
+    if (remaining !== undefined && remaining.state !== "Z") {
       observations.unresolved.push(remaining);
     }
     return undefined;

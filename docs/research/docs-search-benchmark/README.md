@@ -13,4 +13,29 @@ All paths in `questions.jsonl` use `<repository-name>/docs/<source-path>` as the
 
 **Fairness:** same Markdown files and version snapshots per engine; no watcher; one writer/index; fixed model + runtime versions; separate cold download/indexing and warm query; record failed/missing/expired queries as INCOMPLETE, never as zero accuracy or a pass. Lexical and semantic algorithms cannot be considered ranked against each other if one cannot load or if it uses a smaller file set. The evaluator may report path-level MRR@10 and Recall@5 but cannot assert answer correctness from these labels. Measure resource costs on an explicitly invoked CI runner, not a user laptop.
 
-**Do not enable any search provider by default.** This is a research-only fixture governed by [the plan](../../docs/development/docs-optional-capabilities-pilot-2026-11-29.md).
+**Do not enable any search provider by default.** This is a research-only fixture governed by [the plan](../../development/docs-optional-capabilities-pilot-2026-11-29.md).
+
+## Decision policy and reproducibility
+
+English is the primary selection metric. Report English and Russian Recall@5
+and MRR@10 separately alongside overall metrics. The Russian pairs are useful
+as multilingual stress probes; they do not outweigh the main English result.
+Do not alter the frozen questions after inspecting the scores.
+
+The runner records both the path-list SHA-256 and a digest of the sorted path
+and content-hash manifest. The offline evaluator requires the exact path list:
+
+```bash
+node scripts/docs-search-benchmark.ts evaluate QUESTIONS.jsonl RECEIPTS.jsonl scope.txt
+```
+
+Any missing/failed receipt or out-of-scope path invalidates the full score.
+The four negative probes remain unadjudicated. For QMD, the CPU-only hybrid
+uses an explicit lex/vec query document and disables reranking; the child
+process runs without CI mode, matching the successful one-query diagnostic.
+It is not a test of QMD's complete query-expansion/reranking pipeline.
+
+An engine result is only a candidate path. Keep current source and lifecycle
+status authoritative; exact names and catalog lookup remain the default path
+before any optional semantic retrieval. Do not enable background indexing
+or a model download on ordinary developer sessions.

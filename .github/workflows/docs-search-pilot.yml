@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'docs:search-pilot')
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: [qmd, grepai, local-rag]
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || '["qmd","grepai","local-rag"]') }}
     env:
       CI: "1"
       DO_NOT_TRACK: "1"

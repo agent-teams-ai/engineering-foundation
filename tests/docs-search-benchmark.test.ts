@@ -125,5 +125,7 @@ void test("candidate-path metrics require complete receipts and do not grade unr
       ]),
     /one engine/u,
   );
-  assert.equal(commandFor("qmd-hybrid", "text").args.includes("--no-rerank"), true);
+  const hybrid = commandFor("qmd-hybrid", "auth recovery");
+  assert.equal(hybrid.args.includes("--no-rerank"), true);
+  assert.equal(hybrid.args[1], "lex: auth recovery\\nvec: auth recovery");
 });

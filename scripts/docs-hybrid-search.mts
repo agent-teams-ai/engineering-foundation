@@ -272,9 +272,7 @@ function hybrid(root: string, query: string, documents: readonly Document[]): Do
     const mirror = ownedDirectory(join(cache, "sources"), false);
     const config = ownedDirectory(join(cache, "config"), false);
     const configPath = join(config, INDEX + ".yml");
-    if (
-      readRegular(configPath, 8192).toString("utf8") !== configText(mirror, receipt.model)
-    ) {
+    if (readRegular(configPath, 8192).toString("utf8") !== configText(mirror, receipt.model)) {
       throw new Error("QMD configuration changed; refresh required");
     }
     for (const file of ["index.sqlite-wal", "index.sqlite-shm"]) {

@@ -1,3 +1,4 @@
+# Source-bound continuation after original preparation 46267608187/1.
 name: Foundation node type provider pre-PR
 
 on:
@@ -26,8 +27,9 @@ jobs:
         shell: bash
     env:
       AGENT_TEAMS_FOUNDATION_SOURCE_ROOT: ${{ github.workspace }}/candidate
-      AGENT_TEAMS_FOUNDATION_SOURCE_SHA: 53d8bbcc30df6ee5e7d7b38828398404fbdfb415
-      CANDIDATE_TREE: 0d72a7aa8f4861ef44d63879175e113cb53ffab4
+      AGENT_TEAMS_FOUNDATION_SOURCE_SHA: ca27146184f4092a0cf5eabe8791a8d70ddc9574
+      CANDIDATE_TREE: 305900da83f5ea7614291878ace1b2c71974bc6c
+      CANDIDATE_PARENT: 53d8bbcc30df6ee5e7d7b38828398404fbdfb415
       CANDIDATE_BASE: a1d5f943514bcf1c01fa5190c334bb1224c6b8f3
       NX_DAEMON: "false"
       NODE_DISABLE_COMPILE_CACHE: "1"
@@ -65,6 +67,7 @@ jobs:
               "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "candidateCommit": os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"],
               "candidateTree": os.environ["CANDIDATE_TREE"],
+              "candidateParent": os.environ["CANDIDATE_PARENT"],
               "candidateBase": os.environ["CANDIDATE_BASE"],
               "finalPullRequestCi": False,
           }, indent=2) + "\n")
@@ -74,11 +77,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: agent-teams-ai/engineering-foundation
-          ref: 53d8bbcc30df6ee5e7d7b38828398404fbdfb415
+          ref: ca27146184f4092a0cf5eabe8791a8d70ddc9574
           path: candidate
           fetch-depth: 0
           persist-credentials: false
-      - name: Bind the candidate, actual main base and seven source paths
+      - name: Bind the candidate, immediate parent, actual main base and ten source paths
         id: source
         working-directory: candidate
         run: |
@@ -91,8 +94,10 @@ jobs:
           expected = sorted([
               ".changeset/steady-node-type-provider.md",
               "architecture/foundation/dependency-declarations.yaml",
-              "bun.lock", "docs/architecture/ownership.md",
-              "packages/engineering-foundation/package.json", "pnpm-lock.yaml",
+              "bun.lock", "docs/architecture/ownership.md", "docs/development/local-mode.md",
+              "packages/engineering-foundation/package.json",
+              "packages/engineering-foundation/src/local-mode/adapters/node/package-inspection.ts",
+              "pnpm-lock.yaml", "tests/local-mode-recovery.test.ts",
               "tests/package-boundary-guidance-cases.ts",
           ])
           head = os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"]
@@ -101,7 +106,7 @@ jobs:
           assert git("rev-parse", "--show-toplevel").decode().strip() == str(root)
           assert git("rev-parse", "HEAD").decode().strip() == head
           assert git("rev-parse", "HEAD^{tree}").decode().strip() == os.environ["CANDIDATE_TREE"]
-          assert git("rev-parse", "HEAD^").decode().strip() == base
+          assert git("rev-parse", "HEAD^").decode().strip() == os.environ["CANDIDATE_PARENT"]
           assert git("rev-parse", "refs/remotes/origin/main").decode().strip() == base
           assert git("merge-base", "origin/main", "HEAD").decode().strip() == base
           assert git("status", "--porcelain=v1", "--untracked-files=all") == b""
@@ -121,7 +126,7 @@ jobs:
               "changedPaths": paths, "files": files,
           }, indent=2, sort_keys=True) + "\n")
           (evidence / "candidate.patch").write_bytes(git("diff", "--binary", base, head))
-          print(f"Bound clean candidate {head}, actual main {base}, {len(files)} tracked files, seven changed paths.")
+          print(f"Bound clean candidate {head}, actual main {base}, {len(files)} tracked files, {len(paths)} changed paths.")
           PY
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         id: setup-pnpm
@@ -170,12 +175,16 @@ jobs:
           AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: ${{ steps.setup-pnpm.outputs.bin-dest }}/pnpm
         run: |
           python3 - <<'PY'
-          import datetime, hashlib, json, os, pathlib, shutil, subprocess, sys
+          import datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys
           root = pathlib.Path.cwd()
           evidence = pathlib.Path(os.environ["EVIDENCE_ROOT"])
           node = os.environ["AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE"]
           bun = os.environ["AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE"]
-          selected = "tests/package-boundary-guidance-cases.ts"
+          selected = [
+              "tests/package-boundary-guidance-cases.ts",
+              "packages/engineering-foundation/src/local-mode/adapters/node/package-inspection.ts",
+              "tests/local-mode-recovery.test.ts",
+          ]
           def run(name, args):
               record = {"argv": args, "cwd": str(root),
                         "startedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()}
@@ -222,15 +231,48 @@ jobs:
           run("install", [bun, "tools/dev.mts", "install"])
           run("build", [bun, "tools/dev.mts", "build"])
           assert subprocess.check_output(["git", "status", "--porcelain=v1", "--untracked-files=all"]) == b""
-          run("owner-cleanup", [node, "packages/stack-toolchain/dist/cli.js", "fix", "--", selected])
+          run("owner-cleanup", [node, "packages/stack-toolchain/dist/cli.js", "fix", "--", *selected])
           changed = subprocess.check_output(["git", "diff", "--name-only", "HEAD"]).decode().splitlines()
-          assert set(changed) <= {selected}, changed
+          assert set(changed) <= set(selected), changed
           assert subprocess.check_output(["git", "diff", "--cached", "--name-only"]) == b""
           run("source-digest-after-cleanup", digest_args)
-          (evidence / "cleanup").mkdir()
-          shutil.copyfile(root / selected, evidence / "cleanup" / "package-boundary-guidance-cases.ts")
-          (evidence / "cleanup.sha256").write_text(hashlib.sha256((root / selected).read_bytes()).hexdigest() + "\n")
+          cleanup_hashes = {}
+          for path in selected:
+              destination = evidence / "cleanup" / path
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(root / path, destination)
+              cleanup_hashes[path] = hashlib.sha256((root / path).read_bytes()).hexdigest()
+          (evidence / "cleanup.json").write_text(json.dumps(cleanup_hashes, indent=2, sort_keys=True) + "\n")
           (evidence / "cleanup.patch").write_bytes(subprocess.check_output(["git", "diff", "--binary", "HEAD"]))
+          run("build-after-cleanup", [bun, "tools/dev.mts", "build"])
+          run("focused-original-package-inspection", [
+              node, "--test", "--test-concurrency=1", "--test-reporter=tap",
+              "--test-name-pattern=^(self-check resolves package metadata from the executable after command-host relocation|installed lifecycle, reporting and coordination retain identities and relative artifact paths|source v3 schema is required by package and archive inventories)$",
+              "tests/cli.test.mjs", "tests/foundation-local-mode-transaction-e2e.test.mjs",
+              "tests/package-release-inventory.test.mjs",
+          ])
+          original_lines = (evidence / "focused-original-package-inspection.log").read_text().splitlines()
+          assert "# pass 3" in original_lines and "# fail 0" in original_lines, "Exactly three original failures must now pass."
+          original_passed = [match.group(1) for line in original_lines
+                             if (match := re.fullmatch(r"ok [0-9]+ - (.+)", line))]
+          assert sorted(original_passed) == sorted([
+              "self-check resolves package metadata from the executable after command-host relocation",
+              "installed lifecycle, reporting and coordination retain identities and relative artifact paths",
+              "source v3 schema is required by package and archive inventories",
+          ]), original_passed
+          run("focused-declaration-dependencies", [
+              node, "--test", "--test-concurrency=1", "--test-reporter=tap",
+              "--test-name-pattern=^(inspects required declaration packages and rejects missing declaration files or packages|rejects a broken JavaScript dependency even when its declarations are installed)$",
+              "tests/local-mode-recovery.test.ts",
+          ])
+          declaration_lines = (evidence / "focused-declaration-dependencies.log").read_text().splitlines()
+          assert "# pass 2" in declaration_lines and "# fail 0" in declaration_lines, "Both new declaration dependency regressions must pass."
+          declaration_passed = [match.group(1) for line in declaration_lines
+                                if (match := re.fullmatch(r"ok [0-9]+ - (.+)", line))]
+          assert sorted(declaration_passed) == sorted([
+              "inspects required declaration packages and rejects missing declaration files or packages",
+              "rejects a broken JavaScript dependency even when its declarations are installed",
+          ]), declaration_passed
           run("check-changed", [bun, "tools/dev.mts", "check:changed"])
           changed_logs = list((root / ".worker-tmp").glob("check-changed-*.log"))
           assert len(changed_logs) == 1, "The changed-files gate must execute its owning full repository check."
@@ -238,9 +280,16 @@ jobs:
           run("check-fast", [bun, "tools/dev.mts", "check:fast"])
           run("security-workflows", [bun, "tools/dev.mts", "security:workflows"])
           run("package-boundary", [node, "--test", "--test-concurrency=1", "tests/package-boundary.test.mjs"])
-          run("fms-companion-release", [node, "--test",
-              "--test-name-pattern=pending Foundation releases version FMS when its canonical packed manifest changes",
+          run("fms-companion-release", [node, "--test", "--test-reporter=tap",
+              "--test-name-pattern=^pending Foundation releases version FMS when its canonical packed manifest changes$",
               "tests/pack-publish-manifest.test.mjs"])
+          fms_lines = (evidence / "fms-companion-release.log").read_text().splitlines()
+          assert "# pass 1" in fms_lines and "# fail 0" in fms_lines, "The FMS companion release regression must pass."
+          fms_passed = [match.group(1) for line in fms_lines
+                        if (match := re.fullmatch(r"ok [0-9]+ - (.+)", line))]
+          assert fms_passed == [
+              "pending Foundation releases version FMS when its canonical packed manifest changes",
+          ], fms_passed
           run("changeset-coverage", [bun, "scripts/check-changeset-coverage.mjs",
                                     "--base", os.environ["CANDIDATE_BASE"]])
           PY
@@ -256,9 +305,16 @@ jobs:
               return subprocess.check_output(["git", *args])
           (evidence / "source-final.status").write_bytes(git("status", "--porcelain=v1", "--untracked-files=all"))
           (evidence / "source-final.patch").write_bytes(git("diff", "--binary", "HEAD"))
-          selected = "tests/package-boundary-guidance-cases.ts"
-          if (root / selected).is_file():
-              shutil.copyfile(root / selected, evidence / "selected-final.ts")
+          selected = [
+              "tests/package-boundary-guidance-cases.ts",
+              "packages/engineering-foundation/src/local-mode/adapters/node/package-inspection.ts",
+              "tests/local-mode-recovery.test.ts",
+          ]
+          for path in selected:
+              if (root / path).is_file():
+                  destination = evidence / "selected-final" / path
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(root / path, destination)
           diagnostics = evidence / "full-check-diagnostics"
           diagnostics.mkdir()
           for path in (root / ".worker-tmp").glob("check-changed-*.log"):
@@ -283,11 +339,14 @@ jobs:
           assert final["originMain"] == before["base"]
           assert set(files) == set(before["files"])
           altered = [path for path in files if files[path] != before["files"][path]]
-          assert set(altered) <= {selected}, altered
+          assert set(altered) <= set(selected), altered
           assert git("ls-files", "--others", "--exclude-standard") == b""
-          cleanup_hash = evidence / "cleanup.sha256"
+          cleanup_hash = evidence / "cleanup.json"
           if cleanup_hash.is_file():
-              assert files[selected]["sha256"] == cleanup_hash.read_text().strip()
+              cleanup_hashes = json.loads(cleanup_hash.read_text())
+              assert set(cleanup_hashes) == set(selected)
+              for path in selected:
+                  assert files[path]["sha256"] == cleanup_hashes[path], path
               command = [os.environ["AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE"], "--input-type=module", "-e",
                          "import { sourceTreeDigest } from './tools/profile-source.ts'; console.log(await sourceTreeDigest());"]
               observed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
@@ -299,7 +358,7 @@ jobs:
               assert observed.returncode == 0
               assert observed.stdout == (evidence / "source-digest-after-cleanup.log").read_bytes()
           (evidence / "source-custody.json").write_text(json.dumps({
-              "outcome": "passed", "allowedCleanupPath": selected, "alteredPaths": altered,
+              "outcome": "passed", "allowedCleanupPaths": selected, "alteredPaths": altered,
               "trackedFileCount": len(files), "finalPullRequestCi": False,
           }, indent=2) + "\n")
           PY

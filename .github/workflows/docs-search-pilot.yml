@@ -209,7 +209,12 @@ jobs:
           printf '%s  %s\n' "b82649006cb5b54ed1237fa2d1a26a7f939a4fd03150033759acbff7ff315adf" "$RUNNER_TEMP/$ollama_asset" | sha256sum -c -
           tar --zstd -xf "$RUNNER_TEMP/$ollama_asset" -C "$RUNNER_TEMP/search-bin"
           "$RUNNER_TEMP/search-bin/bin/ollama" serve > "$RUNNER_TEMP/search-evidence/ollama.log" 2>&1 &
-          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:11434/api/version > /dev/null && break || sleep 2; done
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:11434/api/version > /dev/null; then
+              break
+            fi
+            sleep 2
+          done
           curl -fsS http://127.0.0.1:11434/api/version > "$RUNNER_TEMP/search-evidence/ollama-version.json"
           "$RUNNER_TEMP/search-bin/bin/ollama" pull nomic-embed-text
           "$RUNNER_TEMP/search-bin/bin/ollama" list > "$RUNNER_TEMP/search-evidence/ollama-models.txt"

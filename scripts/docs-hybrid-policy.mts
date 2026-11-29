@@ -12,7 +12,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export interface Document {
   readonly id: string;
@@ -49,6 +49,10 @@ export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function normalizeFilesystemPath(path: string): string {
+  return process.platform === "darwin" ? path.normalize("NFD") : path;
+}
+
 function parseDocument(value: unknown): Document {
   if (
     !record(value) ||
@@ -62,9 +66,17 @@ function parseDocument(value: unknown): Document {
     throw new Error("Invalid canonical document");
   }
   const p = value.repositoryPath;
+  const hasControl = [...p].some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
   if (
-    !/^[A-Za-z0-9._@/-]+\.md$/u.test(p) ||
+    !p.endsWith(".md") ||
     p.length > 512 ||
+    p.startsWith("/") ||
+    /^[A-Za-z]:/u.test(p) ||
+    p.includes("\\") ||
+    hasControl ||
     p.split("/").some((part) => part === "" || part === "." || part === "..")
   ) {
     throw new Error("Unsafe canonical Markdown path");
@@ -161,12 +173,19 @@ export function readRegular(path: string, limit: number): Buffer {
 function checkedSource(root: string, path: string): Buffer {
   const expected = join(root, path);
   const actual = realpathSync(expected);
-  const location = relative(root, actual);
-  if (actual !== expected || isAbsolute(location) || location.startsWith(".." + sep)) {
+  const normalizedRoot = normalizeFilesystemPath(root);
+  const normalizedExpected = normalizeFilesystemPath(expected);
+  const normalizedActual = normalizeFilesystemPath(actual);
+  const location = relative(normalizedRoot, normalizedActual);
+  if (
+    normalizedActual !== normalizedExpected ||
+    isAbsolute(location) ||
+    location.startsWith(".." + sep)
+  ) {
     throw new Error("Uncontained Markdown source");
   }
   const bytes = readRegular(expected, 4 * 1024 * 1024);
-  if (realpathSync(expected) !== expected) {
+  if (normalizeFilesystemPath(realpathSync(expected)) !== normalizedExpected) {
     throw new Error("Markdown source moved during read");
   }
   return bytes;
@@ -179,7 +198,9 @@ export function snapshot(root: string, documents: readonly Document[]): Snapshot
     throw new Error("Hybrid source exceeds 2,000 documents; use fast mode");
   }
   const files = eligible
-    .toSorted((a, b) => a.repositoryPath.localeCompare(b.repositoryPath, "en"))
+    .toSorted((a, b) =>
+      a.repositoryPath < b.repositoryPath ? -1 : a.repositoryPath > b.repositoryPath ? 1 : 0,
+    )
     .map((document) => {
       const bytes = checkedSource(root, document.repositoryPath);
       size += bytes.length;
@@ -188,7 +209,7 @@ export function snapshot(root: string, documents: readonly Document[]): Snapshot
       }
       return {
         document,
-        name: hash(document.repositoryPath) + "-" + basename(document.repositoryPath).slice(-100),
+        name: hash(document.repositoryPath) + ".md",
         bytes,
         digest: hash(bytes),
       };
@@ -208,7 +229,9 @@ export function providerDocuments(
   if (!Array.isArray(rows) || rows.length > 20) {
     throw new Error("Invalid QMD response");
   }
-  const byPath = new Map(files.map((f) => [join(mirror, f.name), f.document]));
+  const byPath = new Map(
+    files.map((f) => [normalizeFilesystemPath(join(mirror, f.name)), f.document]),
+  );
   const found = new Map<string, Document>();
   for (const row of rows) {
     if (
@@ -221,7 +244,7 @@ export function providerDocuments(
     }
     // With --full-path, QMD renders paths inside its cwd relative to that cwd.
     // The process runs in the owned parent of the source projection.
-    const doc = byPath.get(resolve(dirname(mirror), row.file));
+    const doc = byPath.get(normalizeFilesystemPath(resolve(dirname(mirror), row.file)));
     if (doc === undefined) {
       throw new Error("QMD result outside current catalog");
     }

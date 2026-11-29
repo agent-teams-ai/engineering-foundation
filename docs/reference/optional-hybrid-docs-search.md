@@ -39,11 +39,17 @@ The companion expects the already installed Docs Protocol and QMD under the
 consumer's node_modules. It invokes the pinned QMD package directly, never
 a floating npx or a binary from an arbitrary checkout.
 
+On macOS, install the SQLite extension dependency once with
+`brew install sqlite`. The companion passes Homebrew's SQLite library path
+to QMD. On Linux no additional system package is required.
+
 Download the local embedding model separately, after accepting its model
 terms, from the [official GGUF repository](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF).
 Use revision `0f741b5a6585bd53aeb15cd1372c56f2a0f65e12` and verify its
 SHA-256 `b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63`.
-The approximately 334 MB file can be reused by different worktrees.
+The approximately 334 MB file can be reused by different worktrees. QMD
+selects local hardware acceleration automatically (Metal on supported Macs,
+otherwise CPU); this companion still disables query expansion and reranking.
 
 Run from the consumer root:
 
@@ -65,10 +71,11 @@ agent launch. When an index is stale, the default search still works in
 fast mode and reports the reason. An unchanged refresh reuses QMD's native
 vectors. Use the fast mode for constrained machines or exact lookups.
 
-Initial hybrid qualification targets Linux / Node 26. The fast path uses
-the existing installed portable CLI; native Windows/macOS hybrid operation
-must be qualified separately before enabling it there. The companion is
-not a new MCP server and cannot execute any retrieved Markdown.
+Hybrid qualification targets Linux x64 and macOS 15 arm64/x64 with Node 26.
+Windows remains on explicit fast fallback until its native QMD and filesystem
+lifecycle are separately qualified. The fast path uses the existing installed
+portable CLI. The companion is not a new MCP server and cannot execute any
+retrieved Markdown.
 
 ## Source authority and resources
 

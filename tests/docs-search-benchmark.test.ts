@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import {
   currentDocuments,
   decodeCatalog,
+  hash,
   providerDocuments,
   queryText,
   readRegular,
@@ -336,6 +337,39 @@ void test("bounded descriptor reads reject oversized and symlinked cache files",
       symlinkSync(source, link);
       assert.throws(() => readRegular(link, 4));
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("companion supports Unicode and spaced Markdown paths with safe hash-only projections", () => {
+  const document = companionDocument("ADR-0044", "docs/知识库/恢复 方案.md");
+  assert.deepEqual(decodeCatalog(companionEnvelope([document])), [document]);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "docs-hybrid-unicode-")));
+  try {
+    mkdirSync(join(root, "docs/知识库"), { recursive: true });
+    writeFileSync(join(root, document.repositoryPath), "# 恢复方案\n");
+    const source = snapshot(root, [document]);
+    assert.equal(source.files[0]!.name, hash(document.repositoryPath) + ".md");
+    const mirror = join(root, "sources");
+    mkdirSync(mirror);
+    writeFileSync(join(mirror, source.files[0]!.name), source.files[0]!.bytes);
+    assert.deepEqual(
+      providerDocuments(
+        JSON.stringify([{ file: join(mirror, source.files[0]!.name) }]),
+        mirror,
+        source.files,
+      ),
+      [document],
+    );
+    assert.throws(
+      () => decodeCatalog(companionEnvelope([companionDocument("bad", "docs/../escape.md")])),
+      /Unsafe/u,
+    );
+    assert.throws(
+      () => decodeCatalog(companionEnvelope([companionDocument("bad", "docs/escape\\name.md")])),
+      /Unsafe/u,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

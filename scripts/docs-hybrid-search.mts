@@ -24,6 +24,7 @@ import {
   providerDocuments,
   publishFile,
   queryText,
+  normalizeFilesystemPath,
   readRegular,
   record,
   snapshot,
@@ -100,7 +101,10 @@ function ownedDirectory(path: string, create: boolean): string {
     mkdirSync(path, { mode: 0o700, recursive: true });
   }
   const stat = lstatSync(path);
-  if (!stat.isDirectory() || realpathSync(path) !== path) {
+  if (
+    !stat.isDirectory() ||
+    normalizeFilesystemPath(realpathSync(path)) !== normalizeFilesystemPath(path)
+  ) {
     throw new Error("Unsafe cache directory");
   }
   return path;
@@ -111,7 +115,7 @@ function cacheFor(root: string, create: boolean): string {
   for (const segment of [".cache", "agent-teams-docs-search", hash(root)]) {
     parent = ownedDirectory(join(parent, segment), create);
   }
-  const location = relative(root, parent);
+  const location = relative(normalizeFilesystemPath(root), normalizeFilesystemPath(parent));
   if (!isAbsolute(location) && location !== ".." && !location.startsWith(".." + sep)) {
     throw new Error("Hybrid cache must be outside the consumer worktree");
   }
@@ -161,7 +165,9 @@ function qmd(root: string, cache: string, args: readonly string[], timeout: numb
     XDG_CACHE_HOME: join(cache, "qmd-cache"),
     QMD_CONFIG_DIR: join(cache, "config"),
     INDEX_PATH: join(cache, "index.sqlite"),
-    QMD_FORCE_CPU: "1",
+    QMD_LLAMA_GPU: "auto",
+    DYLD_LIBRARY_PATH: process.env.DYLD_LIBRARY_PATH,
+    DYLD_FALLBACK_LIBRARY_PATH: process.env.DYLD_FALLBACK_LIBRARY_PATH,
     QMD_EMBED_PARALLELISM: "1",
     NO_COLOR: "1",
     DO_NOT_TRACK: "1",
@@ -179,7 +185,7 @@ function assertOwnedFile(path: string): void {
 function synchronize(mirror: string, source: Snapshot): void {
   const wanted = new Set(source.files.map((f) => f.name));
   for (const entry of readdirSync(mirror, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^[a-f0-9]{64}-[A-Za-z0-9._@-]+\.md$/u.test(entry.name)) {
+    if (!entry.isFile() || !/^[a-f0-9]{64}\.md$/u.test(entry.name)) {
       throw new Error("Unexpected entry in owned projection");
     }
     if (!wanted.has(entry.name)) {
@@ -205,10 +211,14 @@ function assertIndex(root: string, cache: string, source: Snapshot): void {
   }
 }
 
-function refresh(root: string, modelPath: string | undefined): unknown {
-  if (process.platform !== "linux") {
-    throw new Error("Hybrid refresh currently qualified for Linux only");
+function assertHybridPlatform(): void {
+  if (process.platform !== "linux" && process.platform !== "darwin") {
+    throw new Error("Hybrid is currently qualified for Linux and macOS; use fast mode elsewhere");
   }
+}
+
+function refresh(root: string, modelPath: string | undefined): unknown {
+  assertHybridPlatform();
   const cache = cacheFor(root, true);
   return withLock(cache, () => {
     const previous = modelPath === undefined ? readReceipt(cache) : undefined;
@@ -251,9 +261,7 @@ function refresh(root: string, modelPath: string | undefined): unknown {
 }
 
 function hybrid(root: string, query: string, documents: readonly Document[]): Document[] {
-  if (process.platform !== "linux") {
-    throw new Error("Hybrid currently qualified for Linux only");
-  }
+  assertHybridPlatform();
   const cache = cacheFor(root, false);
   return withLock(cache, () => {
     const receipt = readReceipt(cache);

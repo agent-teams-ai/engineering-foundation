@@ -1,4 +1,8 @@
-import { validCohortV3, assertPreservedPolicyDocuments } from "./unselected-cohort-fixture.ts";
+import {
+  validCohortV3,
+  assertPreservedPolicyDocuments,
+  insertDuplicateKey,
+} from "./unselected-cohort-fixture.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -21,7 +25,7 @@ const cohortSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v3.sch
 const assetSchema = JSON.parse(await read("schemas/managed-runtime-policy/v1.schema.json"));
 const oldSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v2.schema.json"));
 const policySchema = JSON.parse(
-  await read("../../architecture/contracts/docs-protocol-current-policy/v3.1.schema.json"),
+  await read("../../architecture/contracts/docs-protocol-current-policy/v3.2.schema.json"),
 );
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const validatePolicy = ajv.compile(policySchema);
@@ -29,33 +33,17 @@ const validateAsset = ajv.compile(assetSchema);
 const validateCohort = ajv.compile(cohortSchema);
 const validateOld = ajv.compile(oldSchema);
 const digest = (digit) => `sha256:${digit.repeat(64)}`;
-const insertDuplicateKey = (sourceText, marker, insertion, atRoot = false) => {
-  const position = sourceText.indexOf(marker);
-  if (atRoot) {
-    assert.equal(position, 0, "root object marker must be at the start");
-    assert.ok(sourceText.startsWith("{\n"), "root object must start with a newline");
-  } else {
-    assert.ok(position > 0, `expected nested marker ${marker}`);
-    assert.equal(
-      sourceText.lastIndexOf(marker),
-      position,
-      `nested marker ${marker} must be unique`,
-    );
-  }
-  const end = position + marker.length;
-  return sourceText.slice(0, end) + insertion + sourceText.slice(end);
-};
 const pkg = { version: "1.0.0", integrity: `sha512-${"A".repeat(86)}==` };
 const valid = () => validCohortV3(hash(source));
 
-test("semantic policy 3.1 uses its own schema identity and preserves historical v3", async () => {
+test("semantic policy 3.2 uses its own schema identity and preserves historical v3 and v3.1", async () => {
   const policy = JSON.parse(source);
   assert.equal(
     policySchema.$id,
-    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.1",
+    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.2",
   );
   assert.equal(policy.schemaVersion, 3);
-  assert.equal(policy.policyVersion, "3.1.0");
+  assert.equal(policy.policyVersion, "3.2.0");
   const historicalPolicySchema = JSON.parse(
     await read("../../architecture/contracts/docs-protocol-current-policy/v3.schema.json"),
   );
@@ -66,9 +54,20 @@ test("semantic policy 3.1 uses its own schema identity and preserves historical 
   assert.equal(historicalPolicySchema.properties.policyVersion.const, "3.0.0");
   assert.equal(ajv.compile(historicalPolicySchema)(policy), false);
   assert.equal(validatePolicy(policy), true, JSON.stringify(validatePolicy.errors));
-  const previousVersion = structuredClone(policy);
-  previousVersion.policyVersion = "3.0.0";
-  assert.equal(validatePolicy(previousVersion), false);
+  const previousSchema = JSON.parse(
+    await read("../../architecture/contracts/docs-protocol-current-policy/v3.1.schema.json"),
+  );
+  assert.equal(
+    previousSchema.$id,
+    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.1",
+  );
+  assert.equal(previousSchema.properties.policyVersion.const, "3.1.0");
+  assert.equal(ajv.compile(previousSchema)(policy), false);
+  for (const version of ["3.0.0", "3.1.0"]) {
+    const previousVersion = structuredClone(policy);
+    previousVersion.policyVersion = version;
+    assert.equal(validatePolicy(previousVersion), false);
+  }
 });
 
 test("v3 policy is closed and the packed projection binds its exact bytes", async () => {
@@ -76,7 +75,7 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   await assertPreservedPolicyDocuments(read, hash);
   assert.equal(
     hash(source),
-    "sha256:18db0135d1d6191ef78c1feb243f5dc672aaed9985f52be1a72af4fdd7e9bb4e",
+    "sha256:92bf299e57a5bcf90cdf3e4c17c8dd0d3ca2c3f7c6d2d43d38db75ab188fe4cc",
   );
   assert.equal(validatePolicy(policy), true, JSON.stringify(validatePolicy.errors));
   for (const [family, current] of [
@@ -154,12 +153,15 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
     runtimeLane: "node-26-managed-qualified",
     status: "candidate-unqualified",
   });
-  assert.equal(policy.managedRuntime.lanes["node-24-production-default"].default, false);
-  assert.equal(policy.managedRuntime.lanes["node-26-managed-qualified"].default, true);
-  assert.equal(
-    policy.managedRuntime.lanes["node-26-managed-qualified"].qualificationRuntime.nodeVersion,
-    "26.12.1",
-  );
+  for (const [lane, defaultValue, pnpmVersion, nodeVersion] of [
+    ["node-24-production-default", false, "11.20.0", "24.22.3"],
+    ["node-26-managed-qualified", true, "11.24.0", "26.12.1"],
+  ]) {
+    const selected = policy.managedRuntime.lanes[lane];
+    assert.equal(selected.default, defaultValue);
+    assert.equal(selected.qualificationRuntime.pnpmVersion, pnpmVersion);
+    assert.equal(selected.qualificationRuntime.nodeVersion, nodeVersion);
+  }
   assert.equal(policy.history.preservedSchemas.length, 15);
   const protectedHistory = new Map(
     policy.history.preservedSchemas.map((item) => [item.path, item.sha256]),
@@ -185,6 +187,10 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   for (const item of policy.history.preservedSchemas) {
     assert.equal(hash(await read(`../../${item.path}`)), item.sha256, item.path);
   }
+});
+
+test("v3 policy refuses exact-lane and closed-projection mutations", () => {
+  const policy = JSON.parse(source);
   for (const change of [
     (p) => {
       p.managedCandidate.selected = true;
@@ -268,6 +274,7 @@ test("unselected v3 validates closed tuple, lanes, identity and packed policy re
   defaultLane.runtime.selectedLane = "node-24-production-default";
   defaultLane.runtime.node = ">=24.22.3 <25";
   defaultLane.runtime.qualificationRuntime.nodeVersion = "24.22.3";
+  defaultLane.runtime.qualificationRuntime.pnpmVersion = "11.20.0";
   assert.equal(
     (await loadUnselectedCohortV3(JSON.stringify(defaultLane))).runtime.selectedLane,
     "node-24-production-default",
@@ -468,6 +475,16 @@ test("direct Cohort v3 binder rejects wrong policy identity, digest, tuple and d
     (candidate) => {
       candidate.runtime.qualificationRuntime.nodeVersion = "26.10.0";
     },
+    (candidate) => {
+      candidate.runtime.policy.version = "3.1.0";
+    },
+    (candidate) => {
+      candidate.runtime.qualificationRuntime.pnpmVersion = "11.20.0";
+    },
+    (candidate) => {
+      candidate.runtime.policy.version = "3.1.0";
+      candidate.runtime.qualificationRuntime.pnpmVersion = "11.20.0";
+    },
   ]) {
     const candidate = valid();
     mutate(candidate);
@@ -476,6 +493,9 @@ test("direct Cohort v3 binder rejects wrong policy identity, digest, tuple and d
   for (const mutate of [
     (packed) => {
       packed.policyVersion = "2.0.0";
+    },
+    (packed) => {
+      packed.policyVersion = "3.1.0";
     },
     (packed) => {
       packed.lanes["node-24-production-default"].default = true;

@@ -21,7 +21,7 @@ import type { PackedManagedRuntimePolicy } from "../dist/consumer-integration/ap
 
 type Node26RuntimeFixture = {
   readonly nodeVersion: "26.12.1";
-  readonly pnpmVersion: "11.20.0";
+  readonly pnpmVersion: "11.24.0";
   readonly platform: "linux";
   readonly architecture: "x64";
 };
@@ -62,7 +62,7 @@ type CohortFixture = Omit<
   > & {
     readonly policy: {
       readonly id: "agent-teams.docs-protocol-current-policy";
-      readonly version: "3.1.0";
+      readonly version: "3.2.0";
       readonly digest: `sha256:${string}`;
     };
     readonly selectedLane: "node-26-managed-qualified";
@@ -150,7 +150,7 @@ const lockfileBytes = Buffer.from(stringify(lockfile));
 const sourceDigest = digest("f");
 export const policy: PackedRuntimePolicyFixture = {
   policyId: "agent-teams.docs-protocol-current-policy",
-  policyVersion: "3.1.0",
+  policyVersion: "3.2.0",
   sourceDigest,
   pnpm: ">=11.17.0 <12",
   lanes: {
@@ -168,7 +168,7 @@ export const policy: PackedRuntimePolicyFixture = {
       node: ">=26.12.1 <27",
       qualificationRuntime: {
         nodeVersion: "26.12.1",
-        pnpmVersion: "11.20.0",
+        pnpmVersion: "11.24.0",
         platform: "linux",
         architecture: "x64",
       },
@@ -284,7 +284,7 @@ export const createRequestFixture = (
 export const request = createRequestFixture(policy);
 export const exactRuntime: DocsProtocolQualificationRuntimeObservation = {
   nodeVersion: "26.12.1",
-  pnpmVersion: "11.20.0",
+  pnpmVersion: "11.24.0",
   platform: "linux",
   architecture: "x64",
 };

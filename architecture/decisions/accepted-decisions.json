@@ -376,6 +376,11 @@
       "id": "ADR-0078",
       "path": "docs/decisions/0078-preserve-declared-managed-consumer-node-compatibility.md",
       "immutableDigest": "sha256:60fe18f6ac209a642c0a2ad9627cd1b809f1e4f060284b270aaf6b0602059fc5"
+    },
+    {
+      "id": "ADR-0079",
+      "path": "docs/decisions/0079-offline-capable-managed-pnpm-policy.md",
+      "immutableDigest": "sha256:ca9207183586dc551f046c46bf81327d5a78873594647e140511fd7ddabd67a3"
     }
   ]
 }

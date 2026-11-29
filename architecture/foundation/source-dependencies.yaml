@@ -715,6 +715,8 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/public-managed-registry-canary-generation3-fixtures.ts
@@ -789,6 +791,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/unselected-managed-profile-v4.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cli-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3-fixtures.mts
+      - packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3.test.mts
       - packages/docs-protocol-agent-teams/tests/qualification-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification.test.mjs

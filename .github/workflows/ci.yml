@@ -108,6 +108,12 @@ jobs:
         id: setup-bun
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        with: { node-version: "24.22.3" }
+      - name: Retain physical Node 24 for current managed strict compatibility
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        run: printf 'PACK_TEST_GENERATION2_NODE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node-version }}
       - name: Retain the compatibility test Node executable
@@ -132,6 +138,11 @@ jobs:
       - name: Qualify publishable packages in a fresh strict-engine consumer
         run: pnpm node-compatibility:qualification
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
+      - name: Provision current managed pnpm for the Node 26 compatibility regressions
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/node26-compatibility
+        run: node scripts/provision-current-managed-pnpm.ts
       - name: Run focused observable compatibility regressions
         env:
           AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.setup-bun.outputs.bun-path }}
@@ -274,6 +285,12 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}/producer-4
           TMPDIR: ${{ runner.temp }}/producer-4
         run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision current managed pnpm independently of the historical custody tools
+        if: ${{ matrix.pair.second == '4' || matrix.pair.second == '6' || matrix.pair.second == '8' }}
+        working-directory: b
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/producer-${{ matrix.pair.second }}
+        run: node scripts/provision-current-managed-pnpm.ts
       - name: Run both isolated test shards
         id: test-pair
         run: node a/scripts/run-ci-test-pair.mts test "$FIRST_SHARD" "$SECOND_SHARD"

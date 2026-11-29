@@ -113,3 +113,24 @@ seeing results or use the same set to tune and independently qualify a winner.
 - Scope: complete this pilot before expanding production integrations;
   estimate 50–100 tooling/test LOC, complexity 3/10, expected reliability
   8/10 after qualification, confidence 7/10 pending actual provider runs.
+
+### P4 follow-up: actual documented precondition and execution trust
+
+Author review found a concrete documentation false-positive: the preflight
+claims Node 26 is required, but `node --version` succeeds on any Node major.
+Before final qualification, assert the stated major directly in the sole
+Markdown executable annotation; pin the entire parsed source annotation list
+(including options), not only command strings. Keep one negative missing-file
+control, and verify the version assertion itself fails on an incompatible
+runtime. Restrict optional label-triggered runs to same-repository PRs; label
+application and an in-branch digest are not independent approval or an OS
+sandbox. No production secrets, elevated permissions, auto-installation or
+general-purpose execution is added.
+
+Critique: this fixes the actual documentation claim rather than duplicating
+the existing product quickstart. The stronger digest prevents accidental
+drift of annotation options; a malicious author who controls workflow code
+can still change the digest, so only a trusted disposable runner and
+independent review provide the appropriate execution boundary. Keep
+search-engine evidence tied to the exact unchanged search inputs rather
+than claiming an unrelated documentation change requalified all search runs.

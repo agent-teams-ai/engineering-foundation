@@ -284,9 +284,16 @@ class ProcessSampling {
       const installer = this.installer;
       // Preserve the original observation route for callers without a selected
       // installer. The H1 route checks non-sensitive process facts first.
-      const initialEnvironment = installer === undefined ? this.read("environ") : undefined;
-      if (installer === undefined && initialEnvironment === undefined) {
-        return undefined;
+      // Keep the original non-H1 validation order: a malformed environment
+      // must refuse before a later exe/cwd disappearance can hide that error.
+      let originalEnvironment: Readonly<Record<string, string>> | undefined;
+      if (installer === undefined) {
+        const environment = this.read("environ");
+        if (environment === undefined) {
+          return undefined;
+        }
+        this.phase = "pass-" + pass + "-environment-parse";
+        originalEnvironment = environmentFrom(environment);
       }
       const executable = this.read("exe");
       if (executable === undefined) {
@@ -310,14 +317,13 @@ class ProcessSampling {
       // An excluded process still receives two complete PID/start/UID-bound
       // passes and remains charged to original process settlement. Only the
       // actual potential installer needs an environ read. Its denial is fatal.
-      const environment = installer === undefined
-        ? initialEnvironment
-        : eligible ? this.read("environ") : undefined;
-      if (eligible && environment === undefined) {
+      const environment = installer !== undefined && eligible ? this.read("environ") : undefined;
+      if (installer !== undefined && eligible && environment === undefined) {
         return undefined;
       }
       this.phase = "pass-" + pass + "-environment-parse";
-      const selectedEnvironment = environment === undefined ? {} : environmentFrom(environment);
+      const selectedEnvironment = originalEnvironment ??
+        (environment === undefined ? {} : environmentFrom(environment));
       this.phase = "pass-" + pass + "-fields-parse";
       const observed: ProcessFields = {
         executable: executablePath,

@@ -6,7 +6,7 @@ An isolated CI host must have Node 26 available before executing any of the docu
 
 <!-- test {"testId":"docs-runtime-preflight","detectSteps":false,"runOn":[{"platforms":["linux"]}]} -->
 
-<!-- step {"description":"Check that the documented Node executable exists","runShell":"node --version"} -->
+<!-- step {"description":"Check that the documented Node major is 26","runShell":"node -e \"if (process.versions.node.split('.')[0] !== '26') process.exit(1)\""} -->
 
 The official portable Docs Protocol installation guide must exist before agents follow its instructions:
 

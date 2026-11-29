@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   doc-detective:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'docs:pilot')
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:pilot'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v4 pinned
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "26.12.1"
       - name: Resolve only the reviewed Markdown procedure
@@ -49,9 +49,10 @@ jobs:
             const selected = tests.filter((entry) => entry.testId === "docs-runtime-preflight");
             const contexts = selected.length === 1 && tests.length === 1 ? selected[0].contexts : null;
             const actualSteps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
-            const sourceSteps = [...source.matchAll(/<!-- step (\{[^\n]+\}) -->/g)].map((match) => JSON.parse(match[1]).runShell);
-            const sourceSha256 = createHash("sha256").update(JSON.stringify(sourceSteps)).digest("hex");
-            if (sourceSha256 !== "df4483c9c5c2efd81ec8c04f554234ff8a6423235b2984ac926c9884ec677cad") {
+            const sourceAnnotations = [...source.matchAll(/<!-- step (\{[^\n]+\}) -->/g)].map((match) => JSON.parse(match[1]));
+            const sourceSteps = sourceAnnotations.map((step) => step.runShell);
+            const sourceSha256 = createHash("sha256").update(JSON.stringify(sourceAnnotations)).digest("hex");
+            if (sourceSha256 !== "f81ce94005e2a6f84c0ca606f89276b80170ab77ec6414a1152c9acc0916ef51") {
               throw new Error("Documentation shell instructions changed since review; refuse execution");
             }
             const actual = Array.isArray(actualSteps) ? actualSteps.map((step) => {

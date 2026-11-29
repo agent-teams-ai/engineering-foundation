@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd'))
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:

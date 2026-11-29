@@ -200,7 +200,11 @@ export function providerDocuments(
 
 export function queryText(value: string | undefined): string {
   const text = value?.trim().normalize("NFC");
-  if (!text || text.length > 500 || text.startsWith("--") || /[\u0000-\u001f\u007f]/u.test(text)) {
+  const hasControl = [...(text ?? "")].some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  if (!text || text.length > 500 || text.startsWith("--") || hasControl) {
     throw new Error("Supply one nonempty query (maximum 500 characters; no control characters)");
   }
   return text;

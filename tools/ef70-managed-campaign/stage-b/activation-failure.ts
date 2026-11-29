@@ -143,6 +143,12 @@ child.once("close", (code, actualSignal) => {
 });
 const pid = child.pid,
   original = pid === undefined ? undefined : identity(pid);
+const witnessSelection = {
+  controllerPid: original?.pid ?? -1,
+  executable: c.node26,
+  cwd: c.consumer,
+  arguments: installArgs,
+};
 const observed = new Map<string, ProcessSample>();
 const witnesses: ProcessSample[] = [];
 const captureErrors: string[] = [],
@@ -180,7 +186,7 @@ try {
     }
     const table = descendantProcesses(processTable(), original.pid);
     for (const entry of table) {
-      const value = sample(entry);
+      const value = sample(entry, witnessSelection);
       if (!value) {
         continue;
       }

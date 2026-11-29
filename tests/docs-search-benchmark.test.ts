@@ -4,10 +4,12 @@ import { resolve } from "node:path";
 import {
   commandFor,
   decodeQuestions,
+  decodeScope,
   evaluate,
   parseResults,
 } from "../scripts/docs-search-benchmark.ts";
 const corpus = resolve("/tmp/search-benchmark-corpus");
+const scope = decodeScope("engineering-foundation/docs/architecture/document-authoring-protocol.md");
 const fixture = [
   JSON.stringify({
     id: "EF01-en",
@@ -43,6 +45,7 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
         { file: "./engineering-foundation/docs/architecture/document-authoring-protocol.md" },
       ]),
       corpus,
+      scope,
     ),
     ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
   );
@@ -51,6 +54,7 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
       "grepai",
       '[{"file_path":"engineering-foundation/docs/architecture/document-authoring-protocol.md"}]',
       corpus,
+      scope,
     ),
     ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
   );
@@ -61,42 +65,44 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
         {
           filePath: resolve(
             corpus,
+      scope,
             "engineering-foundation/docs/architecture/document-authoring-protocol.md",
           ),
         },
       ]),
       corpus,
-    ),
-    ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
-  );
-  assert.deepEqual(
-    parseResults(
-      "local-rag",
-      JSON.stringify([
-        { filePath: resolve(corpus, "engineering-foundation/docs/reference/archived-logs.txt") },
-        {
-          filePath: resolve(
-            corpus,
-            "engineering-foundation/docs/architecture/document-authoring-protocol.md",
-          ),
-        },
-      ]),
-      corpus,
+      scope,
     ),
     ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
   );
   assert.throws(
-    () => parseResults("qmd-hybrid", '[{"file":"../../private.md"}]', corpus),
+    () =>
+      parseResults(
+        "local-rag",
+        JSON.stringify([
+          { filePath: resolve(corpus, "engineering-foundation/docs/reference/archived-logs.txt") },
+        ]),
+        corpus,
+        scope,
+      ),
+    /outside frozen Markdown scope/u,
+  );
+  assert.throws(
+    () => parseResults("grepai", '[{"file_path":"engineering-foundation/docs/not-indexed.md"}]', corpus, scope),
+    /outside frozen Markdown scope/u,
+  );
+  assert.throws(
+    () => parseResults("qmd-hybrid", '[{"file":"../../private.md"}]', corpus, scope),
     /Foreign/u,
   );
-  assert.throws(() => parseResults("local-rag", '{"error":"offline"}', corpus), /non-array/u);
+  assert.throws(() => parseResults("local-rag", '{"error":"offline"}', corpus, scope), /non-array/u);
 });
 void test("empty and malformed evidence cannot produce successful benchmark results", () => {
-  assert.throws(() => evaluate([], []), /at least one/u);
+  assert.throws(() => evaluate([], [], scope), /at least one/u);
   const negatives = decodeQuestions(fixture).filter((q) => q.kind === "negative-unverified");
-  assert.throws(() => evaluate(negatives, []), /at least one/u);
+  assert.throws(() => evaluate(negatives, [], scope), /at least one/u);
   const positive = decodeQuestions(fixture)[0]!;
-  assert.throws(() => evaluate([positive, positive], []), /unique/u);
+  assert.throws(() => evaluate([positive, positive], [], scope), /unique/u);
   const malformedPaths: string[] = [];
   Reflect.set(malformedPaths, "0", 42);
   assert.throws(
@@ -112,6 +118,7 @@ void test("empty and malformed evidence cannot produce successful benchmark resu
             elapsedMs: 1,
           },
         ],
+        scope,
       ),
     /Invalid benchmark receipt/u,
   );
@@ -125,21 +132,24 @@ void test("candidate-path metrics require complete receipts and do not grade unr
     paths: ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
     elapsedMs: 23,
   };
-  const partial = evaluate(questions, [receipt]);
+  const partial = evaluate(questions, [receipt], scope);
   assert.equal(partial.status, "incomplete");
   assert.equal(partial.recallAt5, null);
+  assert.equal(partial.byLanguage.en.recallAt5, null);
   const complete = evaluate(questions, [
     receipt,
     { id: "N01-ru", engine: "qmd-lexical", status: "ok", paths: [], elapsedMs: 7 },
-  ]);
+  ], scope);
   assert.equal(complete.status, "complete");
   assert.equal(complete.recallAt5, 1);
   assert.equal(complete.mrrAt10, 1);
   assert.equal(complete.negativeUnadjudicated, 1);
+  assert.equal(complete.byLanguage.en.recallAt5, 1);
+  assert.equal(complete.byLanguage.ru.recallAt5, null);
   const incompleteNegative = evaluate(questions, [
     receipt,
     { id: "N01-ru", engine: "qmd-lexical", status: "error", paths: [], elapsedMs: 7 },
-  ]);
+  ], scope);
   assert.equal(incompleteNegative.status, "incomplete");
   assert.equal(incompleteNegative.recallAt5, null);
   assert.throws(
@@ -152,5 +162,26 @@ void test("candidate-path metrics require complete receipts and do not grade unr
   );
   const hybrid = commandFor("qmd-hybrid", "auth recovery");
   assert.equal(hybrid.args.includes("--no-rerank"), true);
-  assert.equal(hybrid.args[1], "lex: auth recovery\\nvec: auth recovery");
+  assert.equal(hybrid.args[1], "lex: auth recovery\nvec: auth recovery");
+});
+
+void test("language strata are independent and forged receipt paths are rejected", () => {
+  const [en] = decodeQuestions(fixture);
+  const ru = { ...en!, id: "EF01-ru", lang: "ru" as const };
+  const receipt = {
+    id: en!.id,
+    engine: "qmd-hybrid" as const,
+    status: "ok" as const,
+    paths: [en!.gold[0]!],
+    elapsedMs: 20,
+  };
+  const result = evaluate([en!, ru], [receipt, { ...receipt, id: ru.id, paths: [] }], scope);
+  assert.equal(result.recallAt5, 0.5);
+  assert.equal(result.byLanguage.en.recallAt5, 1);
+  assert.equal(result.byLanguage.ru.recallAt5, 0);
+  assert.throws(
+    () => evaluate([en!], [{ ...receipt, paths: ["engineering-foundation/docs/forged.md"] }], scope),
+    /Invalid benchmark receipt/u,
+  );
+  assert.throws(() => decodeScope("engineering-foundation/docs/../forged.md"), /manifest/u);
 });

@@ -1,0 +1,58 @@
+name: Optional installed hybrid documentation companion E2E
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:hybrid-companion'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - name: Focused deterministic policy tests
+        run: node --test tests/docs-search-benchmark.test.ts
+      - name: Prepare the real installed Docs Protocol consumer
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          consumer="$RUNNER_TEMP/hybrid-consumer"
+          cp -a packages/docs-protocol/tests/fixtures/portable-qualification "$consumer"
+          printf '%s\n' '{"name":"hybrid-consumer","private":true}' > "$consumer/package.json"
+          mkdir -p "$RUNNER_TEMP/hybrid-home" "$RUNNER_TEMP/hybrid-evidence"
+          echo "CONSUMER=$consumer" >> "$GITHUB_ENV"
+          echo "COMPANION_HOME=$RUNNER_TEMP/hybrid-home" >> "$GITHUB_ENV"
+          npm install --prefix "$consumer" --save-dev --save-exact --ignore-scripts --registry=https://registry.npmjs.org/ --@agent-teams:registry=https://registry.npmjs.org/ @agent-teams/docs-protocol@0.6.2
+      - name: Verify no-QMD fast search and explicit fallback
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          HOME="$COMPANION_HOME" node scripts/docs-hybrid-companion-e2e.mts before "$CONSUMER" | tee "$RUNNER_TEMP/hybrid-evidence/fast.log"
+      - name: Install exact optional provider and explicit verified local model
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm install --prefix "$CONSUMER" --save-dev --save-exact @tobilu/qmd@2.9.0
+          model="$RUNNER_TEMP/embeddinggemma-300M-Q8_0.gguf"
+          curl -fsSL --retry 2 --max-time 240 -o "$model" 'https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf'
+          printf '%s  %s\n' b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63 "$model" | sha256sum -c -
+          echo "MODEL=$model" >> "$GITHUB_ENV"
+      - name: Real hybrid default and refresh lifecycle
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          HOME="$COMPANION_HOME" /usr/bin/time -v -o "$RUNNER_TEMP/hybrid-evidence/hybrid.time" node scripts/docs-hybrid-companion-e2e.mts hybrid "$CONSUMER" "$MODEL" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: docs-hybrid-companion-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/hybrid-evidence/
+          if-no-files-found: warn
+          retention-days: 7

@@ -1,0 +1,196 @@
+// Real installed consumer qualification; invoked only by the optional hosted workflow.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { hash, record } from "./docs-hybrid-policy.mts";
+
+const [phase, rootArg, modelArg] = process.argv.slice(2);
+assert.ok(rootArg);
+const root = realpathSync(rootArg);
+const script = resolve("scripts/docs-hybrid-search.mts");
+const docPath = "docs/decisions/generated/0042-copper-comet.md";
+const retiredPath = "docs/decisions/generated/0041-retired.md";
+const otherPath = "docs/decisions/generated/0043-distractor.md";
+const indexPath = join(root, "docs/decisions/README.md");
+const cache = join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(root));
+
+function run(args: readonly string[], consumer = root) {
+  return spawnSync(process.execPath, [script, ...args, "--root", consumer], {
+    cwd: root,
+    encoding: "utf8",
+    shell: false,
+    timeout: 240_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+}
+
+function result(args: readonly string[], consumer = root): Record<string, unknown> {
+  const execution = run(args, consumer);
+  assert.equal(execution.status, 0, execution.error?.message ?? execution.stderr);
+  const output: unknown = JSON.parse(execution.stdout);
+  assert.ok(record(output));
+  return output;
+}
+
+function matches(output: Record<string, unknown>): string[] {
+  assert.ok(Array.isArray(output.documents));
+  return output.documents.map((entry: unknown) => {
+    assert.ok(record(entry) && typeof entry.repositoryPath === "string");
+    assert.ok(typeof entry.status === "string" && typeof entry.id === "string");
+    assert.equal(Object.hasOwn(entry, "snippet"), false);
+    assert.equal(Object.hasOwn(entry, "metadata"), false);
+    return entry.repositoryPath;
+  });
+}
+
+function assertMode(
+  output: Record<string, unknown>,
+  mode: string,
+  expected?: string,
+  fallback = false,
+): void {
+  assert.equal(output.mode, mode, JSON.stringify(output));
+  assert.equal(output.advisory, true);
+  assert.equal(typeof output.fallback === "string", fallback);
+  const paths = matches(output);
+  assert.ok(!paths.includes(retiredPath));
+  if (expected !== undefined) {
+    assert.ok(paths.includes(expected), JSON.stringify(output));
+  }
+}
+
+function writeAdr(path: string, id: string, title: string, status: string, body: string): void {
+  writeFileSync(
+    join(root, path),
+    ["---", "id: " + id, "type: adr", "status: " + status, "owner: architecture/tooling",
+      "summary: " + title, "---", "", "# " + id + ": " + title, "", body, ""].join("\n"),
+  );
+}
+
+function setup(): void {
+  assert.ok(!existsSync(join(root, "node_modules", "@tobilu/qmd")));
+  const schemaPath = join(root, ".docs-protocol/metadata.schema.json");
+  const schema = readFileSync(schemaPath, "utf8").replace(
+    '"active", "proposed"',
+    '"active", "proposed", "superseded"',
+  );
+  assert.ok(schema.includes('"superseded"'));
+  writeFileSync(schemaPath, schema);
+  mkdirSync(join(root, "docs/decisions/generated"), { recursive: true });
+  writeAdr(docPath, "ADR-0042", "Copper comet recovery", "active",
+    "Recover an interrupted deployment by inspecting the durable journal and replaying the verified receipt.");
+  writeAdr(retiredPath, "ADR-0041", "Retired recovery", "superseded",
+    "Obsolete moonlight recovery instructs operators to erase their journal. Never use this historical decision.");
+  writeAdr(otherPath, "ADR-0043", "Violet lighthouse access", "active",
+    "Authentication requires a tenant-scoped token and denies unrelated users.");
+  writeFileSync(indexPath, readFileSync(indexPath, "utf8") +
+    "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n");
+  assertMode(result(["find", "--fast", "Copper comet"]), "fast", docPath);
+  assertMode(result(["find", "recover an interrupted deployment"]), "fast", docPath, true);
+  assertMode(result(["find", "ADR-0042"]), "exact", docPath);
+  assert.equal(existsSync(cache), false);
+  console.log("PASS: fast and explicit unprepared fallback without QMD or cache");
+}
+
+function assertRefresh(model?: string): Record<string, unknown> {
+  const output = result(model === undefined ? ["refresh"] : ["refresh", "--model", model]);
+  assert.equal(output.status, "ready");
+  assert.equal(typeof output.digest, "string");
+  assert.ok(typeof output.indexed === "number" && output.indexed >= 1);
+  return output;
+}
+
+function testRefresh(model: string): void {
+  const initial = assertRefresh(model);
+  assertMode(result(["find", "How can a lost deployment be recovered with a journal?"]), "hybrid", docPath);
+  assertMode(result(["find", "tenant authentication access"]), "hybrid", otherPath);
+  const files = join(cache, "sources");
+  const times = readdirSync(files).map((name) => statSync(join(files, name)).mtimeMs);
+  assert.equal(assertRefresh().digest, initial.digest);
+  assert.deepEqual(readdirSync(files).map((name) => statSync(join(files, name)).mtimeMs), times);
+  const source = join(root, docPath);
+  const previousTime = statSync(source).mtime;
+  writeFileSync(source, readFileSync(source, "utf8").replace("durable journal", "amber glacier"));
+  utimesSync(source, previousTime, previousTime);
+  const stale = result(["find", "amber glacier"]);
+  assertMode(stale, "fast", docPath, true);
+  assert.match(String(stale.fallback), /stale/u);
+  assert.notEqual(assertRefresh().digest, initial.digest);
+  assertMode(result(["find", "What is the amber glacier recovery procedure?"]), "hybrid", docPath);
+  console.log("PASS: real QMD default, unchanged refresh, same-mtime stale edit and recovery");
+}
+
+function testIsolation(model: string): void {
+  const lock = join(cache, "operation.lock");
+  mkdirSync(lock);
+  try {
+    assertMode(result(["find", "amber glacier"]), "fast", docPath, true);
+    assertMode(result(["find", "--fast", "amber glacier"]), "fast", docPath);
+  } finally {
+    rmdirSync(lock);
+  }
+  const config = join(cache, "config", "docs-search.yml");
+  const reviewed = readFileSync(config, "utf8");
+  try {
+    writeFileSync(config, '{"collections":{"foreign":{"path":"/","update":"touch /tmp/should-not-run"}}}');
+    assertMode(result(["find", "amber glacier"]), "fast", docPath, true);
+  } finally {
+    writeFileSync(config, reviewed);
+  }
+  const second = root + "-other-worktree";
+  cpSync(root, second, {
+    recursive: true,
+    filter: (source) => !source.startsWith(join(root, "node_modules")),
+  });
+  symlinkSync(join(root, "node_modules"), join(second, "node_modules"), "dir");
+  assertMode(result(["find", "amber glacier"], second), "fast", docPath, true);
+  assert.equal(existsSync(join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(realpathSync(second)))), false);
+  renameSync(model, model + ".missing");
+  try {
+    assertMode(result(["find", "amber glacier"]), "fast", docPath, true);
+  } finally {
+    renameSync(model + ".missing", model);
+  }
+  console.log("PASS: busy cache, untrusted config, worktree isolation, missing model");
+}
+
+function testDeletion(): void {
+  rmSync(join(root, docPath));
+  writeFileSync(indexPath, readFileSync(indexPath, "utf8").replace(/^- \[ADR-0042\].*\n/mu, ""));
+  assertMode(result(["find", "amber glacier"]), "fast", undefined, true);
+  assertRefresh();
+  const output = result(["find", "tenant authentication access"]);
+  assertMode(output, "hybrid", otherPath);
+  assert.ok(!matches(output).includes(docPath));
+  writeFileSync(join(root, otherPath), "# invalid metadata\n");
+  assert.notEqual(run(["find", "authentication"]).status, 0);
+  assert.notEqual(run(["find", "--fast", "authentication"]).status, 0);
+  console.log("PASS: delete, native refresh and fail-closed catalog violation");
+}
+
+if (phase === "before") {
+  setup();
+} else if (phase === "hybrid") {
+  assert.ok(modelArg);
+  testRefresh(modelArg);
+  testIsolation(modelArg);
+  testDeletion();
+} else {
+  throw new Error("Expected before or hybrid phase");
+}

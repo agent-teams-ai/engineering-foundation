@@ -82,7 +82,28 @@ function normalize(candidate: string, root: string): string | undefined {
   }
   return file;
 }
-export function parseResults(engine: Engine, stdout: string, root: string): string[] {
+export function decodeScope(source: string): ReadonlySet<string> {
+  const paths = source.split(/\r?\n/u).filter(Boolean);
+  if (
+    paths.length === 0 ||
+    new Set(paths).size !== paths.length ||
+    paths.some(
+      (path) =>
+        !/^[a-z0-9-]+\/docs\/.+\.md$/u.test(path) ||
+        path.split("/").some((part) => part === "" || part === "." || part === ".."),
+    )
+  ) {
+    throw new Error("Invalid frozen path manifest");
+  }
+  return new Set(paths);
+}
+
+export function parseResults(
+  engine: Engine,
+  stdout: string,
+  root: string,
+  scope: ReadonlySet<string>,
+): string[] {
   const values: unknown = JSON.parse(stdout);
   if (!Array.isArray(values)) {
     throw new Error("Provider returned non-array");
@@ -101,9 +122,10 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
       throw new Error("Missing result path");
     }
     const candidatePath = normalize(p, root);
-    if (candidatePath !== undefined) {
-      seen.add(candidatePath);
+    if (candidatePath === undefined || !scope.has(candidatePath)) {
+      throw new Error("Result outside frozen Markdown scope");
     }
+    seen.add(candidatePath);
     if (seen.size === 10) {
       break;
     }
@@ -113,10 +135,14 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
 function validateBenchmarkReceipts(
   questions: readonly Question[],
   receipts: readonly Receipt[],
+  scope: ReadonlySet<string>,
 ): ReadonlyMap<string, Receipt> {
   const questionIds = new Set(questions.map((q) => q.id));
   if (questionIds.size !== questions.length) {
     throw new Error("Benchmark question IDs must be unique");
+  }
+  if (questions.some((question) => question.gold.some((path) => !scope.has(path)))) {
+    throw new Error("Gold path outside frozen Markdown scope");
   }
   const seenEngines = new Set(receipts.map((receipt) => receipt.engine));
   if (seenEngines.size > 1) {
@@ -130,7 +156,10 @@ function validateBenchmarkReceipts(
     if (
       (receipt.status !== "ok" && receipt.status !== "error") ||
       !Array.isArray(receipt.paths) ||
-      !receipt.paths.every((path) => typeof path === "string")
+      !receipt.paths.every((path) => typeof path === "string" && scope.has(path)) ||
+      receipt.paths.length > 10 ||
+      new Set(receipt.paths).size !== receipt.paths.length ||
+      (receipt.status === "error" && receipt.paths.length !== 0)
     ) {
       throw new Error("Invalid benchmark receipt");
     }
@@ -142,14 +171,18 @@ function validateBenchmarkReceipts(
   return byId;
 }
 
-export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
+export function evaluate(
+  questions: readonly Question[],
+  receipts: readonly Receipt[],
+  scope: ReadonlySet<string>,
+) {
   const positive = questions.filter((q) => q.kind === "positive");
   if (positive.length === 0) {
     throw new Error(
       "Benchmark requires at least one independently inspectable source-backed question",
     );
   }
-  const byId = validateBenchmarkReceipts(questions, receipts);
+  const byId = validateBenchmarkReceipts(questions, receipts, scope);
   let complete = 0,
     hits = 0,
     reciprocal = 0;
@@ -177,8 +210,26 @@ export function evaluate(questions: readonly Question[], receipts: readonly Rece
     complete === positive.length &&
     receipts.length === questions.length &&
     receipts.every((receipt) => receipt.status === "ok");
+  const languageMetrics = (lang: Question["lang"]) => {
+    const group = positive.filter((q) => q.lang === lang);
+    const ranks = group.map((q) => byId.get(q.id)?.paths.indexOf(q.gold[0]!) ?? -1);
+    return {
+      positiveTotal: group.length,
+      positiveComplete: group.filter((q) => byId.get(q.id)?.status === "ok").length,
+      recallAt5:
+        full && group.length
+          ? ranks.filter((rank) => rank >= 0 && rank < 5).length / group.length
+          : null,
+      mrrAt10:
+        full && group.length
+          ? ranks.reduce((sum, rank) => sum + (rank >= 0 && rank < 10 ? 1 / (rank + 1) : 0), 0) /
+            group.length
+          : null,
+    };
+  };
   return {
     status: full ? "complete" : "incomplete",
+    byLanguage: { en: languageMetrics("en"), ru: languageMetrics("ru") },
     positiveTotal: positive.length,
     positiveComplete: complete,
     negativeUnadjudicated: questions.length - positive.length,
@@ -220,13 +271,20 @@ async function execute(
   name: string,
   args: readonly string[],
   cwd: string,
+  engine: Engine,
 ): Promise<{ out: string; err: string; code: number; ms: number }> {
+  const env: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1" };
+  if (engine.startsWith("qmd")) {
+    // Match the successful CPU-only diagnostic; do not change the parent environment.
+    delete env.CI;
+    env.QMD_FORCE_CPU = "1";
+  }
   const t = performance.now(),
     child = spawn(name, args, {
       cwd,
       shell: false,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, NO_COLOR: "1" },
+      env,
     });
   let out = "",
     err = "";
@@ -251,19 +309,20 @@ async function execute(
   return { out, err, code, ms: Math.round(performance.now() - t) };
 }
 async function main() {
-  const [mode, arg1, arg2, arg3, arg4] = process.argv.slice(2);
+  const [mode, arg1, arg2, arg3, arg4, arg5] = process.argv.slice(2);
   if (mode === "run") {
     const engines: readonly string[] = ["qmd-lexical", "qmd-hybrid", "grepai", "local-rag"];
-    if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4) {
-      throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT");
+    if (!arg1 || !engines.includes(arg1) || !arg2 || !arg3 || !arg4 || !arg5) {
+      throw new Error("Usage: run ENGINE CORPUS_ROOT QUESTIONS OUTPUT SCOPE");
     }
     const engine = arg1 as Engine,
       root = resolvePath(arg2);
     const questions = decodeQuestions(await readFile(arg3, "utf8"));
+    const scope = decodeScope(await readFile(arg5, "utf8"));
     const receipts: Receipt[] = [];
     for (const q of questions) {
       const { name, args } = commandFor(engine, q.question);
-      const result = await execute(name, args, root);
+      const result = await execute(name, args, root, engine);
       try {
         if (result.code !== 0) {
           throw new Error("Exit " + result.code);
@@ -272,7 +331,7 @@ async function main() {
           id: q.id,
           engine,
           status: "ok",
-          paths: parseResults(engine, result.out, root),
+          paths: parseResults(engine, result.out, root, scope),
           elapsedMs: result.ms,
         });
       } catch (e) {
@@ -290,19 +349,20 @@ async function main() {
       }
     }
     await writeFile(arg4, receipts.map((r) => JSON.stringify(r)).join("\n") + "\n");
-    const result = evaluate(questions, receipts);
+    const result = evaluate(questions, receipts, scope);
     console.log(JSON.stringify({ engine, ...result }, null, 2));
     process.exitCode = result.status === "complete" ? 0 : 2;
   } else if (mode === "evaluate") {
-    if (!arg1 || !arg2) {
-      throw new Error("Usage: evaluate QUESTIONS RECEIPTS");
+    if (!arg1 || !arg2 || !arg3) {
+      throw new Error("Usage: evaluate QUESTIONS RECEIPTS SCOPE");
     }
+    const scope = decodeScope(await readFile(arg3, "utf8"));
     const questions = decodeQuestions(await readFile(arg1, "utf8"));
     const receipts = (await readFile(arg2, "utf8"))
       .split(/\r?\n/u)
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Receipt);
-    const result = evaluate(questions, receipts);
+    const result = evaluate(questions, receipts, scope);
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.status === "complete" ? 0 : 2;
   } else {

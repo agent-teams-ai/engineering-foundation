@@ -47,7 +47,7 @@ jobs:
             const specs = plan.specs;
             const tests = Array.isArray(specs) ? specs.flatMap((spec) => spec.tests ?? []) : [];
             const selected = tests.filter((entry) => entry.testId === "docs-runtime-preflight");
-            const test = selected.length === 1 ? selected[0] : null;
+            const test = selected.length === 1 && tests.length === 1 ? selected[0] : null;
             const contexts = test?.contexts;
             const steps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
             const lf = String.fromCharCode(10);

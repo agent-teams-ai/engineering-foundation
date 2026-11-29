@@ -29,6 +29,21 @@ semantic validators remain strict data-only authority in each repository.
 Exact public installation and optional MCP pairing have one canonical authority:
 the [open-source Docs Protocol workflow](docs/reference/open-source-docs-protocol.md#install-one-exact-version).
 
+## Choose a starting point
+
+| Task | Package and owning guide |
+| --- | --- |
+| Search, validate or author repository documentation | [`@agent-teams/docs-protocol`](packages/docs-protocol/README.md); ordinary repositories use its portable workflow |
+| Let an agent query those same documents through MCP | Optional [`@agent-teams/docs-protocol-mcp`](packages/docs-protocol-mcp/README.md), installed with a qualified Docs pair |
+| Enforce source boundaries, contracts or repository policy | [`@agent-teams/engineering-foundation`](packages/engineering-foundation/README.md); enable only the applicable consumer-owned capabilities |
+| Run compiler, formatter and linter presets | [`stack-toolchain`](packages/stack-toolchain/README.md), a separate development dependency |
+| Maintain an already managed Agent Teams documentation cohort | [`@agent-teams/docs-protocol-agent-teams`](packages/docs-protocol-agent-teams/README.md), with its existing admission and upgrade procedure |
+
+Choose the capability needed by the repository; installing a package does not
+activate another package's policy or require managed enrollment. The package
+READMEs own usage, and the canonical installation workflow owns the qualified
+public Docs coordinates.
+
 ## Scope
 
 - strict data-only consumer configuration and versioned schemas;
@@ -38,7 +53,7 @@ the [open-source Docs Protocol workflow](docs/reference/open-source-docs-protoco
 - repository workflow, SBOM, provenance, and package-content security policy;
 - portable agent instructions and changed-file preflight routing;
 - opt-in deterministic composition of existing package-script quality gates;
-- shared Oxlint and TypeScript 7 baseline presets;
+- independent Stack Toolchain compiler, formatter and linter presets;
 - explicit registry and local-link modes;
 - deterministic attach, status, detach, and registry assertions;
 - closed deterministic `Intent -> Plan -> Apply -> Receipt` scaffolding;
@@ -56,9 +71,10 @@ Oxc adapter. This monorepo uses schema v2 with the explicit `packages` package
 root, while the published v1 contract remains loadable for existing consumers. See
 [Executable capabilities](docs/architecture/executable-capabilities.md) and
 [the parser spike](docs/research/source-dependency-parser-spike.md).
-The additive v3 root-package and overlapping-selection contract is pending
-combined validation and package qualification; consumer activation remains an
-explicit, separately qualified policy change.
+The additive v3 root-package and overlapping-selection contract is recorded in
+Foundation's [1.2.0 changelog](packages/engineering-foundation/CHANGELOG.md).
+This repository still selects v2; consumer activation of v3 remains an explicit,
+separately qualified policy change.
 Suppression governance, released public API compatibility, and the publishing-
 repository security baseline are accepted, implemented, released, and
 dogfooded. Consumers still enable each capability explicitly and must satisfy
@@ -117,6 +133,11 @@ docs-protocol init --project-id example/widgets \
 
 After applying the reviewed digest, `docs.config.yaml` is discovered
 automatically. Search and bounded context remain disposable projections:
+
+Start with `docs-protocol find "tenant isolation"` for literal text in document
+IDs, titles, summaries, headings and bodies. The optional fuzzy examples below
+rank metadata suggestions; context contains summaries and source links. Read
+the linked Markdown before treating it as instructions or an accepted decision.
 
 ```bash
 docs-protocol find "tenant isolation" --fuzzy

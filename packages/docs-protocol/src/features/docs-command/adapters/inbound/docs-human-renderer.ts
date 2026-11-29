@@ -12,6 +12,18 @@ function display(value: unknown, fallback = "unknown"): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 }
 
+function diagnosticField(value: string, maximum: number): string {
+  let escaped = "";
+  for (const character of value.slice(0, maximum)) {
+    const code = character.charCodeAt(0);
+    escaped +=
+      code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029
+        ? `\\u${code.toString(16).padStart(4, "0")}`
+        : character;
+  }
+  return value.length > maximum ? `${escaped}…` : escaped;
+}
+
 function renderInfo(result: Record<string, unknown>): readonly string[] {
   const lines = [`Project: ${display(result["projectId"])}`];
   lines.push(`Foundation profile: ${JSON.stringify(result["foundationProfile"] ?? {})}`);
@@ -99,7 +111,7 @@ function renderCommandResult(
           : []),
       ];
     case "docs.find":
-      return renderFind(result);
+      return envelope.outcome === "success" ? renderFind(result) : [];
     case "docs.context":
       return typeof result["content"] === "string" ? [result["content"].trimEnd()] : [];
     case "docs.new":
@@ -147,7 +159,9 @@ function render(envelope: RenderableEnvelope): string {
     ...renderCommandResult(envelope, result),
   ];
   for (const diagnostic of envelope.diagnostics) {
-    lines.push(`${diagnostic.severity.toUpperCase()} ${diagnostic.ruleId}: ${diagnostic.message}`);
+    lines.push(
+      `${diagnostic.severity.toUpperCase()} ${diagnosticField(diagnostic.ruleId, 214)} [${diagnosticField(diagnostic.subject, 512)}]: ${diagnosticField(diagnostic.message, 1000)}`,
+    );
   }
   return `${lines.join("\n")}\n`;
 }

@@ -220,8 +220,10 @@ cancellable, symlink-free and snapshot-revalidated before evidence is returned.
 The released version 1 schema and loader remain available to external consumers;
 adopting version 2 is still an explicit consumer policy change.
 
-The additive schema v3 contract is pending combined implementation validation
-and package qualification; it is not a release or consumer-adoption claim.
+The additive schema v3 contract is recorded in the
+[Foundation 1.2.0 changelog](../../packages/engineering-foundation/CHANGELOG.md).
+Availability in a chosen registry artifact and consumer adoption still require
+their own evidence; this repository continues to select v2.
 It adds optional `rootPackage: true` to select the named root `package.json` as
 dependency authority only for declared governed roots that it owns. Root-only
 configuration uses `packageRoots: []`; empty selectors otherwise remain invalid.

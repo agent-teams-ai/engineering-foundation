@@ -295,7 +295,7 @@ test("returns deterministic id/path ordering, exact literals, and zero-match suc
   }
 });
 
-test("Docs Protocol CLI emits one schema-valid JSON object and never writes an index", async () => {
+test("Docs Protocol CLI retains catalog failures in one schema-valid JSON object without writes", async () => {
   const root = await createConsumer();
   try {
     await Promise.all([
@@ -308,6 +308,7 @@ test("Docs Protocol CLI emits one schema-valid JSON object and never writes an i
     ]);
     const before = await Promise.all([
       readFile(join(root, "docs", "content", "valid.md")),
+      readFile(join(root, "docs", "content", "invalid.md")),
       readdir(root, { recursive: true }),
     ]);
     const result = spawnSync(
@@ -315,31 +316,33 @@ test("Docs Protocol CLI emits one schema-valid JSON object and never writes an i
       [cliPath, "find", "valid", "--consumer", root, "--json"],
       { encoding: "utf8", env: { ...process.env, LANG: "tr_TR.UTF-8" } },
     );
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, 3, result.stdout || result.stderr);
     assert.equal(result.stderr, "");
     const output = JSON.parse(result.stdout);
     assert.equal(`${JSON.stringify(output)}\n`, result.stdout);
     await assertDocsCommandEnvelopeSchema(output);
-    assert.equal(output.outcome, "success");
-    assert.equal(output.result.matches, 1);
-    assert.deepEqual(
-      output.result.documents.map(({ id }) => id),
-      ["guide.valid"],
-    );
-    assert.deepEqual(output.diagnostics, []);
+    assert.equal(output.schemaVersion, 2);
+    assert.equal(output.command, "docs.find");
+    assert.equal(output.outcome, "execution-failure");
+    assert.deepEqual(output.result, {});
+    assert.equal(output.diagnostics.length, 1);
+    assert.equal(output.diagnostics[0].ruleId, "document.catalog.frontmatter-required");
+    assert.equal(output.diagnostics[0].subject, "docs/content/invalid.md");
+    assert.equal(output.diagnostics[0].severity, "error");
+    assert.equal(output.diagnostics[0].phase, "authority");
     const human = spawnSync(process.execPath, [cliPath, "find", "valid", "--consumer", root], {
       encoding: "utf8",
     });
-    assert.equal(human.status, 0, human.stderr);
+    assert.equal(human.status, 3, human.stdout || human.stderr);
     assert.equal(human.stderr, "");
-    assert.match(human.stdout, /^docs\.find: success\nMatches: 1\n/u);
-    assert.match(
-      human.stdout,
-      /guide\.valid \| guide \| active \| architecture \| docs\/content\/valid\.md \| Valid guide/u,
-    );
+    assert.match(human.stdout, /^docs\.find: execution-failure\n/u);
+    assert.match(human.stdout, /document\.catalog\.frontmatter-required/u);
+    assert.match(human.stdout, /docs\/content\/invalid\.md/u);
+    assert.doesNotMatch(human.stdout, /Matches:/u);
     assert.deepEqual(
       await Promise.all([
         readFile(join(root, "docs", "content", "valid.md")),
+        readFile(join(root, "docs", "content", "invalid.md")),
         readdir(root, { recursive: true }),
       ]),
       before,
@@ -433,7 +436,7 @@ test("CLI reports zero matches as success and invalid JSON invocations structura
   }
 });
 
-test("excludes non-portable document paths from schema-bound command output", async () => {
+test("reports non-portable document paths as schema-bound catalog failures", async () => {
   const root = await createConsumer();
   try {
     await writeFile(
@@ -446,12 +449,19 @@ test("excludes non-portable document paths from schema-bound command output", as
       [cliPath, "find", "unicode", "--consumer", root, "--json"],
       { encoding: "utf8" },
     );
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, 3, result.stdout || result.stderr);
     assert.equal(result.stderr, "");
     const output = JSON.parse(result.stdout);
-    assert.equal(output.outcome, "success");
-    assert.equal(output.result.matches, 0);
-    assert.deepEqual(output.diagnostics, []);
+    assert.equal(`${JSON.stringify(output)}\n`, result.stdout);
+    assert.equal(output.schemaVersion, 2);
+    assert.equal(output.command, "docs.find");
+    assert.equal(output.outcome, "execution-failure");
+    assert.deepEqual(output.result, {});
+    assert.equal(output.diagnostics.length, 1);
+    assert.equal(output.diagnostics[0].ruleId, "document.catalog.path-invalid");
+    assert.equal(output.diagnostics[0].subject, "docs/content/café.md");
+    assert.equal(output.diagnostics[0].severity, "error");
+    assert.equal(output.diagnostics[0].phase, "authority");
     await assertDocsCommandEnvelopeSchema(output);
   } finally {
     await rm(root, { recursive: true, force: true });

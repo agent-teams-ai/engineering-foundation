@@ -59,6 +59,32 @@ package subprocesses receive no observer credentials. Anonymous API pacing may
 wait for the observed reset before launch; a managed operation is never retried
 automatically.
 
+## Hosted process observation
+
+The producer preflight and actual adoption job explicitly select
+`EF70_HOSTED_CWD_READLINK=1` for the observer. On the selected GitHub-hosted Linux
+repository/ref only, a same-UID process whose ordinary `realpath` and `readlink`
+both refuse access may be inspected with the fixed root-owned OS command
+`sudo -n -- timeout --signal=KILL 2s readlink --zero -- /proc/PID/cwd`.
+This privilege reads process metadata only. It does not execute the managed
+controller with privilege or alter its public lifecycle and ownership rules.
+Both product-child environment routes remove the observer flag and credentials.
+
+The observer verifies PID/start and UID before and after this read, then checks
+the binding again before classifying the cwd. A live process with an unavailable
+or changed binding remains `unknown`; prior live children and occupied consumer
+roots still block settlement. Ordinary disappearance is not a reason to request
+privilege. The recorded result preserves command status, signals, bounded stderr
+and the identity observations. Successful path decoding requires one terminating
+NUL, valid UTF-8 and an absolute path without trimming its bytes.
+
+The command uses a 2-second OS timeout and a 3-second outer timeout, with bounded
+output. A timeout or exit 137 is a failure, not proof of descendant termination,
+complete stream closure or absent cwd. The early contract-test step includes the
+real native census before the complete changed-file route. Local synthetic helper
+tests do not establish that the hosted command is available or that actual
+adoption has succeeded; the original hosted preflight and operation must do so.
+
 ## Applying the result
 
 The receiver verifies the original consumer commit and actual generated files

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
@@ -10,6 +10,8 @@ import { desired, file } from "../../consumer-plan-v3-fixture.ts";
 import { currentSnapshot, selected, target } from "../../consumer-upgrade-generation3-fixture.ts";
 import { lockfileObjectForV2, runGit } from "../../consumer-upgrade-e2e-fixtures.mjs";
 import { candidate, expected, packages } from "./consumer-target-lockfile-fixture.mjs";
+
+export const consumerNodeEngine = ">=24.21.0 <25 || >=26.10.0 <27";
 
 export function record(value: unknown): Record<string, unknown> {
   assert.ok(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -80,6 +82,7 @@ function sourceSnapshot(current: ReturnType<typeof desired>, beforeBytes: Buffer
   const initial = currentSnapshot(current);
   assert.equal(initial.packageManifest.state, "file");
   const manifest = record(JSON.parse(Buffer.from(initial.packageManifest.bytes).toString("utf8")));
+  at(manifest, "engines")["node"] = consumerNodeEngine;
   Object.assign(at(manifest, "devDependencies"), {
     "@types/node": "24.13.3",
     "foreign-tool": "1.0.0",
@@ -143,6 +146,14 @@ export async function seedManagedTargetLockSandbox() {
   const consumer = join(root, "consumer");
   const snapshot = sourceSnapshot(current, beforeBytes);
   const paths = await seedSourceFiles(consumer, current, snapshot);
+  const originalFiles = new Map<string, Buffer>(
+    await Promise.all(
+      runGit(consumer, ["ls-files", "-z"])
+        .split("\0")
+        .filter((path: string) => path !== "")
+        .map(async (path: string) => [path, await readFile(join(consumer, path))] as const),
+    ),
+  );
   const proof = (key: "skill" | "callerWorkflow" | "managedState") => {
     const observation = snapshot[key];
     assert.equal(observation.state, "file");
@@ -164,6 +175,7 @@ export async function seedManagedTargetLockSandbox() {
     consumer,
     environment,
     snapshot,
+    originalFiles,
     options: {
       consumerRoot: consumer,
       current,

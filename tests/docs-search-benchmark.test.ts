@@ -65,7 +65,6 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
         {
           filePath: resolve(
             corpus,
-      scope,
             "engineering-foundation/docs/architecture/document-authoring-protocol.md",
           ),
         },
@@ -88,7 +87,13 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
     /outside frozen Markdown scope/u,
   );
   assert.throws(
-    () => parseResults("grepai", '[{"file_path":"engineering-foundation/docs/not-indexed.md"}]', corpus, scope),
+    () =>
+      parseResults(
+        "grepai",
+        '[{"file_path":"engineering-foundation/docs/not-indexed.md"}]',
+        corpus,
+        scope,
+      ),
     /outside frozen Markdown scope/u,
   );
   assert.throws(
@@ -136,28 +141,31 @@ void test("candidate-path metrics require complete receipts and do not grade unr
   assert.equal(partial.status, "incomplete");
   assert.equal(partial.recallAt5, null);
   assert.equal(partial.byLanguage.en.recallAt5, null);
-  const complete = evaluate(questions, [
-    receipt,
-    { id: "N01-ru", engine: "qmd-lexical", status: "ok", paths: [], elapsedMs: 7 },
-  ], scope);
+  const complete = evaluate(
+    questions,
+    [receipt, { id: "N01-ru", engine: "qmd-lexical", status: "ok", paths: [], elapsedMs: 7 }],
+    scope,
+  );
   assert.equal(complete.status, "complete");
   assert.equal(complete.recallAt5, 1);
   assert.equal(complete.mrrAt10, 1);
   assert.equal(complete.negativeUnadjudicated, 1);
   assert.equal(complete.byLanguage.en.recallAt5, 1);
   assert.equal(complete.byLanguage.ru.recallAt5, null);
-  const incompleteNegative = evaluate(questions, [
-    receipt,
-    { id: "N01-ru", engine: "qmd-lexical", status: "error", paths: [], elapsedMs: 7 },
-  ], scope);
+  const incompleteNegative = evaluate(
+    questions,
+    [receipt, { id: "N01-ru", engine: "qmd-lexical", status: "error", paths: [], elapsedMs: 7 }],
+    scope,
+  );
   assert.equal(incompleteNegative.status, "incomplete");
   assert.equal(incompleteNegative.recallAt5, null);
   assert.throws(
     () =>
-      evaluate(questions, [
-        receipt,
-        { id: "N01-ru", engine: "local-rag", status: "ok", paths: [], elapsedMs: 7 },
-      ]),
+      evaluate(
+        questions,
+        [receipt, { id: "N01-ru", engine: "local-rag", status: "ok", paths: [], elapsedMs: 7 }],
+        scope,
+      ),
     /one engine/u,
   );
   const hybrid = commandFor("qmd-hybrid", "auth recovery");

@@ -360,8 +360,18 @@ async function securityControls(original: ReadonlyMap<string, Buffer>, fixture: 
 
   const exported = new Map(mutant);
   const composition = original.get("dist/composition.d.ts")!;
-  const explicitExport = 'export type { OperationKey } from "./features/contained-turn-dispatch-authority/adapters/outbound/postgres/records.js";';
-  assert.doesNotMatch(composition.toString("utf8"), /\bOperationKey\b/u);
+  const recordsDeclaration = posix.join(posix.dirname(privateDeclaration), "records.d.ts");
+  const recordsBytes = original.get(recordsDeclaration);
+  assert.ok(recordsBytes);
+  const recordsSource = recordsBytes.toString("utf8");
+  for (const declaration of [
+    'export type ConsumeKey = Parameters<DispatchConsumptionRepository["consumeAtomically"]>[0];',
+    'export type OperationKey = Omit<ConsumeKey, "grantRequestId">;',
+  ]) assert.equal(recordsSource.split(declaration).length - 1, 1);
+  assert.deepEqual(exported.get(recordsDeclaration), recordsBytes);
+  assert.deepEqual(exported.get(privateDeclaration), mutatedBytes);
+  const explicitExport = 'export type { ConsumeKey, OperationKey } from "./features/contained-turn-dispatch-authority/adapters/outbound/postgres/records.js";';
+  assert.doesNotMatch(composition.toString("utf8"), /\b(?:ConsumeKey|OperationKey)\b/u);
   const exportedComposition = Buffer.from(`${composition.toString("utf8")}\n${explicitExport}\n`);
   exported.set("dist/composition.d.ts", exportedComposition);
   assert.equal(exportedComposition.toString("utf8").split(explicitExport).length - 1, 1);
@@ -375,6 +385,7 @@ async function securityControls(original: ReadonlyMap<string, Buffer>, fixture: 
     source: SOURCE, hiddenMutationFiles: changes, hiddenBarrelUnchanged: true,
     originalDeclarationDigest: hash(initialBytes), hiddenDeclarationDigest: hash(mutatedBytes),
     originalCompositionDigest: hash(composition), exportedCompositionDigest: hash(exportedComposition),
+    originalRecordsDigest: hash(recordsBytes), explicitExportClosure: ["ConsumeKey", "OperationKey"],
     originalNativePass: true, hiddenNativeFailure: "PUBLIC_API_EXTRACTION_FAILED/ae-forgotten-export",
     restoredNativePass: true, exportedSameTypeNativePass: true, exportedSameTypePrivacyRejected: true,
     evidence: "Public ordinary native extraction with cause-specific controls; no claim about private extractor diagnostic count or text.",

@@ -81,6 +81,15 @@ Source admission does not establish publication or real-consumer qualification;
 those remain release and consumer-adoption evidence. This static library adds
 no Assembly Host scope, plugin lifecycle or independent scheduler.
 
+Foundation owns the catalog-pinned `@types/node` provider used by its API model's
+transitive optional peer. Keeping that provider in Foundation's required
+dependencies makes the published runtime closure independent of a consuming
+repository's Node types version. The package-boundary gate permits only this
+canonical required declaration and rejects runtime aliases, optional or peer
+placement, and bundling across the root, packages, and spikes. Other workspaces
+retain development-only use. Consumers retain their own types and dependency
+policy; a new release still requires fresh runtime-closure qualification.
+
 Document authoring follows the same ownership boundary but remains a separate
 top-level mutation protocol rather than an executable capability. Consumers own
 document types, lifecycle, metadata, owner meaning, templates, placement

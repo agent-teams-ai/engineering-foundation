@@ -65,7 +65,7 @@ export function decodeQuestions(source: string): Question[] {
       };
     });
 }
-function normalize(candidate: string, root: string): string {
+function normalize(candidate: string, root: string): string | undefined {
   const prefix = "qmd://docs-pilot/";
   const p = candidate.startsWith(prefix) ? candidate.slice(prefix.length) : candidate;
   if (p.startsWith("qmd://")) {
@@ -78,7 +78,7 @@ function normalize(candidate: string, root: string): string {
   }
   const file = r.split(sep).join("/");
   if (!/^[a-z0-9-]+\/docs\/.+\.md$/u.test(file)) {
-    throw new Error("Unrecognized Markdown path");
+    return undefined;
   }
   return file;
 }
@@ -100,7 +100,10 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
     if (typeof p !== "string") {
       throw new Error("Missing result path");
     }
-    seen.add(normalize(p, root));
+    const candidatePath = normalize(p, root);
+    if (candidatePath !== undefined) {
+      seen.add(candidatePath);
+    }
     if (seen.size === 10) {
       break;
     }

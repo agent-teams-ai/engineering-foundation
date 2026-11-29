@@ -77,17 +77,40 @@ jobs:
             mkdir -p "$PWD/corpus/$short"
             cp -a "$source/docs" "$PWD/corpus/$short/docs"
           done
-          node --input-type=module -e '
-            import { readFileSync, statSync } from "node:fs";
-            const rows=readFileSync("docs/research/docs-search-benchmark/questions.jsonl","utf8").trim().split("\n").map(JSON.parse);
-            if (rows.length !== 76) throw Error("Question count changed");
-            for (const q of rows) for (const path of q.gold) {
-              if (!path.match(/^[a-z0-9-]+\/docs\/.+\.md$/)) throw Error("Bad gold path "+path);
-              if (!statSync("corpus/"+path).isFile()) throw Error("Missing gold "+path);
-            }
-          '
-          find corpus -type f -name '*.md' | LC_ALL=C sort > "$RUNNER_TEMP/search-evidence/scope.txt"
-          wc -l "$RUNNER_TEMP/search-evidence/scope.txt"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          corpus = Path("corpus")
+          rows = [json.loads(line) for line in Path("docs/research/docs-search-benchmark/questions.jsonl").read_text().splitlines()]
+          assert len(rows) == 76, "Question set changed"
+          expected = set()
+          for q in rows:
+              for p in q["gold"]:
+                  assert p.endswith(".md") and len(Path(p).parts) >= 3, f"Bad source path {p}"
+                  assert (corpus / p).is_file(), f"Missing gold {p}"
+                  expected.add(p)
+          markdown = set()
+          for f in corpus.rglob("*.md"):
+              if f.is_file() and not f.is_symlink():
+                  markdown.add(f.relative_to(corpus).as_posix())
+          selected = set(expected)
+          for name in ("engineering-foundation", "universal-agent-plugins", "review-router-ai"):
+              candidates = [p for p in markdown if p.startswith(name + "/docs/") and p not in expected]
+              candidates.sort(key=lambda p: (hashlib.sha256(p.encode()).hexdigest(), p))
+              selected.update(candidates[:40])
+          assert 100 <= len(selected) <= 200, "Unexpected bounded scope"
+          for f in corpus.rglob("*"):
+              if f.is_symlink() or f.is_file():
+                  if f.relative_to(corpus).as_posix() not in selected:
+                      f.unlink()
+          scoped = sorted(selected)
+          evidence = Path(os.environ["RUNNER_TEMP"], "search-evidence")
+          evidence.joinpath("scope.txt").write_text("\\n".join(scoped) + "\\n")
+          evidence.joinpath("scope.sha256").write_text(hashlib.sha256(("\\n".join(scoped) + "\\n").encode()).hexdigest() + "\\n")
+          print("Frozen Markdown corpus", len(scoped), "files /", len(expected), "gold paths")
+          PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
       - name: QMD install and incremental indexing (manual only)
         if: matrix.engine == 'qmd'

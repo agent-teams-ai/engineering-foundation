@@ -69,6 +69,22 @@ void test("provider parsing keeps file order, deduplicates and blocks foreign pa
     ),
     ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
   );
+  assert.deepEqual(
+    parseResults(
+      "local-rag",
+      JSON.stringify([
+        { filePath: resolve(corpus, "engineering-foundation/docs/reference/archived-logs.txt") },
+        {
+          filePath: resolve(
+            corpus,
+            "engineering-foundation/docs/architecture/document-authoring-protocol.md",
+          ),
+        },
+      ]),
+      corpus,
+    ),
+    ["engineering-foundation/docs/architecture/document-authoring-protocol.md"],
+  );
   assert.throws(
     () => parseResults("qmd-hybrid", '[{"file":"../../private.md"}]', corpus),
     /Foreign/u,

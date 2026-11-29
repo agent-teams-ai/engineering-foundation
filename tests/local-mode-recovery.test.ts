@@ -206,7 +206,10 @@ test("inspects required declaration packages and rejects missing declaration fil
       types: "index.d.ts",
     });
     const declarationPath = join(dependencyRoot, "index.d.ts");
-    await writeFile(declarationPath, "export interface RequiredProvider { readonly value: string; }\n");
+    await writeFile(
+      declarationPath,
+      "export interface RequiredProvider { readonly value: string; }\n",
+    );
     const report = await inspectFoundationPackage(fixture.targetPackageRoot);
     assert.deepEqual(report.runtimeDependencies, { [dependencyName]: "1.0.0" });
 
@@ -238,7 +241,10 @@ test("rejects a broken JavaScript dependency even when its declarations are inst
       main: "missing.js",
       types: "index.d.ts",
     });
-    await writeFile(join(dependencyRoot, "index.d.ts"), "export declare const available: string;\n");
+    await writeFile(
+      join(dependencyRoot, "index.d.ts"),
+      "export declare const available: string;\n",
+    );
     await assert.rejects(inspectFoundationPackage(fixture.targetPackageRoot), {
       code: "PACKAGE_INVALID",
       message: `Foundation target runtime dependency cannot be resolved: ${dependencyName}.`,

@@ -279,6 +279,16 @@ jsonEvidence("observed-processes.json", {
   observations: [...observed.values()],
   installWitnesses: witnesses,
 });
+// A permission-denied non-witness remains process-custody debt until its
+// original PID/start disappears, even though it cannot qualify an install.
+const unresolvedRestricted = [...observed.values()].filter(
+  (prior) => prior.restricted !== undefined && identity(prior.pid)?.start === prior.start,
+);
+if (unresolvedRestricted.length > 0) {
+  captureErrors.push(
+    "Restricted procfs observations retain live original process identities; reconcile them before qualification.",
+  );
+}
 jsonEvidence("known-processes-after.json", {
   exhaustive: false,
   observations: [...observed.values()].map((prior) => ({

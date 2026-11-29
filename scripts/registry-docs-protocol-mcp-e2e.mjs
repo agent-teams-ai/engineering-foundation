@@ -10,6 +10,7 @@ import { runCommand } from "./pack-test-support.mjs";
 import {
   qualifyInstalledDocsCliQueries,
   qualifyInstalledDocsMcpQueries,
+  qualifyInstalledDocsSdkProjection,
   requireDocsQueryQualification,
 } from "./registry-docs-query-qualification.ts";
 
@@ -389,6 +390,7 @@ export async function verifyRegistryDocsProtocolCli(input) {
   assert.equal(checked.outcome, "success");
   if (queryQualification === "current-candidate") {
     await qualifyInstalledDocsCliQueries(docsCli, consumerRoot, snapshotTree);
+    await qualifyInstalledDocsSdkProjection(input.installedDocsRoot, consumerRoot);
   }
   assert.deepEqual(
     await snapshotTree(consumerRoot),

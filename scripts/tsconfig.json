@@ -32,6 +32,7 @@
     "public-managed-registry-canary-installation.ts",
     "public-managed-registry-canary-state.ts",
     "registry-document-authoring-boundary.ts",
+    "registry-docs-query-qualification.ts",
     "release-npm-command.ts",
     "release-package-payload.ts",
     "request-full-pr-ci-metadata.ts",

@@ -99,4 +99,5 @@ jobs:
           name: native-public-api-oracle-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/native-public-api-evidence/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14

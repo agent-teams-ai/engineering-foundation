@@ -281,6 +281,7 @@ async function createFixture(packageName: PackageName, label: string, packageFil
   inputs.set("architecture/decisions/accepted-decisions.json", json({ schemaVersion: 1, algorithm: "sha256", decisions: [] }));
   inputs.set(".changeset/synthetic-oracle-bootstrap.md", Buffer.from(`---\n"${name}": minor\n---\n\nSynthetic native public API oracle fixture only; this is not product release history.\n`));
   await writeInputs(root, inputs);
+  await mkdir(join(root, "architecture/public-api"), { recursive: true });
   await writeFile(join(dirname(root), "initial-inputs.json"), json({ source: SOURCE, packageName: name, label, files: inventory(inputs),
     custody: "Copied diagnostic inputs and a fresh synthetic initial-release fixture only; no product baseline, release or managed lifecycle qualification." }));
   return { root, packageName, packagePrefix, inputs };

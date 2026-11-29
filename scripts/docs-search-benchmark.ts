@@ -199,8 +199,8 @@ async function execute(
     }
   });
   const code = await new Promise<number>((resolve) => {
-    child.once("error", () => resolvePath(127));
-    child.once("close", (c) => resolvePath(c ?? 1));
+    child.once("error", () => resolve(127));
+    child.once("close", (c) => resolve(c ?? 1));
   });
   clearTimeout(timeout);
   return { out, err, code, ms: Math.round(performance.now() - t) };

@@ -104,6 +104,13 @@ context limits are 64 documents and 262144 UTF-8 bytes; `--max-documents` and
 is semantic search; zero matches in a valid catalog do not prove that a concept
 is absent under another term.
 
+The public `projectCommunityLlmsText` SDK helper also accepts caller-supplied
+document descriptors. It emits repository-root-relative Markdown destinations
+with encoded path segments, including spaces, Unicode and parentheses. It is a
+pure projection: it does not check catalog completeness or whether target files
+exist. The authoritative `docsContextV1` API and CLI read the catalog, whose
+canonical path grammar is narrower; the helper does not broaden that grammar.
+
 ### V2 query failure compatibility
 
 Current source rejects an incomplete catalog instead of returning a successful

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { rm, writeFile } from "node:fs/promises";
+import { realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { runCommand } from "./pack-test-support.mjs";
 import { docsFixtureRecord, docsFixtureText } from "./packed-docs-fixture-support.ts";
@@ -186,6 +187,46 @@ export async function qualifyInstalledDocsCliQueries(
   snapshot: Snapshot,
 ): Promise<void> {
   await qualifyQueries(root, snapshot, (text, failed) => cliQuery(cliPath, root, text, failed));
+}
+
+/** Exercise the installed public SDK without adding nonportable paths to the CLI catalog. */
+export async function qualifyInstalledDocsSdkProjection(
+  installedDocsRoot: string,
+  root: string,
+): Promise<void> {
+  // This ordinary-Node consumer fixture deliberately tests the package's public import condition.
+  const probe = [
+    'import assert from "node:assert/strict";',
+    'import { projectCommunityLlmsText } from "@agent-teams/docs-protocol";',
+    "const projection = projectCommunityLlmsText({",
+    '  catalog: { projectId: "installed-context", title: "Installed context" },',
+    "  documents: [{",
+    '    id: "docs.tutorial.context-link", title: "Context link", owner: "docs/platform",',
+    '    repositoryPath: "docs/a).md", source: "markdown-tree", type: "tutorial",',
+    '    status: "proposed", summary: "Installed context link qualification.",',
+    "    metadata: {}, related: [], blockedBy: [],",
+    "  }],",
+    "});",
+    "assert.equal(projection.includedDocuments, 1);",
+    "assert.equal(projection.omittedDocuments, 0);",
+    "assert.equal(projection.truncated, false);",
+    'assert.deepEqual(projection.content.split("\\n").filter((line) => line.startsWith("- [")),',
+    '  ["- [docs.tutorial.context-link: Context link](./docs/a%29.md)"]);',
+    'process.stdout.write(import.meta.resolve("@agent-teams/docs-protocol"));',
+  ].join("\n");
+  const output: unknown = await runCommand(
+    process.execPath,
+    ["--input-type=module", "--eval", probe],
+    root,
+    { timeoutMs: 120_000 },
+  );
+  const streams = docsFixtureRecord(output);
+  assert.equal(streams["stderr"], "");
+  assert.equal(
+    await realpath(fileURLToPath(docsFixtureText(streams["stdout"]))),
+    await realpath(join(installedDocsRoot, "dist", "index.js")),
+    "Installed SDK projection must resolve the selected package's public root export.",
+  );
 }
 
 export async function qualifyInstalledDocsMcpQueries(

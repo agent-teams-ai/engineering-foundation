@@ -1,8 +1,10 @@
 # Docs query correctness and adoption clarity
 
-Status: implementation complete; final installed qualification and independent
-implementation review pending in [PR #495](https://github.com/agent-teams-ai/engineering-foundation/pull/495). One pull request in
-`agent-teams-ai/engineering-foundation` owns this work. Source baseline:
+Status: implementation, installed qualification and independent review completed
+in merged [PR #495](https://github.com/agent-teams-ai/engineering-foundation/pull/495).
+Its generated release is tracked in [PR #493](https://github.com/agent-teams-ai/engineering-foundation/pull/493);
+publication and the bounded SDK follow-up are tracked by
+[the delivery plan](docs-context-link-correctness-plan.md). Source baseline:
 `30857ab66d6b87a66210798f4ca4335c0f624e0a`.
 
 ## Outcome and authority

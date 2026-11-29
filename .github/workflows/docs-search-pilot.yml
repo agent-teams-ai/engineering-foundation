@@ -24,11 +24,6 @@ jobs:
     env:
       CI: "1"
       DO_NOT_TRACK: "1"
-      HOME: ${{ runner.temp }}/docs-search-home
-      XDG_CONFIG_HOME: ${{ runner.temp }}/docs-search-config
-      XDG_DATA_HOME: ${{ runner.temp }}/docs-search-data
-      XDG_CACHE_HOME: ${{ runner.temp }}/docs-search-cache
-      OLLAMA_MODELS: ${{ runner.temp }}/docs-search-ollama-models
       OLLAMA_HOST: "127.0.0.1:11434"
       RAG_DEVICE: cpu
       RAG_DTYPE: fp32
@@ -43,7 +38,18 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          mkdir -p "${HOME}" "${XDG_CONFIG_HOME}" "${XDG_DATA_HOME}" "${XDG_CACHE_HOME}" "$RUNNER_TEMP/search-evidence" "$RUNNER_TEMP/search-bin"
+          for entry in HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME OLLAMA_MODELS; do
+            case "$entry" in
+              HOME) value="$RUNNER_TEMP/docs-search-home";;
+              XDG_CONFIG_HOME) value="$RUNNER_TEMP/docs-search-config";;
+              XDG_DATA_HOME) value="$RUNNER_TEMP/docs-search-data";;
+              XDG_CACHE_HOME) value="$RUNNER_TEMP/docs-search-cache";;
+              OLLAMA_MODELS) value="$RUNNER_TEMP/docs-search-ollama-models";;
+            esac
+            mkdir -p "$value"
+            echo "$entry=$value" >> "$GITHUB_ENV"
+          done
+          mkdir -p "$RUNNER_TEMP/search-evidence" "$RUNNER_TEMP/search-bin"
           echo "$RUNNER_TEMP/search-bin" >> "$GITHUB_PATH"
       - name: Check out the identical pinned public Markdown corpus
         shell: bash
@@ -68,7 +74,8 @@ jobs:
             git -C "$source" sparse-checkout set docs
             git -C "$source" checkout -q --detach FETCH_HEAD
             [[ "$(git -C "$source" rev-parse HEAD)" == "$ref" ]]
-            cp -a "$source/docs" "$PWD/corpus/$short/"
+            mkdir -p "$PWD/corpus/$short"
+            cp -a "$source/docs" "$PWD/corpus/$short/docs"
           done
           node --input-type=module -e '
             import { readFileSync, statSync } from "node:fs";

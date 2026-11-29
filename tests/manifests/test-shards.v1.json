@@ -362,6 +362,7 @@
         "tests/source-inline-types.test.ts",
         "tests/package-export-matcher.test.ts",
         "tests/public-docs-documented.test.ts",
+        "tests/docs-search-benchmark.test.ts",
         "tests/sdk-json-record.test.ts",
         "tests/architecture-baseline-replacement.test.ts",
         "tests/repository-profile-git.test.ts",

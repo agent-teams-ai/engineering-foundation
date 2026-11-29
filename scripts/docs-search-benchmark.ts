@@ -113,7 +113,9 @@ export function parseResults(engine: Engine, stdout: string, root: string): stri
 export function evaluate(questions: readonly Question[], receipts: readonly Receipt[]) {
   const positive = questions.filter((q) => q.kind === "positive");
   if (questions.length === 0 || positive.length === 0) {
-    throw new Error("Benchmark requires at least one independently inspectable source-backed question");
+    throw new Error(
+      "Benchmark requires at least one independently inspectable source-backed question",
+    );
   }
   if (new Set(questions.map((q) => q.id)).size !== questions.length) {
     throw new Error("Benchmark question IDs must be unique");

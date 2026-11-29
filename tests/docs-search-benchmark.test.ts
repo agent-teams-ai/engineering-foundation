@@ -101,9 +101,18 @@ void test("empty and malformed evidence cannot produce successful benchmark resu
   Reflect.set(malformedPaths, "0", 42);
   assert.throws(
     () =>
-      evaluate([positive], [
-        { id: positive.id, engine: "qmd-lexical", status: "ok", paths: malformedPaths, elapsedMs: 1 },
-      ]),
+      evaluate(
+        [positive],
+        [
+          {
+            id: positive.id,
+            engine: "qmd-lexical",
+            status: "ok",
+            paths: malformedPaths,
+            elapsedMs: 1,
+          },
+        ],
+      ),
     /Invalid benchmark receipt/u,
   );
 });

@@ -46,3 +46,16 @@ for literal text discovery, **not** an end-to-end measurement of the published
 Docs Protocol catalog/metadata ranking. No-match exit 1 is an empty successful
 receipt; other failures are incomplete. This inexpensive baseline is not
 expected to answer paraphrased questions well.
+
+## Separate index lifecycle probe
+
+Apply `docs:search-refresh` to an owner-controlled PR for a small synthetic
+corpus, not the 144-document quality corpus. Each engine builds its own
+disposable index; the shared shell harness invokes only its native one-shot
+refresh commands. It measures unchanged refresh, then add, edit, rename and
+delete; checks exact candidate paths against the current fixture and verifies
+the actual indexed text after editing. It also checks the remaining control
+document after deletion. No watcher, production runtime, second index
+implementation or user-machine scan is introduced. The probe is bounded
+evidence for those fixtures, not a guarantee of arbitrary concurrent worktree
+freshness. Review retained time/status receipts separately from quality scores.

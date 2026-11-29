@@ -14,13 +14,13 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd' || github.event.label.name == 'docs:search-exact')))
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.label.name == 'docs:search-pilot' || github.event.label.name == 'docs:search-grepai' || github.event.label.name == 'docs:search-local-rag' || github.event.label.name == 'docs:search-qmd' || github.event.label.name == 'docs:search-exact' || github.event.label.name == 'docs:search-refresh')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || github.event.label.name == 'docs:search-exact' && '["exact"]' || '["qmd","grepai","local-rag","exact"]') }}
+        engine: ${{ fromJSON(github.event_name == 'pull_request' && github.event.label.name == 'docs:search-grepai' && '["grepai"]' || github.event.label.name == 'docs:search-local-rag' && '["local-rag"]' || github.event.label.name == 'docs:search-qmd' && '["qmd"]' || github.event.label.name == 'docs:search-exact' && '["exact"]' || github.event.label.name == 'docs:search-refresh' && '["qmd","grepai","local-rag"]' || '["qmd","grepai","local-rag","exact"]') }}
     env:
       CI: "1"
       DO_NOT_TRACK: "1"
@@ -28,6 +28,7 @@ jobs:
       RAG_DEVICE: cpu
       RAG_DTYPE: fp32
       QMD_FORCE_CPU: "1"
+      DOCS_SEARCH_QUESTIONS: ${{ github.workspace }}/docs/research/docs-search-benchmark/questions.jsonl
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,6 +54,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/search-evidence" "$RUNNER_TEMP/search-bin"
           echo "$RUNNER_TEMP/search-bin" >> "$GITHUB_PATH"
       - name: Check out the identical pinned public Markdown corpus
+        if: github.event.label.name != 'docs:search-refresh'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -118,6 +120,17 @@ jobs:
           print("Frozen Markdown corpus", len(scoped), "files /", len(expected), "gold paths")
           PY
           git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
+      - name: Create disposable index lifecycle fixture (separate from quality corpus)
+        if: github.event.label.name == 'docs:search-refresh'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p corpus/refresh-pilot/docs
+          printf '# Stable control\n\nCopper comet control contract remains readable throughout all index lifecycle operations.\n' > corpus/refresh-pilot/docs/control.md
+          printf 'refresh-pilot/docs/control.md\n' > "$RUNNER_TEMP/search-evidence/scope.txt"
+          printf '%s\n' '{"id":"control-en","lang":"en","question":"Copper comet control contract","gold":["refresh-pilot/docs/control.md"],"kind":"positive","status":"synthetic"}' > "$RUNNER_TEMP/refresh-questions.jsonl"
+          echo "DOCS_SEARCH_QUESTIONS=$RUNNER_TEMP/refresh-questions.jsonl" >> "$GITHUB_ENV"
+          git rev-parse HEAD > "$RUNNER_TEMP/search-evidence/benchmark-head.txt"
       - name: Literal search baseline (no index or model)
         if: matrix.engine == 'exact'
         shell: bash
@@ -132,7 +145,7 @@ jobs:
           printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" --strip-components=1 -C "$RUNNER_TEMP/search-bin" "${archive%.tar.gz}/rg"
           rg --version > "$RUNNER_TEMP/search-evidence/rg-version.txt"
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rg-exact.time" node scripts/docs-search-benchmark.ts run rg-exact "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/rg-exact.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rg-exact.time" node scripts/docs-search-benchmark.ts run rg-exact "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/rg-exact.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: QMD install and incremental indexing (manual only)
         if: matrix.engine == 'qmd'
         shell: bash
@@ -142,9 +155,9 @@ jobs:
           qmd --version
           qmd collection add "$PWD/corpus" --name docs-pilot
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-update.time" qmd update
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-lexical.time" node scripts/docs-search-benchmark.ts run qmd-lexical "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-lexical.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-lexical.time" node scripts/docs-search-benchmark.ts run qmd-lexical "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/qmd-lexical.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-embed.time" qmd embed --max-docs-per-batch 25 --max-batch-mb 32
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/qmd-hybrid.time" node scripts/docs-search-benchmark.ts run qmd-hybrid "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/qmd-hybrid.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
           qmd status > "$RUNNER_TEMP/search-evidence/qmd-status.txt"
       - name: MCP Local RAG install and incremental indexing (manual only)
         if: matrix.engine == 'local-rag'
@@ -158,7 +171,7 @@ jobs:
           npm install --global --ignore-scripts=false mcp-local-rag@0.23.3
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-sync.time" mcp-local-rag sync "$PWD/corpus"
           mcp-local-rag status > "$RUNNER_TEMP/search-evidence/rag-status.json"
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$PWD/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/local-rag.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/rag-query.time" node scripts/docs-search-benchmark.ts run local-rag "$PWD/corpus" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/local-rag.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
       - name: grepai and pinned Ollama CPU setup (manual only)
         if: matrix.engine == 'grepai'
         shell: bash
@@ -189,7 +202,15 @@ jobs:
           /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-index.time" grepai index
           grepai status --no-ui > "$RUNNER_TEMP/search-evidence/grepai-status.txt"
           cat "$RUNNER_TEMP/search-evidence/grepai-status.txt"
-          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$GITHUB_WORKSPACE/docs/research/docs-search-benchmark/questions.jsonl" "$RUNNER_TEMP/search-evidence/grepai.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+          /usr/bin/time -v -o "$RUNNER_TEMP/search-evidence/grepai-query.time" node ../scripts/docs-search-benchmark.ts run grepai "$PWD" "$DOCS_SEARCH_QUESTIONS" "$RUNNER_TEMP/search-evidence/grepai.jsonl" "$RUNNER_TEMP/search-evidence/scope.txt"
+      - name: Verify unchanged, add, edit, rename and delete without a watcher
+        if: github.event.label.name == 'docs:search-refresh'
+        shell: bash
+        env:
+          BASE_DIR: ${{ github.workspace }}/corpus
+          DB_PATH: ${{ runner.temp }}/docs-search-rag-index
+          CACHE_DIR: ${{ runner.temp }}/docs-search-rag-cache
+        run: bash scripts/docs-search-refresh-pilot.sh "${{ matrix.engine }}" "$PWD/corpus" "$RUNNER_TEMP/search-evidence"
       - name: Record storage and machine evidence
         if: always()
         shell: bash

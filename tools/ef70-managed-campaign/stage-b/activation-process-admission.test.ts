@@ -176,7 +176,10 @@ test("EF70 activation admits denied cwd through the bounded hosted observer", ()
   );
   const failures = observed(f)["cwdReadFailures"];
   assert(Array.isArray(failures));
-  assert.deepEqual(failures.map((value) => row(value, "failure")["code"]), ["EACCES", "EACCES"]);
+  assert.deepEqual(
+    failures.map((value) => row(value, "failure")["code"]),
+    ["EACCES", "EACCES"],
+  );
   assert.equal(attempt(f)["custody"], "completed");
   assert.equal(attempt(f)["outcome"], "observed");
   assert.equal(row(row(attempt(f)["rawStreams"], "streams")["stdout"], "stdout")["base64"], "LwA=");
@@ -352,12 +355,15 @@ test("EF70 activation attempt-retention ENOENT cannot masquerade as target disap
       throw failure;
     }
   };
-  assert.throws(() => f.run(), (error: unknown) => {
-    assert(error instanceof Error);
-    assert.equal(error.cause, failure);
-    assert.match(error.message, /attempt evidence retention failed/u);
-    return true;
-  });
+  assert.throws(
+    () => f.run(),
+    (error: unknown) => {
+      assert(error instanceof Error);
+      assert.equal(error.cause, failure);
+      assert.match(error.message, /attempt evidence retention failed/u);
+      return true;
+    },
+  );
   assert.equal(row(observer(f)["retentionFailure"], "retention failure")["code"], "ENOENT");
   const attempts = observer(f)["attempts"];
   assert(Array.isArray(attempts) && attempts.length === 1);
@@ -374,12 +380,15 @@ test("EF70 activation preserves the primary refusal when its failure evidence al
   f.hooks.writing = () => {
     throw secondary;
   };
-  assert.throws(() => f.run(), (error: unknown) => {
-    assert(error instanceof AggregateError);
-    assert.equal(error.cause, primary);
-    assert.deepEqual(error.errors, [primary, secondary]);
-    return true;
-  });
+  assert.throws(
+    () => f.run(),
+    (error: unknown) => {
+      assert(error instanceof AggregateError);
+      assert.equal(error.cause, primary);
+      assert.deepEqual(error.errors, [primary, secondary]);
+      return true;
+    },
+  );
   assert.equal(f.counts.helper, 0);
 });
 

@@ -207,6 +207,7 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
     name.endsWith(".yml"),
   );
   let setupCount = 0;
+  let selectedRuntimeCount = 0;
   for (const name of files) {
     const current = await workflow(name);
     assert.equal(current.env?.["pnpm_config_pm_on_fail"], undefined, name);
@@ -219,7 +220,16 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
         if (typeof step["uses"] === "string" && step["uses"].startsWith("pnpm/setup@")) {
           setupCount += 1;
           assert.equal(step["uses"], pnpmSetup, `${name}/${id}`);
-          assert.deepEqual(stepWith(step), { version: "11.20.0", install: false }, `${name}/${id}`);
+          const selectedRuntime =
+            name === "public-managed-registry-canary.yml" &&
+            id === "qualify" &&
+            step["name"] ===
+              "Select the exact public qualification pnpm after the private builder";
+          if (selectedRuntime) selectedRuntimeCount += 1;
+          const version = selectedRuntime
+            ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"
+            : "11.20.0";
+          assert.deepEqual(stepWith(step), { version, install: false }, `${name}/${id}`);
           assert.deepEqual(environment, { pnpm_config_pm_on_fail: "ignore" }, `${name}/${id}`);
         } else {
           assert.equal(environment?.["pnpm_config_pm_on_fail"], undefined, `${name}/${id}`);
@@ -228,6 +238,7 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
     }
   }
   assert.ok(setupCount > 0);
+  assert.equal(selectedRuntimeCount, 1);
 });
 
 void test("pinned pnpm setup version probe accepts Bun only with its scoped preparation environment", async () => {

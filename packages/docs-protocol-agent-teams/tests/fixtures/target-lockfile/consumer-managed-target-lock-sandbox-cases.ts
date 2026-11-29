@@ -67,7 +67,9 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
             return JSON.stringify({ node, platform: "linux", architecture: "x64" });
           }
           if (args[0] === corepack && args.includes("--version")) {
-            return "11.20.0\n";
+            return executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
+              ? "11.20.0\n"
+              : "11.24.0\n";
           }
           if (args[0] === corepack && args.includes("install")) {
             const phase =

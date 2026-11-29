@@ -3,6 +3,7 @@ import test from "node:test";
 import { row } from "../campaign-io.ts";
 import type { ProcessIdentity } from "../cold-processes.ts";
 import { hostedCwd } from "../hosted-cwd.ts";
+import { sample } from "./activation-observation.ts";
 import {
   assertActivationProcesses,
   type ActivationProcessIO,
@@ -453,4 +454,89 @@ test("EF70 activation refuses unreadable or malformed effective UID", () => {
     assert.equal(observed(f, true)["foreignUIDCount"], 0);
     assert.equal(f.counts.helper, 0);
   }
+});
+
+// Procfs IO is synthetic: no ambient privileges or process mutations.
+test("EF70 capture does not read a non-witness descendant environment", () => {
+  const selected = { ...processIdentity, pid: 7247, ppid: 7233, pgid: 7233, session: 7233 };
+  const witness = {
+    controllerPid: 7233,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: ["/node26", "corepack", "pnpm", "install"],
+  };
+  const paths: string[] = [];
+  const io = {
+    read: (path: string) => {
+      paths.push(path);
+      if (path.endsWith("/cmdline")) {
+        return Buffer.from("/node26\0other-command\0");
+      }
+      if (path.endsWith("/environ")) {
+        throw fault("EACCES");
+      }
+      throw new Error("Unexpected read " + path);
+    },
+    realpath: (path: string) => (path.endsWith("/exe") ? "/node26" : "/consumer"),
+    identity: () => selected,
+  };
+  const observed = sample(selected, witness, io);
+  assert(observed);
+  assert.equal(observed.environmentScope, "not-read-non-witness");
+  assert.deepEqual(observed.selectedEnvironment, {});
+  assert.deepEqual(paths, ["/proc/7247/cmdline"]);
+  const foreignParent = { ...selected, ppid: 1 };
+  const foreign = sample(foreignParent, witness, { ...io, identity: () => foreignParent });
+  assert(foreign);
+  assert.equal(foreign.environmentScope, "not-read-non-witness");
+  assert.deepEqual(paths, ["/proc/7247/cmdline", "/proc/7247/cmdline"]);
+});
+
+test("EF70 capture reads the exact install witness environment and refuses denied access", () => {
+  const selected = { ...processIdentity, pid: 7247, ppid: 7233, pgid: 7233, session: 7233 };
+  const witness = {
+    controllerPid: 7233,
+    executable: "/node26",
+    cwd: "/consumer",
+    arguments: ["/node26", "corepack", "pnpm", "install"],
+  };
+  const paths: string[] = [];
+  let deny = true;
+  const io = {
+    read: (path: string) => {
+      paths.push(path);
+      if (path.endsWith("/cmdline")) {
+        return Buffer.from(witness.arguments.join("\0") + "\0");
+      }
+      if (path.endsWith("/environ")) {
+        if (deny) {
+          throw fault("EACCES");
+        }
+        return Buffer.from(
+          "pnpm_config_store_dir=/cold\0COREPACK_HOME=/home\0COREPACK_ENABLE_NETWORK=0\0",
+        );
+      }
+      throw new Error("Unexpected read " + path);
+    },
+    realpath: (path: string) => (path.endsWith("/exe") ? witness.executable : witness.cwd),
+    identity: () => selected,
+  };
+  assert.throws(
+    () => sample(selected, witness, io),
+    (error: unknown) =>
+      error instanceof Error && "code" in error && error.code === "EACCES",
+  );
+  assert(
+    paths.includes("/proc/7247/environ"),
+    "The matching witness must not bypass the environment read",
+  );
+  deny = false;
+  const observed = sample(selected, witness, io);
+  assert(observed);
+  assert.equal(observed.environmentScope, "selected-keys");
+  assert.deepEqual(observed.selectedEnvironment, {
+    pnpm_config_store_dir: "/cold",
+    COREPACK_HOME: "/home",
+    COREPACK_ENABLE_NETWORK: "0",
+  });
 });

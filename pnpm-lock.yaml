@@ -365,6 +365,9 @@ importers:
       '@microsoft/tsdoc':
         specifier: 'catalog:'
         version: 0.16.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -390,9 +393,6 @@ importers:
         specifier: 'catalog:'
         version: 2.9.0
     devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 24.13.3
       '@types/proper-lockfile':
         specifier: 'catalog:'
         version: 4.1.4

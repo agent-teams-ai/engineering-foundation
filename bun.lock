@@ -126,6 +126,7 @@
         "@agent-teams/repository-mutation": "workspace:*",
         "@microsoft/api-extractor-model": "catalog:",
         "@microsoft/tsdoc": "catalog:",
+        "@types/node": "catalog:",
         "ajv": "catalog:",
         "ajv-formats": "catalog:",
         "jsonc-parser": "catalog:",
@@ -136,7 +137,6 @@
         "yaml": "catalog:",
       },
       "devDependencies": {
-        "@types/node": "catalog:",
         "@types/proper-lockfile": "catalog:",
       },
     },

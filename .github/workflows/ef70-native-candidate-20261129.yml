@@ -42,3 +42,17 @@ jobs:
           bun tools/dev.mts install
           node -e 'const fs = require("node:fs"); const v = JSON.parse(fs.readFileSync("node_modules/typescript/package.json","utf8")).version; if (v !== "7.0.2") { console.error("Required TypeScript 7.0.2, found", v); process.exit(1); }'
           node node_modules/typescript/bin/tsc --project tsconfig.ef70-managed-campaign.json --noEmit
+      - name: Format exact candidate with the accepted Stack toolchain
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          bun tools/dev.mts build
+          node packages/stack-toolchain/dist/cli.js fix -- \
+            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts
+          node -e 'const fs=require("node:fs"),crypto=require("node:crypto");for(const path of process.argv.slice(1)){const content=fs.readFileSync(path,"utf8");console.log("EF70_FORMATTED_SOURCE_V1 "+JSON.stringify({path,sha256:crypto.createHash("sha256").update(content).digest("hex"),content}));}' \
+            tools/ef70-managed-campaign/stage-b/activation-failure.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.ts \
+            tools/ef70-managed-campaign/stage-b/activation-process-sample.test.ts

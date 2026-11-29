@@ -1,0 +1,313 @@
+name: Foundation node type provider pre-PR
+
+on:
+  push:
+    branches: [prep/foundation-node-types-20261129]
+    paths: [.github/workflows/foundation-node-types-prepr.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-node-types-prepr-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepr:
+    if: >-
+      ${{ github.repository == 'agent-teams-ai/engineering-foundation'
+          && github.ref == 'refs/heads/prep/foundation-node-types-20261129'
+          && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      AGENT_TEAMS_FOUNDATION_SOURCE_ROOT: ${{ github.workspace }}/candidate
+      AGENT_TEAMS_FOUNDATION_SOURCE_SHA: 53d8bbcc30df6ee5e7d7b38828398404fbdfb415
+      CANDIDATE_TREE: 0d72a7aa8f4861ef44d63879175e113cb53ffab4
+      CANDIDATE_BASE: a1d5f943514bcf1c01fa5190c334bb1224c6b8f3
+      NX_DAEMON: "false"
+      NODE_DISABLE_COMPILE_CACHE: "1"
+    steps:
+      - name: Create job-owned evidence and temporary directories
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = agent-teams-ai/engineering-foundation
+          test "$GITHUB_REF" = refs/heads/prep/foundation-node-types-20261129
+          python3 - <<'PY'
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["RUNNER_TEMP"]) / "foundation-node-types-prepr"
+          root.mkdir(mode=0o700)
+          for name in ["evidence", "tmp", "cache", "config", "data"]:
+              (root / name).mkdir(mode=0o700)
+          values = {
+              "EVIDENCE_ROOT": root / "evidence", "TMPDIR": root / "tmp",
+              "BUN_INSTALL_CACHE_DIR": root / "cache" / "bun",
+              "XDG_CONFIG_HOME": root / "config", "XDG_CACHE_HOME": root / "cache",
+              "XDG_DATA_HOME": root / "data",
+              "pnpm_config_store_dir": root / "cache" / "pnpm-store",
+              "pnpm_config_cache_dir": root / "cache" / "pnpm",
+              "FOUNDATION_SECURITY_TOOLCHAIN_CACHE_DIR": root / "cache" / "security",
+          }
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as stream:
+              for key, value in values.items():
+                  stream.write(f"{key}={value}\n")
+          (root / "evidence" / "run-identity.json").write_text(json.dumps({
+              "scope": "pre-pr-source-diagnostics-only",
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "workflowCommit": os.environ["GITHUB_SHA"],
+              "workflowRef": os.environ["GITHUB_REF"],
+              "event": os.environ["GITHUB_EVENT_NAME"],
+              "runId": os.environ["GITHUB_RUN_ID"],
+              "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "candidateCommit": os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"],
+              "candidateTree": os.environ["CANDIDATE_TREE"],
+              "candidateBase": os.environ["CANDIDATE_BASE"],
+              "finalPullRequestCi": False,
+          }, indent=2) + "\n")
+          PY
+      - name: Check out the exact source candidate with genuine history
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/engineering-foundation
+          ref: 53d8bbcc30df6ee5e7d7b38828398404fbdfb415
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind the candidate, actual main base and seven source paths
+        id: source
+        working-directory: candidate
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, stat, subprocess
+          root = pathlib.Path.cwd()
+          evidence = pathlib.Path(os.environ["EVIDENCE_ROOT"])
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+          expected = sorted([
+              ".changeset/steady-node-type-provider.md",
+              "architecture/foundation/dependency-declarations.yaml",
+              "bun.lock", "docs/architecture/ownership.md",
+              "packages/engineering-foundation/package.json", "pnpm-lock.yaml",
+              "tests/package-boundary-guidance-cases.ts",
+          ])
+          head = os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"]
+          base = os.environ["CANDIDATE_BASE"]
+          assert root.resolve() == pathlib.Path(os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_ROOT"])
+          assert git("rev-parse", "--show-toplevel").decode().strip() == str(root)
+          assert git("rev-parse", "HEAD").decode().strip() == head
+          assert git("rev-parse", "HEAD^{tree}").decode().strip() == os.environ["CANDIDATE_TREE"]
+          assert git("rev-parse", "HEAD^").decode().strip() == base
+          assert git("rev-parse", "refs/remotes/origin/main").decode().strip() == base
+          assert git("merge-base", "origin/main", "HEAD").decode().strip() == base
+          assert git("status", "--porcelain=v1", "--untracked-files=all") == b""
+          paths = sorted(git("diff", "--name-only", base, head).decode().splitlines())
+          assert paths == expected, paths
+          files = {}
+          for path in git("ls-files", "-z").decode().split("\0"):
+              if not path:
+                  continue
+              source = root / path
+              mode = source.lstat().st_mode
+              assert stat.S_ISREG(mode), path
+              files[path] = {"mode": stat.S_IMODE(mode),
+                             "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+          (evidence / "source-before.json").write_text(json.dumps({
+              "head": head, "tree": os.environ["CANDIDATE_TREE"], "base": base,
+              "changedPaths": paths, "files": files,
+          }, indent=2, sort_keys=True) + "\n")
+          (evidence / "candidate.patch").write_bytes(git("diff", "--binary", base, head))
+          print(f"Bound clean candidate {head}, actual main {base}, {len(files)} tracked files, seven changed paths.")
+          PY
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        id: setup-pnpm
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        id: setup-bun
+        with: { bun-version: "1.4.3" }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Retain physical Node 24 for generation2 tests
+        run: printf 'PACK_TEST_GENERATION2_NODE=%s\n' "$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.21.0" }
+      - name: Retain the exact historical Node 24 source
+        run: printf 'MANAGED_TEST_NODE24_SOURCE=%s\n' "$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.10.0" }
+      - name: Retain the exact historical Node 26 source
+        run: printf 'MANAGED_TEST_NODE26_SOURCE=%s\n' "$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Retain the admitted build Node
+        run: printf 'AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\n' "$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - name: Provision the existing historical and current managed test tools
+        working-directory: candidate
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/foundation-node-types-prepr/tmp
+        run: |
+          set -Eeuo pipefail
+          for script in provision-managed-test-tools.mjs provision-current-managed-pnpm.ts; do
+            set +e
+            node "scripts/$script" 2>&1 | tee "$EVIDENCE_ROOT/$script.log"
+            statuses=("${PIPESTATUS[@]}")
+            set -e
+            printf '{"argv":["node","scripts/%s"],"exitCode":%s,"captureExitCode":%s}\n' \
+              "$script" "${statuses[0]}" "${statuses[1]}" > "$EVIDENCE_ROOT/$script.status.json"
+            if test "${statuses[0]}" -ne 0; then exit "${statuses[0]}"; fi
+            test "${statuses[1]}" -eq 0
+          done
+      - name: Run the owning install, build, cleanup and pre-PR gates
+        id: gates
+        working-directory: candidate
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.setup-bun.outputs.bun-path }}
+          AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: ${{ steps.setup-pnpm.outputs.bin-dest }}/pnpm
+        run: |
+          python3 - <<'PY'
+          import datetime, hashlib, json, os, pathlib, shutil, subprocess, sys
+          root = pathlib.Path.cwd()
+          evidence = pathlib.Path(os.environ["EVIDENCE_ROOT"])
+          node = os.environ["AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE"]
+          bun = os.environ["AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE"]
+          selected = "tests/package-boundary-guidance-cases.ts"
+          def run(name, args):
+              record = {"argv": args, "cwd": str(root),
+                        "startedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+              code = None
+              try:
+                  with (evidence / (name + ".log")).open("xb") as log:
+                      child = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                      for chunk in iter(lambda: child.stdout.read(65536), b""):
+                          log.write(chunk)
+                          log.flush()
+                          sys.stdout.buffer.write(chunk)
+                          sys.stdout.buffer.flush()
+                      code = child.wait()
+              finally:
+                  record.update({"exitCode": code,
+                                 "endedAt": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+                  (evidence / (name + ".status.json")).write_text(json.dumps(record, indent=2) + "\n")
+              if code != 0:
+                  raise SystemExit(code if code is not None and code > 0 else (128 - code if code is not None else 1))
+          tools = [
+              ("node-current", node, "v26.12.1"),
+              ("node-generation2", os.environ["PACK_TEST_GENERATION2_NODE"], "v24.22.3"),
+              ("node-custody24", os.environ["MANAGED_TEST_NODE24_SOURCE"], "v24.21.0"),
+              ("node-custody26", os.environ["MANAGED_TEST_NODE26_SOURCE"], "v26.10.0"),
+              ("bun", bun, "1.4.3"),
+          ]
+          tool_records = []
+          for name, executable, version in tools:
+              run(name + "-version", [executable, "--version"])
+              assert (evidence / (name + "-version.log")).read_text().strip() == version
+              physical = pathlib.Path(executable).resolve(strict=True)
+              tool_records.append({"name": name, "path": str(physical), "version": version,
+                                   "sha256": hashlib.sha256(physical.read_bytes()).hexdigest()})
+          pnpm = os.environ["AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT"]
+          run("pnpm-version", [pnpm, "--pm-on-fail=ignore", "--version"])
+          assert (evidence / "pnpm-version.log").read_text().strip() == "11.20.0"
+          physical = pathlib.Path(pnpm).resolve(strict=True)
+          tool_records.append({"name": "pnpm", "path": str(physical), "version": "11.20.0",
+                               "sha256": hashlib.sha256(physical.read_bytes()).hexdigest()})
+          (evidence / "physical-tools.json").write_text(json.dumps(tool_records, indent=2) + "\n")
+          digest_args = [node, "--input-type=module", "-e",
+                         "import { sourceTreeDigest } from './tools/profile-source.ts'; console.log(await sourceTreeDigest());"]
+          run("source-digest-before", digest_args)
+          run("install", [bun, "tools/dev.mts", "install"])
+          run("build", [bun, "tools/dev.mts", "build"])
+          assert subprocess.check_output(["git", "status", "--porcelain=v1", "--untracked-files=all"]) == b""
+          run("owner-cleanup", [node, "packages/stack-toolchain/dist/cli.js", "fix", "--", selected])
+          changed = subprocess.check_output(["git", "diff", "--name-only", "HEAD"]).decode().splitlines()
+          assert set(changed) <= {selected}, changed
+          assert subprocess.check_output(["git", "diff", "--cached", "--name-only"]) == b""
+          run("source-digest-after-cleanup", digest_args)
+          (evidence / "cleanup").mkdir()
+          shutil.copyfile(root / selected, evidence / "cleanup" / "package-boundary-guidance-cases.ts")
+          (evidence / "cleanup.sha256").write_text(hashlib.sha256((root / selected).read_bytes()).hexdigest() + "\n")
+          (evidence / "cleanup.patch").write_bytes(subprocess.check_output(["git", "diff", "--binary", "HEAD"]))
+          run("check-changed", [bun, "tools/dev.mts", "check:changed"])
+          changed_logs = list((root / ".worker-tmp").glob("check-changed-*.log"))
+          assert len(changed_logs) == 1, "The changed-files gate must execute its owning full repository check."
+          assert changed_logs[0].read_text().startswith("Source: " + os.environ["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"] + "\nProfile: ")
+          run("check-fast", [bun, "tools/dev.mts", "check:fast"])
+          run("security-workflows", [bun, "tools/dev.mts", "security:workflows"])
+          run("package-boundary", [node, "--test", "--test-concurrency=1", "tests/package-boundary.test.mjs"])
+          run("fms-companion-release", [node, "--test",
+              "--test-name-pattern=pending Foundation releases version FMS when its canonical packed manifest changes",
+              "tests/pack-publish-manifest.test.mjs"])
+          run("changeset-coverage", [bun, "scripts/check-changeset-coverage.mjs",
+                                    "--base", os.environ["CANDIDATE_BASE"]])
+          PY
+      - name: Retain source, cleanup and full-check diagnostics and reject drift
+        if: ${{ always() && steps.checkout.outcome == 'success' }}
+        working-directory: candidate
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, stat, subprocess
+          root = pathlib.Path.cwd()
+          evidence = pathlib.Path(os.environ["EVIDENCE_ROOT"])
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+          (evidence / "source-final.status").write_bytes(git("status", "--porcelain=v1", "--untracked-files=all"))
+          (evidence / "source-final.patch").write_bytes(git("diff", "--binary", "HEAD"))
+          selected = "tests/package-boundary-guidance-cases.ts"
+          if (root / selected).is_file():
+              shutil.copyfile(root / selected, evidence / "selected-final.ts")
+          diagnostics = evidence / "full-check-diagnostics"
+          diagnostics.mkdir()
+          for path in (root / ".worker-tmp").glob("check-changed-*.log"):
+              shutil.copyfile(path, diagnostics / path.name)
+          files = {}
+          for path in git("ls-files", "-z").decode().split("\0"):
+              if not path:
+                  continue
+              source = root / path
+              if not source.is_file() or source.is_symlink():
+                  files[path] = {"invalid": True}
+              else:
+                  files[path] = {"mode": stat.S_IMODE(source.stat().st_mode),
+                                 "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+          final = {"head": git("rev-parse", "HEAD").decode().strip(),
+                   "indexTree": git("write-tree").decode().strip(),
+                   "originMain": git("rev-parse", "origin/main").decode().strip(), "files": files}
+          (evidence / "source-after.json").write_text(json.dumps(final, indent=2, sort_keys=True) + "\n")
+          before = json.loads((evidence / "source-before.json").read_text())
+          assert final["head"] == before["head"]
+          assert final["indexTree"] == before["tree"]
+          assert final["originMain"] == before["base"]
+          assert set(files) == set(before["files"])
+          altered = [path for path in files if files[path] != before["files"][path]]
+          assert set(altered) <= {selected}, altered
+          assert git("ls-files", "--others", "--exclude-standard") == b""
+          cleanup_hash = evidence / "cleanup.sha256"
+          if cleanup_hash.is_file():
+              assert files[selected]["sha256"] == cleanup_hash.read_text().strip()
+              command = [os.environ["AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE"], "--input-type=module", "-e",
+                         "import { sourceTreeDigest } from './tools/profile-source.ts'; console.log(await sourceTreeDigest());"]
+              observed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+              (evidence / "source-digest-final.log").write_bytes(observed.stdout)
+              (evidence / "source-digest-final.stderr").write_bytes(observed.stderr)
+              (evidence / "source-digest-final.status.json").write_text(json.dumps({
+                  "argv": command, "exitCode": observed.returncode,
+              }, indent=2) + "\n")
+              assert observed.returncode == 0
+              assert observed.stdout == (evidence / "source-digest-after-cleanup.log").read_bytes()
+          (evidence / "source-custody.json").write_text(json.dumps({
+              "outcome": "passed", "allowedCleanupPath": selected, "alteredPaths": altered,
+              "trackedFileCount": len(files), "finalPullRequestCi": False,
+          }, indent=2) + "\n")
+          PY
+      - name: Upload original command outputs and exact cleanup bytes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: foundation-node-types-prepr-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/foundation-node-types-prepr/evidence
+          if-no-files-found: error
+          retention-days: 14

@@ -3,27 +3,26 @@ import { spawnSync } from "node:child_process";
 import {
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
-  renameSync,
   rmdirSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   currentDocuments,
   decodeCatalog,
+  existingProjection,
   hash,
   modelReceipt,
   verifyModel,
   type ModelReceipt,
   providerDocuments,
+  publishFile,
   queryText,
   readRegular,
   record,
@@ -174,26 +173,6 @@ function assertOwnedFile(path: string): void {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (stat !== undefined && !stat.isFile()) {
     throw new Error("Unsafe cache file");
-  }
-}
-
-function publishFile(path: string, bytes: Buffer | string): void {
-  const temporary = mkdtempSync(join(dirname(path), ".publish-"));
-  try {
-    const staged = join(temporary, "file");
-    writeFileSync(staged, bytes, { flag: "wx", mode: 0o600 });
-    renameSync(staged, path);
-  } finally {
-    rmSync(temporary, { recursive: true, force: true });
-  }
-}
-
-function existingProjection(path: string): Buffer | undefined {
-  try {
-    return readRegular(path, 4 * 1024 * 1024);
-  } catch (error) {
-    if (record(error) && error.code === "ENOENT") return undefined;
-    throw error;
   }
 }
 

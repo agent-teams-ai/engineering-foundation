@@ -186,9 +186,7 @@ function testRefresh(model: string): void {
   const fd = openSync(source, "r+");
   try {
     const previousTime = fstatSync(fd).mtime;
-    const bytes = Buffer.from(
-      readFileSync(fd, "utf8").replace("durable journal", "amber glacier"),
-    );
+    const bytes = Buffer.from(readFileSync(fd, "utf8").replace("durable journal", "amber glacier"));
     assert.equal(writeSync(fd, bytes, 0, bytes.length, 0), bytes.length);
     ftruncateSync(fd, bytes.length);
     futimesSync(fd, previousTime, previousTime);

@@ -4,9 +4,13 @@ import {
   constants,
   fstatSync,
   lstatSync,
+  mkdtempSync,
   openSync,
   readSync,
   realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -283,5 +287,25 @@ export function verifyModel(model: ModelReceipt): void {
   }
   if (digest.digest("hex") !== MODEL_SHA) {
     throw new Error("Model SHA-256 mismatch; use the documented EmbeddingGemma artifact");
+  }
+}
+
+export function publishFile(path: string, bytes: Buffer | string): void {
+  const temporary = mkdtempSync(join(dirname(path), ".publish-"));
+  try {
+    const staged = join(temporary, "file");
+    writeFileSync(staged, bytes, { flag: "wx", mode: 0o600 });
+    renameSync(staged, path);
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+export function existingProjection(path: string): Buffer | undefined {
+  try {
+    return readRegular(path, 4 * 1024 * 1024);
+  } catch (error) {
+    if (record(error) && error.code === "ENOENT") return undefined;
+    throw error;
   }
 }

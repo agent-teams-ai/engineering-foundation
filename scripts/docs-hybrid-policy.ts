@@ -73,7 +73,8 @@ function parseDocument(value: unknown): Document {
     const surrogate = code >= 0xd800 && code <= 0xdfff;
     return control || surrogate;
   });
-  const validSegments = p.split("/").every(
+  const segments = p.split("/");
+  const validSegments = segments.every(
     (part) =>
       part.length > 0 &&
       part !== "." &&

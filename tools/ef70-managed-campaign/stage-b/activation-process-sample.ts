@@ -256,7 +256,22 @@ class ProcessSampling {
     if (current === undefined) {
       return undefined;
     }
+    if (field === "exe" && failure.code === "ENOENT" && this.recheckExeExit()) {
+      return undefined;
+    }
     throw failure;
+  }
+  private recheckExeExit(): boolean {
+    // Linux may drop the executable before publishing terminal stat. Only
+    // actual absence or terminal state of the original PID/start is admissible.
+    const pause = new Int32Array(new SharedArrayBuffer(4));
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      Atomics.wait(pause, 0, 0, 5);
+      if (this.fresh("after-exe-enoent-recheck-" + attempt) === undefined) {
+        return true;
+      }
+    }
+    return false;
   }
   private anchor(label: string): ProcessAnchor | undefined {
     const before = this.fresh(label + "-stat-before");

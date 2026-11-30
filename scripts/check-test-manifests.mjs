@@ -90,7 +90,9 @@ export function selectTestPathsForPlatform(
   }
   const managedHost = platform === "linux" && architecture === "x64";
   const selected = files.filter(
-    (path) => managedHost || (!linuxManagedTests.includes(path) && !linuxEf70Tests.includes(path)),
+    (path) =>
+      managedHost ||
+      (!linuxManagedTests.includes(path) && !linuxEf70Tests.includes(path)),
   );
   if (selected.length === 0) {
     fail("platform selection cannot dispatch an empty qualification");

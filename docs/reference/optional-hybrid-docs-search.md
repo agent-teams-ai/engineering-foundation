@@ -28,20 +28,32 @@ companion files, `scripts/docs-hybrid-search.ts` and
 same relative paths. Use a reviewed exact revision, not a floating download.
 They are separate from the published core; no profile hooks are introduced.
 
-Install the exact optional QMD version using the project's package manager:
+For hybrid mode on Linux or macOS, install the exact optional QMD version
+using the project's package manager. Windows and fast-only sessions need
+neither QMD nor the local embedding model:
 
 ```bash
 npm install --save-dev --save-exact @tobilu/qmd@2.9.0
 # Or: pnpm add --save-dev --save-exact @tobilu/qmd@2.9.0
 ```
 
-The companion expects the already installed Docs Protocol and QMD under the
-consumer's node_modules. It invokes the pinned QMD package directly, never
+The companion expects the already installed Docs Protocol under the
+consumer's node_modules, and QMD there only for hybrid mode. It invokes the pinned QMD package directly, never
 a floating npx or a binary from an arbitrary checkout.
 
-On macOS, install the SQLite extension dependency once with
-`brew install sqlite`. The companion passes Homebrew's SQLite library path
-to QMD. On Linux no additional system package is required.
+On macOS, install the SQLite extension dependency once and export its
+library path in the shell or agent launcher before invoking the companion:
+
+```bash
+brew install sqlite
+sqlite_lib="$(brew --prefix sqlite)/lib"
+export DYLD_LIBRARY_PATH="$sqlite_lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+export DYLD_FALLBACK_LIBRARY_PATH="$sqlite_lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
+```
+
+The companion forwards these environment variables to QMD; it does not
+discover Homebrew's installation automatically. On Linux no additional system
+package is required.
 
 Download the local embedding model separately, after accepting its model
 terms, from the [official GGUF repository](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF).
@@ -71,11 +83,14 @@ agent launch. When an index is stale, the default search still works in
 fast mode and reports the reason. An unchanged refresh reuses QMD's native
 vectors. Use the fast mode for constrained machines or exact lookups.
 
-The installed E2E workflow is qualifying Linux x64 and macOS 15 arm64/x64
-with Node 26. Treat macOS hybrid as preview until both native jobs pass.
-Windows remains on explicit fast fallback until its native QMD and filesystem
-lifecycle are separately qualified. The fast path uses the existing installed
-portable CLI. The companion is not a new MCP server and cannot execute any
+The installed E2E workflow covers Linux x64 and macOS 15 arm64/x64
+with Node 26, including add/edit/rename/delete and explicit stale-index
+recovery. The Windows x64 job checks the installed fast-only consumer,
+including refusal to refresh without hybrid platform support. Windows does
+not install QMD or download a model. Native hybrid support remains subject to
+successful platform qualification; Windows uses fast fallback until its QMD
+and filesystem lifecycle are separately qualified. The fast path uses the
+existing installed portable CLI. The companion is not a new MCP server and cannot execute any
 retrieved Markdown.
 
 ## Source authority and resources

@@ -32,6 +32,8 @@ const script = resolve("scripts/docs-hybrid-search.ts");
 const docPath = "docs/decisions/generated/0042-copper-comet.md";
 const retiredPath = "docs/decisions/generated/0041-retired.md";
 const otherPath = "docs/decisions/generated/0043-distractor.md";
+const renamedPath = "docs/decisions/generated/0043-renamed-lighthouse.md";
+const addedPath = "docs/decisions/generated/0045-orchard.md";
 const recoveryPath = "docs/decisions/generated/0044-recovery-plan.md";
 const indexPath = join(root, "docs/decisions/README.md");
 const cache = join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(root));
@@ -156,7 +158,14 @@ function setup(): void {
   assertMode(result(["find", "--fast", "Copper comet"]), "fast", docPath);
   const unprepared = result(["find", "recover an interrupted deployment"]);
   assertMode(unprepared, "fast", docPath, true);
-  assert.match(String(unprepared.fallback), /Hybrid cache is not prepared/u);
+  if (process.platform === "win32") {
+    assert.match(String(unprepared.fallback), /Hybrid is currently qualified for Linux and macOS/u);
+    const rejected = run(["refresh", "--model", join(root, "missing.gguf")]);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Hybrid is currently qualified for Linux and macOS/u);
+  } else {
+    assert.match(String(unprepared.fallback), /Hybrid cache is not prepared/u);
+  }
   assertMode(result(["find", "ADR-0042"]), "exact", docPath);
   assertMode(result(["find", "ADR-0044"]), "exact", recoveryPath);
   assert.equal(existsSync(cache), false);
@@ -276,15 +285,63 @@ function testIsolation(model: string): void {
   console.log("PASS: busy cache, untrusted config, worktree isolation, missing model");
 }
 
+function testAddAndRename(): void {
+  const sources = join(cache, "sources");
+  const addedProjection = join(sources, hash(normalizeFilesystemPath(addedPath)) + ".md");
+  const oldProjection = join(sources, hash(normalizeFilesystemPath(otherPath)) + ".md");
+  const newProjection = join(sources, hash(normalizeFilesystemPath(renamedPath)) + ".md");
+  assert.equal(existsSync(addedProjection), false);
+  assert.ok(existsSync(oldProjection));
+  assert.equal(existsSync(newProjection), false);
+
+  writeAdr(
+    addedPath,
+    "ADR-0045",
+    "Jade orchard retention",
+    "active",
+    "Keep the orchard ledger for seven days.",
+  );
+  writeFileSync(
+    indexPath,
+    readFileSync(indexPath, "utf8") + "\n- [ADR-0045](generated/0045-orchard.md)\n",
+  );
+  const added = result(["find", "Jade orchard retention"]);
+  assertMode(added, "fast", addedPath, true);
+  assert.match(String(added.fallback), /stale/u);
+  assertRefresh();
+  assert.ok(existsSync(addedProjection));
+  assertMode(result(["find", "Jade orchard retention"]), "hybrid", addedPath);
+
+  renameSync(join(root, otherPath), join(root, renamedPath));
+  const index = readFileSync(indexPath, "utf8");
+  assert.ok(index.includes("generated/0043-distractor.md"));
+  writeFileSync(
+    indexPath,
+    index.replace("generated/0043-distractor.md", "generated/0043-renamed-lighthouse.md"),
+  );
+  const stale = result(["find", "Violet lighthouse access"]);
+  assertMode(stale, "fast", renamedPath, true);
+  assert.match(String(stale.fallback), /stale/u);
+  assert.ok(!matches(stale).includes(otherPath));
+  assertRefresh();
+  assert.equal(existsSync(oldProjection), false);
+  assert.ok(existsSync(newProjection));
+  const output = result(["find", "tenant authentication access"]);
+  assertMode(output, "hybrid", renamedPath);
+  assert.ok(!matches(output).includes(otherPath));
+  assert.deepEqual(matches(result(["find", "ADR-0043"])), [renamedPath]);
+  console.log("PASS: add and rename invalidate and reconcile the QMD projection");
+}
+
 function testDeletion(): void {
   rmSync(join(root, docPath));
   writeFileSync(indexPath, readFileSync(indexPath, "utf8").replace(/^- \[ADR-0042\].*\n/mu, ""));
   assertMode(result(["find", "amber glacier"]), "fast", undefined, true);
   assertRefresh();
   const output = result(["find", "tenant authentication access"]);
-  assertMode(output, "hybrid", otherPath);
+  assertMode(output, "hybrid", renamedPath);
   assert.ok(!matches(output).includes(docPath));
-  writeFileSync(join(root, otherPath), "# invalid metadata\n");
+  writeFileSync(join(root, renamedPath), "# invalid metadata\n");
   assert.notEqual(run(["find", "authentication"]).status, 0);
   assert.notEqual(run(["find", "--fast", "authentication"]).status, 0);
   console.log("PASS: delete, native refresh and fail-closed catalog violation");
@@ -296,6 +353,7 @@ if (phase === "before") {
   assert.ok(modelArg);
   testRefresh(modelArg);
   testIsolation(modelArg);
+  testAddAndRename();
   testDeletion();
 } else {
   throw new Error("Expected before or hybrid phase");

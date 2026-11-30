@@ -158,7 +158,7 @@ for every agent query.
 
 ### Deliverable and boundaries
 
-- `node scripts/docs-hybrid-search.mts find "question"` is **hybrid by
+- `node scripts/docs-hybrid-search.ts find "question"` is **hybrid by
   default** in the activated companion; `find --fast "question"` uses only
   installed Docs Protocol literal/fuzzy search. Exact ID or path matches
   retain canonical priority. Unavailable, stale, busy or incompatible QMD
@@ -341,3 +341,18 @@ remove the independent-review or canonical owner-merge requirements.
 ### P6 implementation boundary discovered during installed E2E
 
 The companion's own catalog decoder, filesystem projection and deterministic policy test accept Unicode and spaced relative paths. However, the canonical Docs Protocol source contract still rejects them: `packages/document-authoring/src/document-authoring/application/policies/document-repository-path.ts` restricts every path segment to ASCII, and the shared `tests/fixtures/repository-path-conformance-v1.json` explicitly marks `docs/café.md` invalid. The installed consumer can therefore never return such a source path to this companion. The real QMD lifecycle fixture uses an ASCII canonical path; Unicode/spaced behavior remains policy-unit-tested only and must not be described as end-to-end qualified. Changing this requires a separately versioned repository-path contract and cross-consumer migration, which conflicts with P6's explicit no-core-change boundary.
+
+### P6 final lifecycle coverage
+
+The first three-platform installed lifecycle and full native CI passed on
+`fe9c571d289dd766c8998a66af411dd834f822d0` (runs 46334876725 and
+46338680876). A bounded lifecycle and path-policy extension exercises adding a document after
+refresh, renaming an indexed document, verifying stale fallback before refresh
+and checking both the new canonical result and old projection removal after
+refresh. The Windows fast-only installed consumer is an explicit fourth lane,
+with no QMD/model installation and a negative refresh test. Each lane publishes
+its own named artifact. Policy tests also cover UTF-8 byte and segment bounds,
+invalid portable names, macOS NFC/NFD collision refusal and POSIX symlinks.
+The setup guide describes the actual SQLite
+library-path configuration on macOS. No public contract or package version
+changes; final-head gates and independent review remain mandatory.

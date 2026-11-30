@@ -333,7 +333,7 @@ void test("bounded descriptor reads reject oversized and symlinked cache files",
     writeFileSync(source, "test");
     assert.equal(readRegular(source, 4).toString(), "test");
     assert.throws(() => readRegular(source, 3), /oversized/u);
-    if (process.platform === "linux") {
+    if (process.platform === "linux" || process.platform === "darwin") {
       const link = join(root, "link.md");
       symlinkSync(source, link);
       assert.throws(() => readRegular(link, 4));
@@ -344,12 +344,16 @@ void test("bounded descriptor reads reject oversized and symlinked cache files",
 });
 
 void test("companion policy accepts Unicode and spaced Markdown paths with safe hash-only projections", () => {
-  const document = companionDocument("ADR-0044", "docs/知识库/恢复 方案.md");
+  const document = companionDocument("ADR-0044", "docs/知识库/café 恢复 方案.md");
   assert.deepEqual(decodeCatalog(companionEnvelope([document])), [document]);
   const root = realpathSync(mkdtempSync(join(tmpdir(), "docs-hybrid-unicode-")));
   try {
     mkdirSync(join(root, "docs/知识库"), { recursive: true });
-    writeFileSync(join(root, document.repositoryPath), "# 恢复方案\n");
+    assert.equal(
+      normalizeFilesystemPath("café"),
+      process.platform === "darwin" ? "cafe\u0301" : "café",
+    );
+    writeFileSync(join(root, normalizeFilesystemPath(document.repositoryPath)), "# 恢复方案\n");
     const source = snapshot(root, [document]);
     assert.equal(
       source.files[0]!.name,
@@ -374,7 +378,34 @@ void test("companion policy accepts Unicode and spaced Markdown paths with safe 
       () => decodeCatalog(companionEnvelope([companionDocument("bad", "docs/escape\\name.md")])),
       /Unsafe/u,
     );
+    if (process.platform === "darwin") {
+      const decomposed = document.repositoryPath.normalize("NFD");
+      assert.notEqual(decomposed, document.repositoryPath);
+      assert.throws(
+        () =>
+          decodeCatalog(companionEnvelope([document, companionDocument("ADR-0045", decomposed)])),
+        /Duplicate/u,
+      );
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+void test("companion rejects invalid and oversized portable path segments", () => {
+  for (const path of [
+    "docs/CON.md",
+    "docs/stream:name.md",
+    "docs/name./file.md",
+    "docs/name /file.md",
+    "docs/bad\u0085name.md",
+    "docs/bad\uD800name.md",
+    "docs/" + "界".repeat(86) + ".md",
+    "docs/" + "a".repeat(253) + "/" + "b".repeat(252) + ".md",
+  ]) {
+    assert.throws(
+      () => decodeCatalog(companionEnvelope([companionDocument("bad", path)])),
+      /Unsafe/u,
+    );
   }
 });

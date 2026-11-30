@@ -198,16 +198,24 @@ export async function readAuthorityRegistry(
 /** A single bounded retry is allowed only for the read-only protected-main observation.
  * Other authority stages and all managed operations never inherit this retry. */
 function protectedReadDelay(response: Response): number | undefined {
-  if (response.status !== 403 && response.status !== 429) return undefined;
+  if (response.status !== 403 && response.status !== 429) {
+    return undefined;
+  }
   const retryAfter = response.headers.get("retry-after");
   if (retryAfter !== null) {
-    if (!/^(?:0|[1-9][0-9]{0,2})$/u.test(retryAfter)) return undefined;
+    if (!/^(?:0|[1-9][0-9]{0,2})$/u.test(retryAfter)) {
+      return undefined;
+    }
     const milliseconds = Number(retryAfter) * 1000;
     return milliseconds <= 30_000 ? milliseconds : undefined;
   }
-  if (response.headers.get("x-ratelimit-remaining") !== "0") return undefined;
+  if (response.headers.get("x-ratelimit-remaining") !== "0") {
+    return undefined;
+  }
   const reset = response.headers.get("x-ratelimit-reset");
-  if (!/^[0-9]{10}$/u.test(reset ?? "")) return undefined;
+  if (!/^[0-9]{10}$/u.test(reset ?? "")) {
+    return undefined;
+  }
   const untilReset = Number(reset) * 1000 - Date.now();
   return untilReset >= -2000 && untilReset <= 30_000 ? Math.max(0, untilReset) : undefined;
 }
@@ -220,7 +228,9 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   });
   const first = await request();
   const delay = protectedReadDelay(first);
-  if (delay === undefined) return responseBytes(first, "Protected central authority");
+  if (delay === undefined) {
+    return responseBytes(first, "Protected central authority");
+  }
   const original = new ConsumerIntegrationNodeError(
     "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
     authorityHttpFailure(first, "Protected central authority"),
@@ -231,7 +241,11 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   } catch (cause) {
     throw new ConsumerIntegrationNodeError(original.code, original.message, { cause });
   }
-  if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+  if (delay > 0) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, delay);
+    });
+  }
   return responseBytes(await request(), "Protected central authority");
 }
 

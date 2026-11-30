@@ -189,10 +189,12 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
   assert.throws(() => live.run(), ProcLookupError);
   assert.equal(live.counts.stat, 6);
   assert.equal(live.records[0]!.identities.at(-1)!.phase, "after-exe-enoent-recheck-3");
-  assert.deepEqual(
-    { disposition: live.records[0]!.disposition, lookupFailure: live.records[0]!.lookupFailure, sample: live.records[0]!.sample },
-    { disposition: "refused", lookupFailure: { field: "exe", code: "ENOENT" }, sample: undefined },
-  );
+  const refusal = (f: ReturnType<typeof fixture>) => [
+    f.records[0]!.disposition,
+    f.records[0]!.lookupFailure,
+    f.records[0]!.sample,
+  ];
+  assert.deepEqual(refusal(live), ["refused", { field: "exe", code: "ENOENT" }, undefined]);
   const reused = fixture();
   reused.state.beforeRead = (field, count) => {
     if (field === "exe") throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
@@ -200,10 +202,7 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
   };
   assert.throws(() => reused.run(), /identity was replaced/u);
   assert.equal(reused.records[0]!.identities.at(-1)!.current!.start, "416681");
-  assert.deepEqual(
-    { disposition: reused.records[0]!.disposition, lookupFailure: reused.records[0]!.lookupFailure, sample: reused.records[0]!.sample },
-    { disposition: "refused", lookupFailure: { field: "exe", code: "ENOENT" }, sample: undefined },
-  );
+  assert.deepEqual(refusal(reused), ["refused", { field: "exe", code: "ENOENT" }, undefined]);
 });
 
 test("EF70 retains EIO and unknown read failures even when the selected process then disappears", () => {

@@ -23,16 +23,16 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { hash, normalizeFilesystemPath, record } from "./docs-hybrid-policy.mts";
+import { hash, normalizeFilesystemPath, record } from "./docs-hybrid-policy.ts";
 
 const [phase, rootArg, modelArg] = process.argv.slice(2);
 assert.ok(rootArg);
 const root = realpathSync(rootArg);
-const script = resolve("scripts/docs-hybrid-search.mts");
+const script = resolve("scripts/docs-hybrid-search.ts");
 const docPath = "docs/decisions/generated/0042-copper-comet.md";
 const retiredPath = "docs/decisions/generated/0041-retired.md";
 const otherPath = "docs/decisions/generated/0043-distractor.md";
-const unicodePath = "docs/decisions/generated/0044-恢复-方案.md";
+const recoveryPath = "docs/decisions/generated/0044-recovery-plan.md";
 const indexPath = join(root, "docs/decisions/README.md");
 const cache = join(realpathSync(homedir()), ".cache", "agent-teams-docs-search", hash(root));
 
@@ -142,7 +142,7 @@ function setup(): void {
     "Authentication requires a tenant-scoped token and denies unrelated users.",
   );
   writeAdr(
-    unicodePath,
+    recoveryPath,
     "ADR-0044",
     "恢复方案",
     "active",
@@ -151,12 +151,14 @@ function setup(): void {
   writeFileSync(
     indexPath,
     readFileSync(indexPath, "utf8") +
-      "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n- [ADR-0044](generated/0044-恢复-方案.md)\n",
+      "\n- [ADR-0041](generated/0041-retired.md)\n- [ADR-0042](generated/0042-copper-comet.md)\n- [ADR-0043](generated/0043-distractor.md)\n- [ADR-0044](generated/0044-recovery-plan.md)\n",
   );
   assertMode(result(["find", "--fast", "Copper comet"]), "fast", docPath);
-  assertMode(result(["find", "recover an interrupted deployment"]), "fast", docPath, true);
+  const unprepared = result(["find", "recover an interrupted deployment"]);
+  assertMode(unprepared, "fast", docPath, true);
+  assert.match(String(unprepared.fallback), /Hybrid cache is not prepared/u);
   assertMode(result(["find", "ADR-0042"]), "exact", docPath);
-  assertMode(result(["find", "ADR-0044"]), "exact", unicodePath);
+  assertMode(result(["find", "ADR-0044"]), "exact", recoveryPath);
   assert.equal(existsSync(cache), false);
   console.log("PASS: fast and explicit unprepared fallback without QMD or cache");
 }
@@ -171,13 +173,13 @@ function assertRefresh(model?: string): Record<string, unknown> {
 
 function testRefresh(model: string): void {
   const initial = assertRefresh(model);
-  const unicodeProjection = join(
+  const recoveryProjection = join(
     cache,
     "sources",
-    hash(normalizeFilesystemPath(unicodePath)) + ".md",
+    hash(normalizeFilesystemPath(recoveryPath)) + ".md",
   );
-  assert.ok(existsSync(unicodeProjection));
-  assert.match(readFileSync(unicodeProjection, "utf8"), /恢复方案/u);
+  assert.ok(existsSync(recoveryProjection));
+  assert.match(readFileSync(recoveryProjection, "utf8"), /恢复方案/u);
   assertMode(
     result(["find", "How can a lost deployment be recovered with a journal?"]),
     "hybrid",

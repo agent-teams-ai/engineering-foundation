@@ -1,6 +1,6 @@
 # Optional documentation capabilities — plan-first pilot (2026-11-29)
 
-Status: P5 consumer-owned optional companion is implemented in PR #504, but is not merged, published, or auto-installed. P6 below is a plan amendment, not yet implemented. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Current base `9d4707635b313dac9806b5fb195f048893c6ee5a`.
+Status: P5 consumer-owned optional companion and P6 Linux/macOS implementation are present in PR #504, but exact-head native qualification and independent review remain pending. Unicode/space source-path integration is not qualified because the existing canonical Docs Protocol v1 path contract rejects those paths; the P6 no-core-change constraint keeps that work outside this PR. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Current base `9d4707635b313dac9806b5fb195f048893c6ee5a`.
 
 ## Outcome
 
@@ -337,3 +337,7 @@ fast mode continues to bypass QMD, models and the index entirely.
 Estimate: 60–120 source/test/workflow LOC, complexity 4/10, expected
 reliability 8/10, confidence 6/10 until both macOS jobs pass. P6 does not
 remove the independent-review or canonical owner-merge requirements.
+
+### P6 implementation boundary discovered during installed E2E
+
+The companion's own catalog decoder, filesystem projection and deterministic policy test accept Unicode and spaced relative paths. However, the canonical Docs Protocol source contract still rejects them: `packages/document-authoring/src/document-authoring/application/policies/document-repository-path.ts` restricts every path segment to ASCII, and the shared `tests/fixtures/repository-path-conformance-v1.json` explicitly marks `docs/café.md` invalid. The installed consumer can therefore never return such a source path to this companion. The real QMD lifecycle fixture uses an ASCII canonical path; Unicode/spaced behavior remains policy-unit-tested only and must not be described as end-to-end qualified. Changing this requires a separately versioned repository-path contract and cross-consumer migration, which conflicts with P6's explicit no-core-change boundary.

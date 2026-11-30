@@ -23,8 +23,8 @@ hybrid having succeeded.
 
 Use an existing, valid portable Docs Protocol consumer (see the
 [installation guide](open-source-docs-protocol.md)). Copy the two reviewed
-companion files, `scripts/docs-hybrid-search.mts` and
-`scripts/docs-hybrid-policy.mts`, together into that repository at the
+companion files, `scripts/docs-hybrid-search.ts` and
+`scripts/docs-hybrid-policy.ts`, together into that repository at the
 same relative paths. Use a reviewed exact revision, not a floating download.
 They are separate from the published core; no profile hooks are introduced.
 
@@ -54,9 +54,9 @@ otherwise CPU); this companion still disables query expansion and reranking.
 Run from the consumer root:
 
 ```bash
-node scripts/docs-hybrid-search.mts refresh --model /absolute/path/embeddinggemma-300M-Q8_0.gguf
-node scripts/docs-hybrid-search.mts find "How can an interrupted change be recovered?"
-node scripts/docs-hybrid-search.mts find --fast "ADR-0042"
+node scripts/docs-hybrid-search.ts refresh --model /absolute/path/embeddinggemma-300M-Q8_0.gguf
+node scripts/docs-hybrid-search.ts find "How can an interrupted change be recovered?"
+node scripts/docs-hybrid-search.ts find --fast "ADR-0042"
 ```
 
 For an entire lightweight agent session, set the environment variable
@@ -65,7 +65,7 @@ For an entire lightweight agent session, set the environment variable
 hybrid lookup. Invalid values fail explicitly. The per-command
 `--fast` switch also works in a hybrid session.
 
-Later, run `node scripts/docs-hybrid-search.mts refresh` after a batch
+Later, run `node scripts/docs-hybrid-search.ts refresh` after a batch
 of documentation edits when needed. Do not run it on every save or every
 agent launch. When an index is stale, the default search still works in
 fast mode and reports the reason. An unchanged refresh reuses QMD's native
@@ -79,6 +79,8 @@ portable CLI. The companion is not a new MCP server and cannot execute any
 retrieved Markdown.
 
 ## Source authority and resources
+
+Canonical-path limitation: the current portable Docs Protocol v1 repository-path contract permits only ASCII filename segments and rejects spaces and non-ASCII path segments. The companion's decoder and hash-only projection unit tests accept Unicode/spaced path values when supplied, but cannot make files rejected by the canonical catalog discoverable. The real installed-consumer E2E therefore uses a portable ASCII source path. Expanding canonical path support requires a separately versioned shared path-contract change and is outside this companion-only scope.
 
 The index is a disposable copy of **only** the current successful Docs
 Protocol catalog's Markdown, in a cache under the user's home directory,

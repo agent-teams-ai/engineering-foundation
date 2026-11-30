@@ -25,7 +25,7 @@ import {
   queryText,
   readRegular,
   snapshot,
-} from "../scripts/docs-hybrid-policy.mts";
+} from "../scripts/docs-hybrid-policy.ts";
 import {
   commandFor,
   decodeQuestions,
@@ -343,7 +343,7 @@ void test("bounded descriptor reads reject oversized and symlinked cache files",
   }
 });
 
-void test("companion supports Unicode and spaced Markdown paths with safe hash-only projections", () => {
+void test("companion policy accepts Unicode and spaced Markdown paths with safe hash-only projections", () => {
   const document = companionDocument("ADR-0044", "docs/知识库/恢复 方案.md");
   assert.deepEqual(decodeCatalog(companionEnvelope([document])), [document]);
   const root = realpathSync(mkdtempSync(join(tmpdir(), "docs-hybrid-unicode-")));

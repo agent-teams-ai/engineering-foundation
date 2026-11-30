@@ -30,7 +30,7 @@ import {
   snapshot,
   type Document,
   type Snapshot,
-} from "./docs-hybrid-policy.mts";
+} from "./docs-hybrid-policy.ts";
 
 const QMD_VERSION = "2.9.0";
 const INDEX = "docs-search";
@@ -100,7 +100,10 @@ function ownedDirectory(path: string, create: boolean): string {
   if (create) {
     mkdirSync(path, { mode: 0o700, recursive: true });
   }
-  const stat = lstatSync(path);
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (stat === undefined) {
+    throw new Error("Hybrid cache is not prepared; run explicit refresh");
+  }
   if (
     !stat.isDirectory() ||
     normalizeFilesystemPath(realpathSync(path)) !== normalizeFilesystemPath(path)

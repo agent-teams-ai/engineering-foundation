@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          HOME="$COMPANION_HOME" node scripts/docs-hybrid-companion-e2e.mts before "$CONSUMER" | tee "$RUNNER_TEMP/hybrid-evidence/fast.log"
+          HOME="$COMPANION_HOME" node scripts/docs-hybrid-companion-e2e.ts before "$CONSUMER" | tee "$RUNNER_TEMP/hybrid-evidence/fast.log"
       - name: Install exact optional provider and explicit verified local model
         shell: bash
         run: |
@@ -95,13 +95,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          HOME="$COMPANION_HOME" /usr/bin/time -v -o "$RUNNER_TEMP/hybrid-evidence/hybrid.time" node scripts/docs-hybrid-companion-e2e.mts hybrid "$CONSUMER" "$MODEL" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
+          HOME="$COMPANION_HOME" /usr/bin/time -v -o "$RUNNER_TEMP/hybrid-evidence/hybrid.time" node scripts/docs-hybrid-companion-e2e.ts hybrid "$CONSUMER" "$MODEL" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
       - name: Real hybrid default and refresh lifecycle (macOS)
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -Eeuo pipefail
-          HOME="$COMPANION_HOME" /usr/bin/time -l node scripts/docs-hybrid-companion-e2e.mts hybrid "$CONSUMER" "$MODEL" 2> "$RUNNER_TEMP/hybrid-evidence/hybrid.time" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
+          HOME="$COMPANION_HOME" /usr/bin/time -l node scripts/docs-hybrid-companion-e2e.ts hybrid "$CONSUMER" "$MODEL" 2> "$RUNNER_TEMP/hybrid-evidence/hybrid.time" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:

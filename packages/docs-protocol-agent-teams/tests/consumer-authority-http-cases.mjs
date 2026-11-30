@@ -48,6 +48,7 @@ export function registerAuthorityHttpTests() {
     const good = () => new Response(JSON.stringify({ protected: true, commit: { sha: revision } }));
     for (const [name, status, headers] of [
       ["primary-reset", 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(Date.now() / 1000)) }],
+      ["primary-and-secondary-immediate", 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(Date.now() / 1000)), "retry-after": "0" }],
       ["secondary-delay", 403, { "x-ratelimit-remaining": "47", "retry-after": "0" }],
       ["read-only-429", 429, { "retry-after": "0" }],
     ]) {
@@ -69,6 +70,9 @@ export function registerAuthorityHttpTests() {
     const revision = "8".repeat(40);
     for (const [status, headers] of [
       [403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1000000000" }],
+      [403, { "x-ratelimit-remaining": "0", "retry-after": "0" }],
+      [403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 120), "retry-after": "0" }],
+      [403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor(Date.now() / 1000)), "retry-after": "31" }],
       [403, { "x-ratelimit-remaining": "47" }],
       [403, { "retry-after": "31" }],
       [403, { "retry-after": "not-trusted" }],

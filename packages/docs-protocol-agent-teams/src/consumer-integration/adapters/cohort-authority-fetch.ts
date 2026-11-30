@@ -202,22 +202,29 @@ function protectedReadDelay(response: Response): number | undefined {
     return undefined;
   }
   const retryAfter = response.headers.get("retry-after");
+  let retryAfterMs: number | undefined;
   if (retryAfter !== null) {
     if (!/^(?:0|[1-9][0-9]{0,2})$/u.test(retryAfter)) {
       return undefined;
     }
-    const milliseconds = Number(retryAfter) * 1000;
-    return milliseconds <= 30_000 ? milliseconds : undefined;
+    retryAfterMs = Number(retryAfter) * 1000;
+    if (retryAfterMs > 30_000) {
+      return undefined;
+    }
   }
-  if (response.headers.get("x-ratelimit-remaining") !== "0") {
-    return undefined;
+  // Primary exhaustion always owns the reset deadline, even when Retry-After is shorter.
+  if (response.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = response.headers.get("x-ratelimit-reset");
+    if (!/^[0-9]{10}$/u.test(reset ?? "")) {
+      return undefined;
+    }
+    const untilReset = Number(reset) * 1000 - Date.now();
+    if (untilReset < -2000 || untilReset > 30_000) {
+      return undefined;
+    }
+    return Math.max(Math.max(0, untilReset), retryAfterMs ?? 0);
   }
-  const reset = response.headers.get("x-ratelimit-reset");
-  if (!/^[0-9]{10}$/u.test(reset ?? "")) {
-    return undefined;
-  }
-  const untilReset = Number(reset) * 1000 - Date.now();
-  return untilReset >= -2000 && untilReset <= 30_000 ? Math.max(0, untilReset) : undefined;
+  return retryAfterMs;
 }
 
 async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array> {

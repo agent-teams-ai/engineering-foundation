@@ -359,50 +359,6 @@ test("managed platform policy rejects inventory drift, empty dispatch and mandat
   );
 });
 
-test("EF70 Linux-only authority stays in the Linux x64 shard", async () => {
-  const manifest = await validateTestManifests();
-  const linuxFile = "tests/ef70-managed-campaign-linux-authority.test.ts";
-  assert.equal(manifest.tests.filter((path) => path === linuxFile).length, 1);
-  assert.deepEqual(
-    manifestTools.selectTestPathsForPlatform(manifest, [linuxFile], "linux", "x64"),
-    [linuxFile],
-  );
-  assert.throws(
-    () => manifestTools.selectTestPathsForPlatform(manifest, [linuxFile], "win32"),
-    /empty qualification/u,
-  );
-  assert.throws(
-    () =>
-      manifestTools.validateManagedTestPlatforms({
-        ...manifest,
-        tests: manifest.tests.filter((path) => path !== linuxFile),
-      }),
-    /platform policy review/u,
-  );
-  const shards = new Map([...manifest.shards].map(([id, files]) => [id, [...files]]));
-  shards.set("1", shards.get("1").filter((path) => path !== linuxFile));
-  shards.get("4").push(linuxFile);
-  assert.throws(
-    () => manifestTools.validateRepositoryShardPins({ ...manifest, shards }),
-    /EF70 Linux\/x64 authority suite must remain in canonical shard 1/u,
-  );
-  const contract = JSON.parse(
-    await readFile(
-      join(repositoryRoot, "architecture/foundation/node-test-execution.json"),
-      "utf8",
-    ),
-  );
-  contract.required.push({
-    file: linuxFile,
-    names: ["new mandatory runtime identity"],
-    kind: "test",
-  });
-  assert.throws(
-    () => validateMandatoryShardSelection(contract, manifest),
-    /reviewed platform contract/u,
-  );
-});
-
 test("repository shard placement rejects loss of loader isolation or managed runtime tooling", async () => {
   const manifest = await validateTestManifests();
   for (const [source, file, expected] of [

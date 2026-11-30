@@ -15,6 +15,7 @@
   },
   "include": [
     "tools/ef70-managed-campaign/**/*.ts",
-    "tests/ef70-managed-campaign-authority.test.ts"
+    "tests/ef70-managed-campaign-authority.test.ts",
+    "tests/ef70-managed-campaign-linux-authority.test.ts"
   ]
 }

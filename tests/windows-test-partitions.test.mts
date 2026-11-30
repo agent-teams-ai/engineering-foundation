@@ -442,7 +442,10 @@ void test("Windows selection retains the managed-platform inventory authority", 
     for (const shards of [manifest.shards, manifest.coverageShards]) {
       const owner = [...shards].find(([, files]) => files.includes(removed));
       assert.ok(owner, removed);
-      shards.set(owner[0], owner[1].filter((file) => file !== removed));
+      shards.set(
+        owner[0],
+        owner[1].filter((file) => file !== removed),
+      );
     }
     manifest.tests = manifest.tests.filter((file) => file !== removed);
     manifest.testCount -= 1;

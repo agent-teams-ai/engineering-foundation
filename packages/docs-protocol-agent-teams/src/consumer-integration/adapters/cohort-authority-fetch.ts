@@ -228,11 +228,12 @@ function protectedReadDelay(response: Response): number | undefined {
 }
 
 async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array> {
-  const request = () => fetcher(`${AUTHORITY_API}/branches/main`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "agent-teams-docs" },
-    redirect: "error",
-    signal: timeoutSignal(),
-  });
+  const request = () =>
+    fetcher(`${AUTHORITY_API}/branches/main`, {
+      headers: { Accept: "application/vnd.github+json", "User-Agent": "agent-teams-docs" },
+      redirect: "error",
+      signal: timeoutSignal(),
+    });
   const first = await request();
   const delay = protectedReadDelay(first);
   if (delay === undefined) {

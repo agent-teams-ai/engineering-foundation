@@ -69,8 +69,21 @@ function parseDocument(value: unknown): Document {
   const p = value.repositoryPath;
   const hasControl = [...p].some((character) => {
     const code = character.codePointAt(0) ?? 0;
-    return code < 32 || (code >= 127 && code <= 159) || (code >= 0xd800 && code <= 0xdfff);
+    const control = code < 32 || (code >= 127 && code <= 159);
+    const surrogate = code >= 0xd800 && code <= 0xdfff;
+    return control || surrogate;
   });
+  const validSegments = p.split("/").every(
+    (part) =>
+      part.length > 0 &&
+      part !== "." &&
+      part !== ".." &&
+      Buffer.byteLength(part, "utf8") <= 255 &&
+      !part.endsWith(".") &&
+      !part.endsWith(" ") &&
+      !WINDOWS_RESERVED_NAMES.test(part) &&
+      !/[<>:"|?*]/u.test(part),
+  );
   if (
     !p.endsWith(".md") ||
     Buffer.byteLength(p, "utf8") > 512 ||
@@ -78,17 +91,7 @@ function parseDocument(value: unknown): Document {
     /^[A-Za-z]:/u.test(p) ||
     p.includes("\\") ||
     hasControl ||
-    p.split("/").some(
-      (part) =>
-        part === "" ||
-        part === "." ||
-        part === ".." ||
-        Buffer.byteLength(part, "utf8") > 255 ||
-        part.endsWith(".") ||
-        part.endsWith(" ") ||
-        WINDOWS_RESERVED_NAMES.test(part) ||
-        /[<>:"|?*]/u.test(part),
-    )
+    !validSegments
   ) {
     throw new Error("Unsafe canonical Markdown path");
   }
@@ -121,11 +124,9 @@ export function decodeCatalog(stdout: string): Document[] {
     throw new Error("Incomplete or unsupported Docs Protocol catalog");
   }
   const documents = envelope.result.documents.map(parseDocument);
-  const paths = documents.map((d) => normalizeFilesystemPath(d.repositoryPath));
-  if (
-    new Set(documents.map((d) => d.id)).size !== documents.length ||
-    new Set(paths).size !== documents.length
-  ) {
+  const ids = new Set(documents.map((d) => d.id));
+  const paths = new Set(documents.map((d) => normalizeFilesystemPath(d.repositoryPath)));
+  if (ids.size !== documents.length || paths.size !== documents.length) {
     throw new Error("Duplicate canonical document");
   }
   return documents;

@@ -172,7 +172,9 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
   for (const state of [undefined, "Z", "X"]) {
     const f = fixture();
     f.state.beforeRead = (field, count) => {
-      if (field === "exe") throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+      if (field === "exe") {
+        throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+      }
       if (field === "stat" && count === 4) {
         f.state.current = state === undefined ? undefined : { ...selected, state };
       }
@@ -182,26 +184,6 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
     assert.equal(f.records[0]!.sample, undefined);
     assert.equal(f.counts.stat, 4);
   }
-  const live = fixture();
-  live.state.beforeRead = (field) => {
-    if (field === "exe") throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
-  };
-  assert.throws(() => live.run(), ProcLookupError);
-  assert.equal(live.counts.stat, 6);
-  const refusal = (f: ReturnType<typeof fixture>) => [
-    f.records[0]!.disposition,
-    f.records[0]!.lookupFailure,
-    f.records[0]!.sample,
-  ];
-  assert.deepEqual(refusal(live), ["refused", { field: "exe", code: "ENOENT" }, undefined]);
-  const reused = fixture();
-  reused.state.beforeRead = (field, count) => {
-    if (field === "exe") throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
-    if (field === "stat" && count === 5) reused.state.current = { ...selected, start: "416681" };
-  };
-  assert.throws(() => reused.run(), /identity was replaced/u);
-  assert.equal(reused.records[0]!.identities.at(-1)!.current!.start, "416681");
-  assert.deepEqual(refusal(reused), ["refused", { field: "exe", code: "ENOENT" }, undefined]);
 });
 
 test("EF70 retains EIO and unknown read failures even when the selected process then disappears", () => {

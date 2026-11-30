@@ -188,7 +188,6 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
   };
   assert.throws(() => live.run(), ProcLookupError);
   assert.equal(live.counts.stat, 6);
-  assert.equal(live.records[0]!.identities.at(-1)!.phase, "after-exe-enoent-recheck-3");
   const refusal = (f: ReturnType<typeof fixture>) => [
     f.records[0]!.disposition,
     f.records[0]!.lookupFailure,

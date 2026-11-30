@@ -191,8 +191,13 @@ checks, archive/LMU reconciliation, observed binding, and the separate CANARY.
 `tests/ef70-managed-campaign-authority.test.ts` exercises explicit selection,
 protected-main freshness, immutable commit/tree binding and refusal of malformed
 or changed observations without network or managed operations. It belongs to the
-required EF70 strict project and canonical test shard 1. This new suite has no
-historical measured shard timing; all existing test assignments are preserved.
+required EF70 strict project and canonical test shard 1. The six native
+hardlink, owner/UID and sparse-evidence cases are in
+`tests/ef70-managed-campaign-linux-authority.test.ts`, also in the strict
+project, canonical Linux x64 shard 1, and explicit preflight cleanup and test
+selection. The 27 portable cases remain in the original suite; the full
+33-case authority inventory is preserved. The split has no new measured
+shard timing; all existing test assignments are preserved.
 The private `tools/ef70-managed-campaign/local-evidence.test.ts` suite exercises the
 raw observer boundaries and is included by the same strict project and explicitly
 executed alongside the 33 authority and observer regressions in the required source preflight.

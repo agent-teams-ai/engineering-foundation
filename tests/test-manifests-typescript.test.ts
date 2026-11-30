@@ -22,6 +22,7 @@ for (const path of [
   "packages/engineering-foundation/tests/public-api-native-extraction.test.ts",
   "tests/repository-release-runtime.test.mts",
   "tests/repository-ci-runtime.test.mts",
+  "tests/ef70-managed-campaign-linux-authority.test.ts",
 ]) {
   test(`TypeScript test entry ${path} requires exactly one blocking shard`, async () => {
     const manifest = await validateTestManifests();

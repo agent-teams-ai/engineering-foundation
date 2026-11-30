@@ -362,13 +362,16 @@ function installerProbe() {
     cwd: "/consumer",
     denyEnvironment: false,
     drift: false,
+    beforeRead: undefined as ((field: "stat" | "exe", count: number) => void) | undefined,
   };
-  const counts = { cmdline: 0, environ: 0 };
+  const counts = { stat: 0, cmdline: 0, environ: 0, exe: 0 };
   const records: SamplingObservation[] = [];
   const reader: ProcReader = {
     read: (pid, field) => {
       assert.equal(pid, selected.pid);
       if (field === "stat") {
+        counts.stat += 1;
+        state.beforeRead?.(field, counts.stat);
         const columns = Array<string>(50).fill("0");
         columns[0] = selected.state;
         columns[1] = String(selected.ppid);
@@ -386,6 +389,8 @@ function installerProbe() {
         return Buffer.from(args.join("\0") + "\0");
       }
       if (field === "exe") {
+        counts.exe += 1;
+        state.beforeRead?.(field, counts.exe);
         return Buffer.from(state.exe);
       }
       if (field === "cwd") {
@@ -466,4 +471,18 @@ test("EF70 refuses candidate drift across two process passes", () => {
   assert.equal(f.records[0]?.disposition, "incoherent");
   assert.equal(f.records[0]?.passes.length, 2);
   assert.equal(f.counts.environ, 1);
+});
+
+test("EF70 refuses live executable ENOENT after all bounded rechecks", () => {
+  const f = installerProbe();
+  const enoent = Object.assign(new Error("Synthetic ENOENT"), { code: "ENOENT" });
+  f.state.beforeRead = (field) => {
+    if (field === "exe") {
+      throw new ProcLookupError(selected.pid, field, enoent);
+    }
+  };
+  assert.throws(() => f.run(), ProcLookupError);
+  assert.equal(f.counts.stat, 6);
+  assert.equal(f.records[0]?.disposition, "refused");
+  assert.deepEqual(f.records[0]?.lookupFailure, { field: "exe", code: "ENOENT" });
 });

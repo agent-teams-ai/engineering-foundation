@@ -168,6 +168,24 @@ test("EF70 classifies each proc lookup errno only after fresh original absence o
   }
 });
 
+test("EF70 rechecks live exe ENOENT only for actual original terminal or absent identity", () => {
+  for (const state of [undefined, "Z", "X"]) {
+    const f = fixture();
+    f.state.beforeRead = (field, count) => {
+      if (field === "exe") {
+        throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+      }
+      if (field === "stat" && count === 4) {
+        f.state.current = state === undefined ? undefined : { ...selected, state };
+      }
+    };
+    assert.equal(f.run(), undefined);
+    assert.equal(f.records[0]!.disposition, state === undefined ? "absent" : "terminal");
+    assert.equal(f.records[0]!.sample, undefined);
+    assert.equal(f.counts.stat, 4);
+  }
+});
+
 test("EF70 retains EIO and unknown read failures even when the selected process then disappears", () => {
   for (const code of ["EIO", "EBADF", "unexpected"]) {
     for (const field of ["cmdline", "environ", "exe", "cwd"] as const) {

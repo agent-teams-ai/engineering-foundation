@@ -36,6 +36,7 @@ const linuxManagedTests = Object.freeze([
 
 // The EF70 hardlink, Linux owner/UID and POSIX sparse-file fixtures require Linux x64.
 const linuxEf70Tests = Object.freeze(["tests/ef70-managed-campaign-linux-authority.test.ts"]);
+const linuxPlatformTests = new Set([...linuxManagedTests, ...linuxEf70Tests]);
 
 export function validateManagedTestPlatforms(manifest) {
   const actual = manifest.tests
@@ -87,11 +88,7 @@ export function selectTestPathsForPlatform(
     fail("platform selection requires unique inventoried test paths");
   }
   const managedHost = platform === "linux" && architecture === "x64";
-  const selected = files.filter(
-    (path) =>
-      managedHost ||
-      (!linuxManagedTests.includes(path) && !linuxEf70Tests.includes(path)),
-  );
+  const selected = files.filter((path) => managedHost || !linuxPlatformTests.has(path));
   if (selected.length === 0) {
     fail("platform selection cannot dispatch an empty qualification");
   }
@@ -405,7 +402,7 @@ export function validateMandatoryShardSelection(contract, manifest) {
     [...manifest.shards].flatMap(([id, files]) => files.map((file) => [file, id])),
   );
   for (const item of required.values()) {
-    if (linuxManagedTests.includes(item.file) || linuxEf70Tests.includes(item.file)) {
+    if (linuxPlatformTests.has(item.file)) {
       fail(`mandatory identity needs a reviewed platform contract: ${item.file}`);
     }
     if (!shardByFile.has(item.file)) {

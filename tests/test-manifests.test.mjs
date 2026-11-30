@@ -400,6 +400,7 @@ test("repository shard placement rejects loss of loader isolation or managed run
       expected,
     );
   }
+
   const ef70LinuxFile = "tests/ef70-managed-campaign-linux-authority.test.ts";
   const shards = new Map([...manifest.shards].map(([id, files]) => [id, [...files]]));
   shards.set("1", shards.get("1").filter((path) => path !== ef70LinuxFile));

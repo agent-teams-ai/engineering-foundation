@@ -28,21 +28,16 @@ export function registerAuthorityHttpTests() {
           cancelled = true;
         },
       });
-      await assert.rejects(
-        assertProtectedAuthorityRevision(async () => {
-          calls += 1;
-          return new Response(body, { status, headers });
-        }, revision),
-        (error) => {
-          assert.equal(error.code, "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE");
-          const message = `Protected central authority returned HTTP ${status}.`;
-          assert.equal(
-            error.message,
-            observations === null ? message : `${message} Rate-limit observations: ${observations}.`,
-          );
-          return true;
-        },
-      );
+      const fetcher = async () => {
+        calls += 1;
+        return new Response(body, { status, headers });
+      };
+      const message = `Protected central authority returned HTTP ${status}.`;
+      const suffix = observations === null ? "" : ` Rate-limit observations: ${observations}.`;
+      await assert.rejects(assertProtectedAuthorityRevision(fetcher, revision), {
+        code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+        message: message + suffix,
+      });
       assert.equal(calls, 1);
       assert.equal(cancelled, true);
     }

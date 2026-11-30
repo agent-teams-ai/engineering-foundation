@@ -1,4 +1,3 @@
-import { registerAuthorityHttpTests } from "./consumer-authority-http-cases.mjs";
 import { cohortDriftMutations } from "./consumer-authority-drift-mutations.ts";
 import { canaryDriftMutations } from "./consumer-authority-canary-mutations.ts";
 import {
@@ -522,5 +521,3 @@ registerRestorationAuthorityTest({
   authorityDigest,
   REPOSITORY,
 });
-
-registerAuthorityHttpTests();

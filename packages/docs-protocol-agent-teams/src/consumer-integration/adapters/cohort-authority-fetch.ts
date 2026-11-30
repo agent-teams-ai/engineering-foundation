@@ -8,6 +8,7 @@ const AUTHORITY_API = `https://api.github.com/repos/${AUTHORITY_REPOSITORY}`;
 const AUTHORITY_RAW = `https://raw.githubusercontent.com/${AUTHORITY_REPOSITORY}`;
 export const GIT_SHA = /^(?!0{40}$)[0-9a-f]{40}$/u;
 const MAXIMUM_AUTHORITY_BYTES = 8 * 1024 * 1024;
+const AUTHORITY_READ_TIMEOUT_MS = 20_000;
 export const V1_MANAGED_PACKAGES = [
   "@agent-teams/docs-protocol",
   "@agent-teams/engineering-foundation",
@@ -151,7 +152,7 @@ async function responseBytes(response: Response, subject: string): Promise<Uint8
 }
 
 function timeoutSignal(): AbortSignal {
-  return AbortSignal.timeout(20_000);
+  return AbortSignal.timeout(AUTHORITY_READ_TIMEOUT_MS);
 }
 
 export async function resolveAuthorityRevision(fetcher: AuthorityFetch): Promise<string> {
@@ -230,11 +231,13 @@ function protectedReadDelay(response: Response): number | undefined {
 }
 
 async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array> {
+  const deadline = consumerTimeMilliseconds() + AUTHORITY_READ_TIMEOUT_MS;
+  const signal = timeoutSignal();
   const request = () =>
     fetcher(`${AUTHORITY_API}/branches/main`, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "agent-teams-docs" },
       redirect: "error",
-      signal: timeoutSignal(),
+      signal,
     });
   const first = await request();
   const waitMs = protectedReadDelay(first);
@@ -251,10 +254,20 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   } catch (cause) {
     throw new ConsumerIntegrationNodeError(original.code, original.message, { cause });
   }
+  // Both reads, body cancellation and the wait share the original read deadline.
+  const requireBudget = (reservedMs = 0) => {
+    if (signal.aborted || reservedMs >= deadline - consumerTimeMilliseconds()) {
+      throw original;
+    }
+  };
+  requireBudget(waitMs);
   if (waitMs > 0) {
-    await delay(waitMs);
+    await delay(waitMs, undefined, { signal });
   }
-  return responseBytes(await request(), "Protected central authority");
+  requireBudget();
+  const bytes = await responseBytes(await request(), "Protected central authority");
+  requireBudget();
+  return bytes;
 }
 
 /** Generation3 effects require an independently observed current protected branch. */

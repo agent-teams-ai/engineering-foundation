@@ -43,6 +43,7 @@ export function registerAuthorityHttpTests() {
     }
   });
   registerAuthorityHttpRecoveryTests();
+  registerAuthorityHttpDeadlineTests();
 }
 
 function registerAuthorityHttpRecoveryTests() {
@@ -158,5 +159,120 @@ function registerAuthorityHttpRecoveryTests() {
       (error) => error.code === "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE" && error.cause === cause,
     );
     assert.equal(calls, 1, "A failed cancellation does not permit retry");
+  });
+}
+
+function registerAuthorityHttpDeadlineTests() {
+  test("protected-main recovery refuses a delay that exhausts the original read budget", async (t) => {
+    const revision = "8".repeat(40);
+    let now = 1_800_000_000_000;
+    t.mock.method(Date, "now", () => now);
+    let calls = 0;
+    let cancelled = 0;
+    const fetcher = async () => {
+      calls++;
+      now += 18_500;
+      return new Response(
+        new ReadableStream({
+          cancel() {
+            cancelled++;
+            now += 500;
+          },
+        }),
+        { status: 403, headers: { "retry-after": "1" } },
+      );
+    };
+    await assert.rejects(assertProtectedAuthorityRevision(fetcher, revision), {
+      code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+    });
+    assert.equal(calls, 1);
+    assert.equal(cancelled, 1);
+  });
+
+  test("protected-main recovery interrupts the delay with the same read timeout signal", async (t) => {
+    const controller = new AbortController();
+    const timeout = t.mock.method(AbortSignal, "timeout", (milliseconds) => {
+      assert.equal(milliseconds, 20_000);
+      return controller.signal;
+    });
+    let calls = 0;
+    const fetcher = async (_input, init) => {
+      assert.equal(init.signal, controller.signal);
+      calls++;
+      return new Response(
+        new ReadableStream({
+          cancel() {
+            setImmediate(() => controller.abort());
+          },
+        }),
+        { status: 429, headers: { "retry-after": "1" } },
+      );
+    };
+    await assert.rejects(assertProtectedAuthorityRevision(fetcher, "8".repeat(40)), {
+      name: "AbortError",
+    });
+    assert.equal(calls, 1);
+    assert.equal(timeout.mock.callCount(), 1);
+  });
+
+  test("protected-main recovery shares one deadline and refuses a late successful response", async (t) => {
+    const revision = "8".repeat(40);
+    const start = 1_800_000_000_000;
+    let now = start;
+    t.mock.method(Date, "now", () => now);
+    let controller = new AbortController();
+    const timeout = t.mock.method(AbortSignal, "timeout", (milliseconds) => {
+      assert.equal(milliseconds, 20_000);
+      return controller.signal;
+    });
+    for (const elapsed of [19_999, 20_000]) {
+      controller = new AbortController();
+      now = start;
+      let calls = 0;
+      const fetcher = async (_input, init) => {
+        assert.equal(init.signal, controller.signal);
+        calls++;
+        if (calls === 1) {
+          now = start + 10_000;
+          return new Response(null, { status: 403, headers: { "retry-after": "0" } });
+        }
+        now = start + elapsed;
+        return new Response(JSON.stringify({ protected: true, commit: { sha: revision } }));
+      };
+      const outcome = assertProtectedAuthorityRevision(fetcher, revision);
+      if (elapsed < 20_000) {
+        await assert.doesNotReject(outcome);
+      } else {
+        await assert.rejects(outcome, { code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE" });
+      }
+      assert.equal(calls, 2);
+    }
+    assert.equal(timeout.mock.callCount(), 2);
+  });
+
+  test("protected-main recovery aborts a pending second read without refreshing its signal", async (t) => {
+    const controller = new AbortController();
+    const reason = new DOMException("Synthetic shared deadline", "TimeoutError");
+    const timeout = t.mock.method(AbortSignal, "timeout", (milliseconds) => {
+      assert.equal(milliseconds, 20_000);
+      return controller.signal;
+    });
+    let calls = 0;
+    const fetcher = async (_input, init) => {
+      assert.equal(init.signal, controller.signal);
+      if (++calls === 1) {
+        return new Response(null, { status: 403, headers: { "retry-after": "0" } });
+      }
+      return new Promise((_resolve, reject) => {
+        init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+        controller.abort(reason);
+      });
+    };
+    await assert.rejects(
+      assertProtectedAuthorityRevision(fetcher, "8".repeat(40)),
+      (error) => error === reason,
+    );
+    assert.equal(calls, 2);
+    assert.equal(timeout.mock.callCount(), 1);
   });
 }

@@ -347,10 +347,13 @@ test("managed platform policy rejects inventory drift, empty dispatch and mandat
     () => manifestTools.selectTestPathsForPlatform(manifest, [linuxFile], "linux", "arm64"),
     /empty qualification/u,
   );
-  assert.deepEqual(
-    manifestTools.selectTestPathsForPlatform(manifest, [ef70LinuxFile], "linux", "x64"),
+  const ef70LinuxSelection = manifestTools.selectTestPathsForPlatform(
+    manifest,
     [ef70LinuxFile],
+    "linux",
+    "x64",
   );
+  assert.deepEqual(ef70LinuxSelection, [ef70LinuxFile]);
   const contract = JSON.parse(
     await readFile(
       join(repositoryRoot, "architecture/foundation/node-test-execution.json"),

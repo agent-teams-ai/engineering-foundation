@@ -35,9 +35,7 @@ const linuxManagedTests = Object.freeze([
 ]);
 
 // The EF70 hardlink, Linux owner/UID and POSIX sparse-file fixtures require Linux x64.
-const linuxEf70Tests = Object.freeze([
-  "tests/ef70-managed-campaign-linux-authority.test.ts",
-]);
+const linuxEf70Tests = Object.freeze(["tests/ef70-managed-campaign-linux-authority.test.ts"]);
 
 export function validateManagedTestPlatforms(manifest) {
   const actual = manifest.tests

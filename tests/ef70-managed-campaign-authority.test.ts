@@ -570,10 +570,6 @@ test("EF70 refuses an ancestor kernel when the selected installation has no kern
   assert.throws(() => resolveInstalledPublicKernel(child), { code: "ENOENT" });
 });
 
-
-
-
-
 test("EF70 local evidence refuses oversized files with the selected path and observed metadata", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "ef70-evidence-bounds-")));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -638,10 +634,4 @@ test("EF70 local evidence refuses an inode mutated during its descriptor read", 
     syncBuiltinESMExports();
   }
 });
-
-
-
-
-
-
 

@@ -1,0 +1,55 @@
+name: EF70 authority two-file exact formatting diagnostic
+
+on:
+  push:
+    branches: [prep/ef70-authority-exact-formatter-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  native-formatter:
+    if: ${{ github.repository == 'agent-teams-ai/engineering-foundation' && github.repository_id == '1316243988' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with: { bun-version: "1.4.3" }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Build the actual admitted formatting owner
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun tools/dev.mts install
+          bun tools/dev.mts build
+          git diff --exit-code
+      - name: Produce exact two-file formatted postimages without repository writes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node packages/stack-toolchain/dist/cli.js fix -- \
+            packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-authority-fetch.ts \
+            packages/docs-protocol-agent-teams/tests/consumer-authority-http-cases.mjs
+          git diff --check
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          for (const path of [
+            "packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-authority-fetch.ts",
+            "packages/docs-protocol-agent-teams/tests/consumer-authority-http-cases.mjs",
+          ]) {
+            const content = readFileSync(path, "utf8");
+            console.log("EF70_POSTIMAGE_JSON=" + JSON.stringify({
+              path, content,
+              sha256: createHash("sha256").update(content).digest("hex"),
+            }));
+          }
+          JS

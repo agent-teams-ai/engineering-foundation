@@ -186,6 +186,45 @@ test("EF70 rechecks live exe ENOENT only for actual original terminal or absent 
   }
 });
 
+test("EF70 refuses live or reused executable identities during bounded ENOENT rechecks", () => {
+  const live = fixture();
+  live.state.beforeRead = (field) => {
+    if (field === "exe") {
+      throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+    }
+  };
+  assert.throws(() => live.run(), ProcLookupError);
+  assert.equal(live.counts.stat, 6);
+  assert.deepEqual(
+    live.records[0]!.identities.slice(-4).map(({ phase }) => phase),
+    [
+      "after-exe-lookup-error",
+      "after-exe-enoent-recheck-1",
+      "after-exe-enoent-recheck-2",
+      "after-exe-enoent-recheck-3",
+    ],
+  );
+  assert.equal(live.records[0]!.disposition, "refused");
+  assert.deepEqual(live.records[0]!.lookupFailure, { field: "exe", code: "ENOENT" });
+  assert.equal(live.records[0]!.sample, undefined);
+
+  const reused = fixture();
+  reused.state.beforeRead = (field, count) => {
+    if (field === "exe") {
+      throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+    }
+    if (field === "stat" && count === 5) {
+      reused.state.current = { ...selected, start: "416681" };
+    }
+  };
+  assert.throws(() => reused.run(), /identity was replaced/u);
+  assert.equal(reused.records[0]!.disposition, "refused");
+  const lastIdentity = reused.records[0]!.identities[reused.records[0]!.identities.length - 1]!;
+  assert.equal(lastIdentity.current!.start, "416681");
+  assert.deepEqual(reused.records[0]!.lookupFailure, { field: "exe", code: "ENOENT" });
+  assert.equal(reused.records[0]!.sample, undefined);
+});
+
 test("EF70 retains EIO and unknown read failures even when the selected process then disappears", () => {
   for (const code of ["EIO", "EBADF", "unexpected"]) {
     for (const field of ["cmdline", "environ", "exe", "cwd"] as const) {

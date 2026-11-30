@@ -475,9 +475,10 @@ test("EF70 refuses candidate drift across two process passes", () => {
 
 test("EF70 refuses live executable ENOENT after all bounded rechecks", () => {
   const f = installerProbe();
+  const enoent = Object.assign(new Error("Synthetic ENOENT"), { code: "ENOENT" });
   f.state.beforeRead = (field) => {
     if (field === "exe") {
-      throw new ProcLookupError(selected.pid, field, fault("ENOENT"));
+      throw new ProcLookupError(selected.pid, field, enoent);
     }
   };
   assert.throws(() => f.run(), ProcLookupError);

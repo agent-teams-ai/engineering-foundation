@@ -22,6 +22,7 @@ const linuxOnly = [
   "packages/docs-protocol-agent-teams/tests/managed-runtime-custody.test.mts",
   "packages/docs-protocol-agent-teams/tests/managed-runtime-parent-environment.test.mts",
   "packages/docs-protocol-agent-teams/tests/managed-runtime-pnpm-enforcement.test.mjs",
+  "tests/ef70-managed-campaign-linux-authority.test.ts",
 ];
 
 function inventoriedPaths(value: unknown): readonly string[] {
@@ -165,7 +166,7 @@ void test("five fixed Windows lanes retain exact real canonical inventory and ma
       canonical.indexOf(qualificationCohort),
       canonical.indexOf(canaryGeneration3),
     ],
-    [14, 35, 114, 150, 234],
+    [14, 35, 115, 151, 235],
   );
   const lanePolicy: unknown = JSON.parse(
     await readFile(new URL("../tests/manifests/windows-lanes.v1.json", import.meta.url), "utf8"),
@@ -436,20 +437,22 @@ void test("missing or moved pinned loader and an empty residual lane cannot disp
 });
 
 void test("Windows selection retains the managed-platform inventory authority", () => {
-  const manifest = fixture();
-  const removed = linuxOnly[0];
-  for (const shards of [manifest.shards, manifest.coverageShards]) {
-    shards.set(
-      "4",
-      shards.get("4")!.filter((file) => file !== removed),
+  for (const removed of linuxOnly) {
+    const manifest = fixture();
+    for (const shards of [manifest.shards, manifest.coverageShards]) {
+      shards.set(
+        "4",
+        shards.get("4")!.filter((file) => file !== removed),
+      );
+    }
+    manifest.tests = manifest.tests.filter((file) => file !== removed);
+    manifest.testCount -= 1;
+    assert.throws(
+      () => selectFixtureLanePaths(manifest, "a", false, "win32"),
+      /platform policy review/u,
+      removed,
     );
   }
-  manifest.tests = manifest.tests.filter((file) => file !== removed);
-  manifest.testCount -= 1;
-  assert.throws(
-    () => selectFixtureLanePaths(manifest, "a", false, "win32"),
-    /platform policy review/u,
-  );
 });
 
 void test("closed Windows CLI preserves shard mode and rejects invalid dispatch and coverage", () => {

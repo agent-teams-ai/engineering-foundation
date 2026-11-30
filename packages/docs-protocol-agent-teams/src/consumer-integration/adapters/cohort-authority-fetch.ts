@@ -1,4 +1,6 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
+import { consumerTimeMilliseconds } from "./node-consumer-clock.js";
 import { parseJsonRecord } from "./strict-json-record.js";
 export const AUTHORITY_REPOSITORY = "agent-teams-ai/.github";
 export const AUTHORITY_PATH = "governance/docs-qualified-cohorts.json";
@@ -218,7 +220,7 @@ function protectedReadDelay(response: Response): number | undefined {
     if (!/^[0-9]{10}$/u.test(reset ?? "")) {
       return undefined;
     }
-    const untilReset = Number(reset) * 1000 - Date.now();
+    const untilReset = Number(reset) * 1000 - consumerTimeMilliseconds();
     if (untilReset < -2000 || untilReset > 30_000) {
       return undefined;
     }
@@ -235,8 +237,8 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
       signal: timeoutSignal(),
     });
   const first = await request();
-  const delay = protectedReadDelay(first);
-  if (delay === undefined) {
+  const waitMs = protectedReadDelay(first);
+  if (waitMs === undefined) {
     return responseBytes(first, "Protected central authority");
   }
   const original = new ConsumerIntegrationNodeError(
@@ -249,10 +251,8 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   } catch (cause) {
     throw new ConsumerIntegrationNodeError(original.code, original.message, { cause });
   }
-  if (delay > 0) {
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, delay);
-    });
+  if (waitMs > 0) {
+    await delay(waitMs);
   }
   return responseBytes(await request(), "Protected central authority");
 }

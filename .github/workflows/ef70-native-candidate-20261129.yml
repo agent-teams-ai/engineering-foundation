@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 430e024c631c6ea400f9c49abf13e1312dfb851a
+          ref: 3218db8f26638ba756d31198682d00bbda273e4b
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -19,7 +19,7 @@ jobs:
       - name: Assert exact candidate source and physical runtime
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "430e024c631c6ea400f9c49abf13e1312dfb851a"
+          test "$(git rev-parse HEAD)" = "3218db8f26638ba756d31198682d00bbda273e4b"
           test "$(node --version)" = "v26.12.1"
       - name: Execute original focused procfs, evidence and activation tests
         run: |

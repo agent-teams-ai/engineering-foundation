@@ -42,7 +42,10 @@ export function registerAuthorityHttpTests() {
       assert.equal(cancelled, true);
     }
   });
+  registerAuthorityHttpRecoveryTests();
+}
 
+function registerAuthorityHttpRecoveryTests() {
   test("bounded read-only protected-main recovery requires explicit provider rate signals", async () => {
     const revision = "8".repeat(40);
     const good = () => new Response(JSON.stringify({ protected: true, commit: { sha: revision } }));

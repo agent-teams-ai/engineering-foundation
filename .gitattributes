@@ -10,6 +10,7 @@ tools/** text=auto eol=lf
 tests/** text=auto eol=lf
 toolchain.config.json text eol=lf
 tsconfig.quality.json text eol=lf
+tsconfig.ef70-managed-campaign.json text eol=lf
 
 architecture/public-api/*.json text eol=lf
 # The neutral topology binds the exact bytes of both repository-owned inputs.

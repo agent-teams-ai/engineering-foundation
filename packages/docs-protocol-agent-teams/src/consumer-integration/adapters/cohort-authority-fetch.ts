@@ -68,13 +68,31 @@ async function rejectAuthorityBody(
   throw error;
 }
 
+function authorityHttpFailure(response: Response, subject: string): string {
+  const message = `${subject} returned HTTP ${response.status}.`;
+  if (response.status !== 403 && response.status !== 429) {
+    return message;
+  }
+  // Report observations only: an absent or nonzero limit does not establish permission.
+  // Never include arbitrary header values, response bodies or credential material.
+  const remaining = response.headers.get("x-ratelimit-remaining");
+  const budget =
+    remaining === "0"
+      ? "zero"
+      : /^[1-9][0-9]{0,15}$/u.test(remaining ?? "")
+        ? "nonzero"
+        : "unknown";
+  const retryAfter = response.headers.has("retry-after") ? "present" : "absent";
+  return `${message} Rate-limit observations: remaining=${budget}; retry-after=${retryAfter}.`;
+}
+
 async function responseBytes(response: Response, subject: string): Promise<Uint8Array> {
   if (!response.ok) {
     return rejectAuthorityBody(
       response.body,
       new ConsumerIntegrationNodeError(
         "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
-        `${subject} returned HTTP ${response.status}.`,
+        authorityHttpFailure(response, subject),
       ),
     );
   }

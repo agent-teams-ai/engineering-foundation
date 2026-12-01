@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 
-import { runProcessMandatoryNodeTests } from "./capabilities/quality-gate-runner/module.js";
-import { isolateNodeTestCliContext } from "./composition/command-host.js";
+import { runProcessMandatoryNodeTests } from "./capabilities/quality-gate-runner/composition/node-test-command.js";
 
-isolateNodeTestCliContext();
 await runProcessMandatoryNodeTests();

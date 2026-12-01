@@ -12,6 +12,7 @@ import {
   mandatoryTestFile,
 } from "./mandatory-node-test-gate-fixture.mjs";
 import { captureFailure, runCommand } from "./pack-test-support.mjs";
+import { qualifyMandatoryNodeCliIsolation } from "./mandatory-node-cli-isolation.ts";
 import { verifyRegistryDocumentAuthoring } from "./registry-document-authoring-e2e.mjs";
 import { verifyInstalledTransactionBarrier } from "./transaction-barrier-e2e.mjs";
 
@@ -107,6 +108,10 @@ async function verifyInstalledMandatoryNodeTests(installedRoot, consumerRoot) {
     }
     assertMandatoryGateReport(result, scenario);
   }
+  const evidence = await qualifyMandatoryNodeCliIsolation({ packageRoot: installedRoot, manifest });
+  process.stdout.write(
+    `Registry mandatory Node CLI isolation verified: ${JSON.stringify(evidence)}\n`,
+  );
 }
 
 async function readManifest(root) {

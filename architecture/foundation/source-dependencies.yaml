@@ -1194,6 +1194,7 @@ boundaries:
       - packages/engineering-foundation/src/capabilities/quality-gate-runner/module.ts
       - packages/engineering-foundation/src/capabilities/quality-gate-runner/command-module.ts
       - packages/engineering-foundation/src/capabilities/quality-gate-runner/composition/select-package-script-executor.ts
+      - packages/engineering-foundation/src/capabilities/quality-gate-runner/composition/node-test-command.ts
   - id: foundation.core
     roots:
       - packages/engineering-foundation/src/binary-string-comparator.ts

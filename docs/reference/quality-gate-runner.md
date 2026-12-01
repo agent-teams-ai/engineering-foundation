@@ -149,7 +149,7 @@ authorize broad platform skips or a summary-level skip count. Remove an
 exception when the reason ceases to apply.
 
 The adopted command requires Node >=24.21.0 <25 or >=26.0.0 <27. The package
-supports Node `^24.18.0 || ^26.0.0`, while Node 24 remains the default. It collects structured `node:test`
+supports Node `^24.18.0 || ^26.0.0`. It collects structured `node:test`
 `run()` events inside the invoking process. It trusts that process, its selected
 test files, and the consumer-owned contract; it is not a hostile-code
 attestation. Its evidence applies only to selected entry files in that
@@ -162,6 +162,19 @@ before importing `node:test`. Other environment inputs, including `NODE_OPTIONS`
 are preserved. This startup isolation belongs to the CLI; the in-process helper
 retains Node's native recursive-run behavior. Selected entries, required identity
 coverage, and exact platform exceptions keep the same contract.
+The standalone CLI enters only the mandatory execution implementation and Node
+built-ins. It does not initialize the general Foundation command host or the
+broader quality-gate capability module and their unrelated parsers and loaders.
+Consumer test dependencies and explicit preloads remain supported; the package's
+declared installation dependencies are unchanged. This is an execution boundary,
+not an independently published package or a consumer upgrade.
+The bootstrap and import-isolation regressions are mandatory in this repository's
+test inventory. Packed and registry-installed qualification exercise the actual
+manifest bin, including a real Node test parent and preload. Separate disposable
+copies test unrelated-module failures and single-edge regression mutants; the
+original archive and installation remain unchanged. These probes protect the
+two known broad import routes; review of the owned execution closure supports
+the narrower dependency claim without introducing a general import scanner.
 The ordinary focused test exercises the built public gate. The existing
 registry-install qualification separately exercises the same fixture against
 its actual isolated registry-installed Foundation candidate and installed

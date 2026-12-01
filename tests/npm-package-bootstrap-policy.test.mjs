@@ -40,6 +40,33 @@ const adapterBootstrapProfile = bootstrapPackageById("docs-protocol-agent-teams"
 const authoringProfile = bootstrapPackageById("document-authoring");
 const reviewedCommit = "a".repeat(40);
 
+// Fixed historical source manifest; current releases may add dependencies without
+// changing the retired bootstrap authority exercised by these tests.
+function historicalAuthoringManifest() {
+  return {
+    name: "@agent-teams/document-authoring",
+    version: "0.0.0",
+    publishConfig: {
+      access: "public",
+      provenance: true,
+      registry: "https://registry.npmjs.org/",
+    },
+    dependencies: {
+      "@agent-teams/repository-mutation": "workspace:*",
+      ajv: "catalog:",
+      "github-slugger": "catalog:",
+      "mdast-util-to-string": "catalog:",
+      "remark-frontmatter": "catalog:",
+      "remark-gfm": "catalog:",
+      "remark-parse": "catalog:",
+      unified: "catalog:",
+      "unist-util-visit": "catalog:",
+      vfile: "catalog:",
+      yaml: "catalog:",
+    },
+  };
+}
+
 function integrity(bytes) {
   return `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
 }
@@ -302,16 +329,8 @@ test("bootstrap catalog is closed, data-only, and retains retired authorities", 
   }
 });
 
-test("bootstrap workspace authority distinguishes internal and catalog dependencies", async () => {
-  const manifest = Object.assign(
-    JSON.parse(
-      await readFile(
-        new URL("../packages/document-authoring/package.json", import.meta.url),
-        "utf8",
-      ),
-    ),
-    { version: authoringProfile.bootstrapVersion },
-  );
+test("bootstrap workspace authority distinguishes internal and catalog dependencies", () => {
+  const manifest = historicalAuthoringManifest();
   assert.doesNotThrow(() => assertWorkspaceManifestMatchesProfile(authoringProfile, manifest));
 
   const catalogDrift = structuredClone(manifest);
@@ -325,6 +344,13 @@ test("bootstrap workspace authority distinguishes internal and catalog dependenc
   unexpectedDependency.dependencies["unexpected-package"] = "1.0.0";
   assert.throws(
     () => assertWorkspaceManifestMatchesProfile(authoringProfile, unexpectedDependency),
+    /runtime dependency names differ/u,
+  );
+
+  const addedParserDependency = structuredClone(manifest);
+  addedParserDependency.dependencies.parse5 = "catalog:";
+  assert.throws(
+    () => assertWorkspaceManifestMatchesProfile(authoringProfile, addedParserDependency),
     /runtime dependency names differ/u,
   );
 });
@@ -1519,8 +1545,7 @@ test("optional bootstrap maps bind source manifests and registry observations", 
     ...authoringProfile,
     optionalDependencies: [{ name: "bun", version: "1.4.3", specifier: "catalog:" }],
   };
-  const source = JSON.parse(await readFile(authoringProfile.manifestPath, "utf8"));
-  source.version = profile.bootstrapVersion;
+  const source = historicalAuthoringManifest();
   source.optionalDependencies = { bun: "catalog:" };
   assert.doesNotThrow(() => assertWorkspaceManifestMatchesProfile(profile, source));
   source.optionalDependencies.bun = "^1.4.3";

@@ -162,9 +162,12 @@ before importing `node:test`. Other environment inputs, including `NODE_OPTIONS`
 are preserved. This startup isolation belongs to the CLI; the in-process helper
 retains Node's native recursive-run behavior. Selected entries, required identity
 coverage, and exact platform exceptions keep the same contract.
-The standalone CLI enters only the mandatory execution implementation and Node
-built-ins. It does not initialize the general Foundation command host or the
-broader quality-gate capability module and their unrelated parsers and loaders.
+The standalone CLI composes the existing mandatory execution and Node
+process-input adapters through their curated entrypoints. The process-input
+adapter keeps worker-marker cleanup inside its existing ambient-environment
+boundary. These paths use Node built-ins without initializing the general
+Foundation command host or the broader quality-gate capability module and their
+unrelated parsers and loaders.
 Consumer test dependencies and explicit preloads remain supported; the package's
 declared installation dependencies are unchanged. This is an execution boundary,
 not an independently published package or a consumer upgrade.

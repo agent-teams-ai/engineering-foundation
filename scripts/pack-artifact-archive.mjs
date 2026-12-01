@@ -82,12 +82,7 @@ const PACKAGE_MAX_ARCHIVE_ENTRIES = Object.freeze({
   // remain enforced with no spare headroom or change to other/byte limits.
   // SDK generation: +12 = three named production TS compiler tuples, retaining
   // the complete 2,976-member historical digest and rejecting entry 2,989.
-  // Mandatory CLI isolation: +4 from the private quality-gate-runner
-  // composition/node-test-command compiler tuple (.js, .js.map, .d.ts, .d.ts.map).
-  // Removing precisely those outputs restores the complete 2,988-member digest.
-  // The exact census is 2,992 and entry 2,993 rejects, with no spare headroom.
-  // Default-package and byte limits and the decompression formula stay fixed.
-  "@agent-teams/engineering-foundation": 2_992,
+  "@agent-teams/engineering-foundation": 2_988,
 });
 
 export function maximumArchiveEntries(packageName) {

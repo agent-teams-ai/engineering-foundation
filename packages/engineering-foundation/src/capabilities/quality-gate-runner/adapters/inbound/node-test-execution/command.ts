@@ -1,10 +1,6 @@
 import { resolve } from "node:path";
 
 export async function runProcessMandatoryNodeTests(): Promise<void> {
-  // A public CLI child owns its runner; Node's worker marker is not user configuration.
-  if (process.env.NODE_TEST_CONTEXT === "child-v8") {
-    delete process.env.NODE_TEST_CONTEXT;
-  }
   try {
     // Public CLI boot isolates Node's worker context before loading node:test.
     const { runNodeTestExecution } = await import("./runner.js");

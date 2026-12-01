@@ -217,7 +217,7 @@ function registerAuthorityHttpDeadlineTests() {
     assert.equal(timeout.mock.callCount(), 1);
   });
 
-  test("protected-main recovery shares one deadline and refuses a late successful response", async (t) => {
+  test("protected-main initial read and recovery refuse a late successful response", async (t) => {
     const revision = "8".repeat(40);
     const start = 1_800_000_000_000;
     let now = start;
@@ -227,14 +227,19 @@ function registerAuthorityHttpDeadlineTests() {
       assert.equal(milliseconds, 20_000);
       return controller.signal;
     });
-    for (const elapsed of [19_999, 20_000]) {
+    for (const [retry, elapsed] of [
+      [false, 19_999],
+      [false, 20_000],
+      [true, 19_999],
+      [true, 20_000],
+    ]) {
       controller = new AbortController();
       now = start;
       let calls = 0;
       const fetcher = async (_input, init) => {
         assert.equal(init.signal, controller.signal);
         calls++;
-        if (calls === 1) {
+        if (calls === 1 && retry) {
           now = start + 10_000;
           return new Response(null, { status: 403, headers: { "retry-after": "0" } });
         }
@@ -247,9 +252,9 @@ function registerAuthorityHttpDeadlineTests() {
       } else {
         await assert.rejects(outcome, { code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE" });
       }
-      assert.equal(calls, 2);
+      assert.equal(calls, retry ? 2 : 1);
     }
-    assert.equal(timeout.mock.callCount(), 2);
+    assert.equal(timeout.mock.callCount(), 4);
   });
 
   test("protected-main recovery aborts a pending second read without refreshing its signal", async (t) => {

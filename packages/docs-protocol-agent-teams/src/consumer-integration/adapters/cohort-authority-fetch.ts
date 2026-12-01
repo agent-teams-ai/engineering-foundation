@@ -292,7 +292,14 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   const first = await request();
   const waitMs = protectedReadDelay(first);
   if (waitMs === undefined) {
-    return responseBytes(first, "Protected central authority", signal);
+    const bytes = await responseBytes(first, "Protected central authority", signal);
+    if (signal.aborted || consumerTimeMilliseconds() >= deadline) {
+      throw new ConsumerIntegrationNodeError(
+        "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+        "Protected central authority read exceeded its deadline.",
+      );
+    }
+    return bytes;
   }
   const original = new ConsumerIntegrationNodeError(
     "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",

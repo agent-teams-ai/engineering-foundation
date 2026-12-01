@@ -11,9 +11,7 @@
     "exactOptionalPropertyTypes": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
   "include": [
     "tools/ef70-managed-campaign/**/*.ts",

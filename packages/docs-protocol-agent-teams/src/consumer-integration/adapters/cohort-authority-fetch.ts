@@ -89,7 +89,11 @@ function authorityHttpFailure(response: Response, subject: string): string {
   return `${message} Rate-limit observations: remaining=${budget}; retry-after=${retryAfter}.`;
 }
 
-async function responseBytes(response: Response, subject: string): Promise<Uint8Array> {
+async function responseBytes(
+  response: Response,
+  subject: string,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
   if (!response.ok) {
     return rejectAuthorityBody(
       response.body,
@@ -117,12 +121,22 @@ async function responseBytes(response: Response, subject: string): Promise<Uint8
     throw invalidBytes;
   }
   const reader = response.body.getReader();
+  // A delivered response stream may not inherit transport abort. Cancel its pending reads explicitly.
+  const cancelOnAbort = () => {
+    void reader.cancel(signal?.reason).catch(() => undefined);
+  };
+  signal?.addEventListener("abort", cancelOnAbort, { once: true });
   // Copy into bounded storage; tiny chunks must not create an unbounded object list.
   let bytes = new Uint8Array(64 * 1024);
   let byteLength = 0;
   try {
+    if (signal?.aborted) {
+      cancelOnAbort();
+    }
+    signal?.throwIfAborted();
     for (;;) {
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) {
         break;
       }
@@ -147,6 +161,7 @@ async function responseBytes(response: Response, subject: string): Promise<Uint8
     }
     return bytes.subarray(0, byteLength);
   } finally {
+    signal?.removeEventListener("abort", cancelOnAbort);
     reader.releaseLock();
   }
 }
@@ -242,7 +257,7 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
   const first = await request();
   const waitMs = protectedReadDelay(first);
   if (waitMs === undefined) {
-    return responseBytes(first, "Protected central authority");
+    return responseBytes(first, "Protected central authority", signal);
   }
   const original = new ConsumerIntegrationNodeError(
     "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
@@ -265,7 +280,7 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
     await delay(waitMs, undefined, { signal });
   }
   requireBudget();
-  const bytes = await responseBytes(await request(), "Protected central authority");
+  const bytes = await responseBytes(await request(), "Protected central authority", signal);
   requireBudget();
   return bytes;
 }

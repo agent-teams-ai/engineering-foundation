@@ -275,4 +275,58 @@ function registerAuthorityHttpDeadlineTests() {
     assert.equal(calls, 2);
     assert.equal(timeout.mock.callCount(), 1);
   });
+
+  for (const retry of [false, true]) {
+    test(`protected-main ${retry ? "retry" : "initial read"} cancels on timeout`, async (t) => {
+      const revision = "8".repeat(40);
+      const controller = new AbortController();
+      const reason = new DOMException("Synthetic shared deadline", "TimeoutError");
+      const timeout = t.mock.method(AbortSignal, "timeout", (milliseconds) => {
+        assert.equal(milliseconds, 20_000);
+        return controller.signal;
+      });
+      let calls = 0;
+      let cancellations = 0;
+      let cancellationReason;
+      const fetcher = async (_input, init) => {
+        assert.equal(init.signal, controller.signal);
+        if (++calls === 1 && retry) {
+          return new Response(null, { status: 429, headers: { "retry-after": "0" } });
+        }
+        return new Response(
+          new ReadableStream({
+            start(stream) {
+              stream.enqueue(
+                new TextEncoder().encode(
+                  JSON.stringify({ protected: true, commit: { sha: revision } }),
+                ),
+              );
+              // Model a delivered body whose transport ignores abort. Close on a later turn
+              // only for the old implementation, so the regression cannot hang the suite.
+              setImmediate(() => {
+                controller.abort(reason);
+                setImmediate(() => {
+                  if (cancellations === 0) {
+                    stream.close();
+                  }
+                });
+              });
+            },
+            cancel(cause) {
+              cancellations++;
+              cancellationReason = cause;
+            },
+          }),
+        );
+      };
+      await assert.rejects(
+        assertProtectedAuthorityRevision(fetcher, revision),
+        (error) => error === reason,
+      );
+      assert.equal(calls, retry ? 2 : 1);
+      assert.equal(cancellations, 1);
+      assert.equal(cancellationReason, reason);
+      assert.equal(timeout.mock.callCount(), 1);
+    });
+  }
 }

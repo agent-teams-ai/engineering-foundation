@@ -18,46 +18,22 @@ failures=0
 timed() {
   local stage="$1"
   shift
-  if /usr/bin/time -v -o "$evidence/$stage.time" "$@" | tee "$evidence/$stage.log"; then
-    return 0
-  else
-    return $?
-  fi
+  /usr/bin/time -v -o "$evidence/$stage.time" "$@" | tee "$evidence/$stage.log" || return $?
 }
 
 refresh() {
   local stage="$1"
   case "$engine" in
     qmd)
-      if timed "$stage-update" env -u CI QMD_FORCE_CPU=1 qmd update; then
-        :
-      else
-        return $?
-      fi
-      if timed "$stage-embed" env -u CI QMD_FORCE_CPU=1 qmd embed --max-docs-per-batch 1 --max-batch-mb 4; then
-        :
-      else
-        return $?
-      fi
+      timed "$stage-update" env -u CI QMD_FORCE_CPU=1 qmd update || return $?
+      timed "$stage-embed" env -u CI QMD_FORCE_CPU=1 qmd embed --max-docs-per-batch 1 --max-batch-mb 4 || return $?
       ;;
     grepai)
-      if timed "$stage-index" grepai index; then
-        :
-      else
-        return $?
-      fi
-      if grepai status --no-ui > "$evidence/$stage-status.txt"; then
-        :
-      else
-        return $?
-      fi
+      timed "$stage-index" grepai index || return $?
+      grepai status --no-ui > "$evidence/$stage-status.txt" || return $?
       ;;
     local-rag)
-      if timed "$stage-sync" mcp-local-rag sync "$root"; then
-        return 0
-      else
-        return $?
-      fi
+      timed "$stage-sync" mcp-local-rag sync "$root" || return $?
       ;;
   esac
 }
@@ -70,35 +46,19 @@ query() {
       provider=qmd-hybrid
       local qmd_query
       qmd_query="$(printf 'lex: %s\nvec: %s' "$term" "$term")"
-      if env -u CI QMD_FORCE_CPU=1 qmd query "$qmd_query" --no-rerank --format json --full-path -n 10 > "$result"; then
-        :
-      else
-        return $?
-      fi
+      env -u CI QMD_FORCE_CPU=1 qmd query "$qmd_query" --no-rerank --format json --full-path -n 10 > "$result" || return $?
       ;;
     grepai)
-      if grepai search "$term" --json --limit 10 > "$result"; then
-        :
-      else
-        return $?
-      fi
+      grepai search "$term" --json --limit 10 > "$result" || return $?
       ;;
     local-rag)
-      if mcp-local-rag query "$term" > "$result"; then
-        :
-      else
-        return $?
-      fi
+      mcp-local-rag query "$term" > "$result" || return $?
       ;;
   esac
-  if find refresh-pilot/docs -type f -name '*.md' | LC_ALL=C sort > "$evidence/$stage-scope.txt"; then
-    :
-  else
-    return $?
-  fi
+  find refresh-pilot/docs -type f -name '*.md' | LC_ALL=C sort > "$evidence/$stage-scope.txt" || return $?
   # Use the same candidate path normalizer as the quality benchmark, and
   # inspect actual indexed chunk text, not merely the presence of a path.
-  if (
+  (
     cd "$GITHUB_WORKSPACE" &&
       node --input-type=module - "$provider" "$root" "$result" "$expected" "$term" "$obsolete" "$evidence/$stage-scope.txt" <<'JS'
 import { readFileSync } from "node:fs";
@@ -121,11 +81,7 @@ if (obsolete && rows.some((row) => typeof row[field] === "string" && row[field].
 }
 console.log(JSON.stringify({ engine, expected, paths, obsolete: obsolete || null }));
 JS
-  ) > "$evidence/$stage-check.json"; then
-    return 0
-  else
-    return $?
-  fi
+  ) > "$evidence/$stage-check.json" || return $?
 }
 
 run_stage() {
@@ -143,35 +99,19 @@ run_stage() {
 }
 
 write_added() {
-  if printf '# Mutable example\n\n%s is the newly added synthetic document for testing index consistency after a controlled refresh.\n' "$first" > "$mutable"; then
-    return 0
-  else
-    return $?
-  fi
+  printf '# Mutable example\n\n%s is the newly added synthetic document for testing index consistency after a controlled refresh.\n' "$first" > "$mutable" || return $?
 }
 
 write_edited() {
-  if printf '# Mutable example\n\n%s supersedes the previous wording in this synthetic document for the controlled index edit.\n' "$second" > "$mutable"; then
-    return 0
-  else
-    return $?
-  fi
+  printf '# Mutable example\n\n%s supersedes the previous wording in this synthetic document for the controlled index edit.\n' "$second" > "$mutable" || return $?
 }
 
 rename_document() {
-  if mv "$mutable" "$renamed"; then
-    return 0
-  else
-    return $?
-  fi
+  mv "$mutable" "$renamed" || return $?
 }
 
 delete_document() {
-  if rm "$renamed"; then
-    return 0
-  else
-    return $?
-  fi
+  rm "$renamed" || return $?
 }
 
 control="Copper comet control contract"

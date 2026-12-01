@@ -1,0 +1,133 @@
+name: Optional installed hybrid documentation companion E2E
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  dependency-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          base-ref: ${{ github.event.pull_request.base.sha || github.event.before || github.event.repository.default_branch }}
+          head-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fail-on-severity: moderate
+          vulnerability-check: true
+          warn-only: false
+  qualify:
+    needs: dependency-review
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:hybrid-companion'))
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x64
+          - os: macos-15
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-x64
+          - os: windows-2022
+            platform: windows-x64-fast
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    name: qualify (${{ matrix.platform }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - name: Install Homebrew SQLite for QMD on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          brew install sqlite
+          sqlite_lib="$(brew --prefix sqlite)/lib"
+          printf 'DYLD_LIBRARY_PATH=%s:%s\n' "$sqlite_lib" "${DYLD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+          printf 'DYLD_FALLBACK_LIBRARY_PATH=%s:%s\n' "$sqlite_lib" "${DYLD_FALLBACK_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+      - name: Focused deterministic policy tests
+        run: node --test tests/docs-search-benchmark.test.ts
+      - name: Prepare the real installed Docs Protocol consumer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          consumer="$RUNNER_TEMP/hybrid-consumer"
+          cp -a packages/docs-protocol/tests/fixtures/portable-qualification "$consumer"
+          printf '%s\n' '{"name":"hybrid-consumer","private":true}' > "$consumer/package.json"
+          mkdir -p "$RUNNER_TEMP/hybrid-home" "$RUNNER_TEMP/hybrid-evidence"
+          echo "CONSUMER=$consumer" >> "$GITHUB_ENV"
+          echo "COMPANION_HOME=$RUNNER_TEMP/hybrid-home" >> "$GITHUB_ENV"
+          npm install --prefix "$consumer" --save-dev --save-exact --ignore-scripts --registry=https://registry.npmjs.org/ --@agent-teams:registry=https://registry.npmjs.org/ @agent-teams/docs-protocol@0.6.2
+      - name: Verify no-QMD fast search and explicit fallback
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          HOME="$COMPANION_HOME" node scripts/docs-hybrid-companion-e2e.ts before "$CONSUMER" | tee "$RUNNER_TEMP/hybrid-evidence/fast.log"
+      - name: Verify installed Windows fast-only consumer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $consumer = Join-Path $env:RUNNER_TEMP 'hybrid-consumer'
+          $homePath = Join-Path $env:RUNNER_TEMP 'hybrid-home'
+          $evidence = Join-Path $env:RUNNER_TEMP 'hybrid-evidence'
+          Copy-Item -LiteralPath 'packages/docs-protocol/tests/fixtures/portable-qualification' -Destination $consumer -Recurse -Force
+          Set-Content -LiteralPath (Join-Path $consumer 'package.json') -Value '{"name":"hybrid-consumer","private":true}' -Encoding utf8
+          New-Item -ItemType Directory -Path $homePath,$evidence -Force | Out-Null
+          & npm.cmd install --prefix "$consumer" --save-dev --save-exact --ignore-scripts --registry=https://registry.npmjs.org/ '--@agent-teams:registry=https://registry.npmjs.org/' '@agent-teams/docs-protocol@0.6.2'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:HOME = $homePath
+          $env:USERPROFILE = $homePath
+          node scripts/docs-hybrid-companion-e2e.ts before "$consumer" | Tee-Object -FilePath (Join-Path $evidence 'fast.log')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install exact optional provider and explicit verified local model
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm install --prefix "$CONSUMER" --save-dev --save-exact @tobilu/qmd@2.9.0
+          model="$RUNNER_TEMP/embeddinggemma-300M-Q8_0.gguf"
+          curl -fsSL --retry 2 --max-time 240 -o "$model" 'https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf'
+          node --input-type=module - "$model" <<'NODE'
+          import { createHash } from "node:crypto";
+          import { createReadStream } from "node:fs";
+          const [path] = process.argv.slice(2);
+          const digest = createHash("sha256");
+          for await (const chunk of createReadStream(path)) digest.update(chunk);
+          if (digest.digest("hex") !== "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63") {
+            throw new Error("Embedding model SHA-256 mismatch");
+          }
+          NODE
+          echo "MODEL=$model" >> "$GITHUB_ENV"
+      - name: Real hybrid default and refresh lifecycle (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          HOME="$COMPANION_HOME" /usr/bin/time -v -o "$RUNNER_TEMP/hybrid-evidence/hybrid.time" node scripts/docs-hybrid-companion-e2e.ts hybrid "$CONSUMER" "$MODEL" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
+      - name: Real hybrid default and refresh lifecycle (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          HOME="$COMPANION_HOME" /usr/bin/time -l node scripts/docs-hybrid-companion-e2e.ts hybrid "$CONSUMER" "$MODEL" 2> "$RUNNER_TEMP/hybrid-evidence/hybrid.time" | tee "$RUNNER_TEMP/hybrid-evidence/hybrid.log"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: docs-hybrid-companion-evidence-${{ matrix.platform }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/hybrid-evidence/
+          if-no-files-found: warn
+          retention-days: 7

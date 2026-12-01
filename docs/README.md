@@ -70,6 +70,13 @@ not repeat their rules.
 
 See the [Feature Module Standard adoption](architecture/feature-module-standard.md) for the local profile, commands and remaining layout migrations.
 
+## Optional documentation tools
+
+- [Hybrid documentation search companion](reference/optional-hybrid-docs-search.md): default hybrid and explicit fast mode after consumer activation; no watcher or core runtime changes.
+
+- [Documentation procedure verification](reference/optional-documentation-verification.md): opt-in external Doc Detective run, agent routing and no-duplication policy; **not** part of the published Docs Protocol runtime.
+- [Optional tools and search benchmark plan](development/docs-optional-capabilities-pilot-2026-11-29.md): approved owner scope for a manual search experiment; no default models or background scans.
+
 ## Active bounded delivery
 
 - [Docs delivery and context-link correctness](development/docs-context-link-correctness-plan.md): independently reviewed plan for a bounded public SDK link correction; implementation, qualification and npm delivery evidence tracked in PR #497.

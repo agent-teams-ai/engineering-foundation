@@ -13,7 +13,7 @@ export function htmlAnchorIds(source: string): readonly string[] {
     if (
       "tagName" in node &&
       node.tagName === "a" &&
-      node.namespaceURI === "http://www.w3.org/1999/xhtml"
+      node.namespaceURI.toString() === "http://www.w3.org/1999/xhtml"
     ) {
       for (const attribute of node.attrs) {
         if ((attribute.name === "id" || attribute.name === "name") && attribute.value.length > 0) {

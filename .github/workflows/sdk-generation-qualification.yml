@@ -140,7 +140,7 @@ jobs:
           node --input-type=module -e 'import assert from "node:assert/strict"; import { compareGeneratedSdkDirectories } from "./packages/engineering-foundation/dist/sdk-generation.js"; const [expectedRoot, regeneratedRoot] = process.argv.slice(1); const result = await compareGeneratedSdkDirectories({expectedRoot, regeneratedRoot}); assert.deepEqual([result.missingPaths,result.unexpectedPaths,result.changedPaths],[[],[],[]]); assert.equal(result.generationDrift.expectedGeneratedOutputDigest,result.generationDrift.observedGeneratedOutputDigest);' "$expected" "$observed"
           test -f "$expected/arithmeticpm.py"
           python3 -m venv "$installed"
-          site="$($installed/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          site="$("$installed/bin/python" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
           cp "$expected/arithmeticpm.py" "$site/"
           if "$installed/bin/python" -I -B -c 'import arithmeticpm; arithmeticpm.add(2, 4)'; then
             printf 'Missing native library was incorrectly accepted.\n' >&2

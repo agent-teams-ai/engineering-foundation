@@ -1,6 +1,6 @@
 # Optional documentation capabilities — plan-first pilot (2026-11-29)
 
-Status: P5 consumer-owned optional companion and P6 Linux/macOS implementation are present in PR #504, but exact-head native qualification and independent review remain pending. Unicode/space source-path integration is not qualified because the existing canonical Docs Protocol v1 path contract rejects those paths; the P6 no-core-change constraint keeps that work outside this PR. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Current base `9d4707635b313dac9806b5fb195f048893c6ee5a`.
+Status: P5 consumer-owned optional companion and P6 Linux/macOS hybrid implementation plus Windows fast-only fallback are implemented in PR #504. The latest completed exact-head qualification on `348a4baa817303dc17cc9d5a380fc7aba4135e4c` (base `366105a55267a0bc0debec1192f4a70119200910`) passed Full CI 35/35, installed companion E2E 5/5, 76-question benchmark 5/5, refresh lifecycle 3/3 engines (16/16 stage assertions each), Doc Detective 2/2, CodeQL, PR Feedback and commit-author identity. This documentation-only status correction requires exact-head requalification; do not transfer prior results to the new commit. Independent human review remains pending. Unicode/space source-path integration is not qualified because the existing canonical Docs Protocol v1 path contract rejects those paths; the P6 no-core-change constraint keeps that work outside this PR. Owner: Engineering Foundation / portable Docs Protocol, with consumer-owned execution policy. Current base `366105a55267a0bc0debec1192f4a70119200910`.
 
 ## Outcome
 
@@ -344,15 +344,4 @@ The companion's own catalog decoder, filesystem projection and deterministic pol
 
 ### P6 final lifecycle coverage
 
-The first three-platform installed lifecycle and full native CI passed on
-`fe9c571d289dd766c8998a66af411dd834f822d0` (runs 46334876725 and
-46338680876). A bounded lifecycle and path-policy extension exercises adding a document after
-refresh, renaming an indexed document, verifying stale fallback before refresh
-and checking both the new canonical result and old projection removal after
-refresh. The Windows fast-only installed consumer is an explicit fourth lane,
-with no QMD/model installation and a negative refresh test. Each lane publishes
-its own named artifact. Policy tests also cover UTF-8 byte and segment bounds,
-invalid portable names, macOS NFC/NFD collision refusal and POSIX symlinks.
-The setup guide describes the actual SQLite
-library-path configuration on macOS. No public contract or package version
-changes; final-head gates and independent review remain mandatory.
+The latest completed exact-head qualification on `348a4baa817303dc17cc9d5a380fc7aba4135e4c` passed: Full CI [46650015471](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46650015471) 35/35; installed companion E2E [46650032143](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46650032143) 5/5 across Linux x64, macOS ARM64, macOS Intel and Windows fast-only; 76-question benchmark [46650068185](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46650068185) 5/5; refresh lifecycle [46668334112](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46668334112) 5/5 with QMD, GrepAI and Local RAG each passing all 16 stage assertions; Doc Detective [46650051704](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46650051704) 2/2; CodeQL, PR Feedback and canonical commit-author identity all passed. The seven old CodeQL review threads are resolved and outdated. This status-only document correction is followed by exact-head requalification. Independent human review remains pending. Policy tests cover UTF-8 byte and segment bounds, invalid portable names, macOS NFC/NFD collision refusal and POSIX symlinks. The setup guide describes the actual SQLite library-path configuration on macOS. No public contract or package version changes; final-head gates and independent review remain mandatory.

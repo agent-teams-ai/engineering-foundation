@@ -40,12 +40,22 @@ async function requireReadableQualityFile(
   }
 }
 
+async function completeGateMappings<T>(admitted: readonly Promise<T>[]): Promise<T[]> {
+  try {
+    return await Promise.all(admitted);
+  } catch (error) {
+    // The invocation still owns sibling reads after the first mapping rejects.
+    await Promise.allSettled(admitted);
+    throw error;
+  }
+}
+
 export async function readNativeGateMappings(
   input: QualityGateMappingInput,
   boundaries: readonly { readonly id: string }[],
   sources: QualityCoverageObservation["sources"],
 ) {
-  return Promise.all(
+  return completeGateMappings(
     (input.profile.nativeChecks ?? []).map(async (mapping) => {
       if (!boundaries.some(({ id }) => id === mapping.boundaryId)) {
         invalidQualityInput(`Native gate names an unknown source boundary: ${mapping.boundaryId}.`);
@@ -85,7 +95,7 @@ export async function readAssetGateMappings(
   input: QualityGateMappingInput,
   sources: QualityCoverageObservation["sources"],
 ) {
-  return Promise.all(
+  return completeGateMappings(
     (input.profile.assets ?? []).map(async (mapping) => {
       const source = sources.find(({ path }) => path === mapping.path);
       if (

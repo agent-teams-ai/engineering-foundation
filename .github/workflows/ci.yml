@@ -634,6 +634,7 @@ jobs:
           name: test-timing-${{ github.sha }}-windows-test-a
           path: |
             ${{ runner.temp }}/test-timing/windows-test-a
+            ${{ runner.temp }}/agent-workflow-configuration-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
           if-no-files-found: warn

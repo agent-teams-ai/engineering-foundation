@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
@@ -369,6 +370,31 @@ capabilities:
         ],
         { cwd: root, encoding: "utf8", env: environment },
       );
+      if (result.status !== 0) {
+        try {
+          const stdout = result.stdout ?? "";
+          const stderr = result.stderr ?? "";
+          await writeFile(
+            join(
+              tmpdir(),
+              `agent-workflow-configuration-${basename(parent)}-${profile}-failure.json`,
+            ),
+            JSON.stringify({
+              schemaVersion: 1,
+              profile,
+              status: result.status,
+              signal: result.signal,
+              stdout: stdout.slice(0, 4096),
+              stderr: stderr.slice(0, 4096),
+              stdoutLength: stdout.length,
+              stderrLength: stderr.length,
+            }),
+            { flag: "wx", mode: 0o600 },
+          );
+        } catch {
+          // Diagnostic retention must not replace the original status assertion.
+        }
+      }
       assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
     }
     const records = (await readFile(observation, "utf8"))

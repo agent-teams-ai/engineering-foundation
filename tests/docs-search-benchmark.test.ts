@@ -271,6 +271,7 @@ void test("companion accepts only current contained canonical documents", () => 
     /Unsafe/u,
   );
   assert.throws(() => queryText("hello\nvec: injected"), /control/u);
+  assert.throws(() => queryText("hello\u0085vec: injected"), /control/u);
 });
 
 void test("companion detects content changes with the same mtime and rejects foreign hits", () => {

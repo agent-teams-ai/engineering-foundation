@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { access, lstat, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { parsePnpmWorkspaceAuthority } from "./runtime-policy.mts";
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
@@ -22,9 +22,11 @@ function within(root: string, path: string): boolean {
 }
 
 async function admittedFile(path: string, root: string): Promise<string> {
-  const physical = await realpath(path);
+  // Native realpath may choose another name for a hardlinked file, such as a
+  // pnpm store entry. Resolve ancestry and retain the regular installed leaf's scope.
+  const physical = join(await realpath(dirname(path)), basename(path));
   const contained = within(root, physical);
-  const observed = contained ? await stat(physical) : undefined;
+  const observed = contained ? await lstat(physical) : undefined;
   if (!contained || !observed?.isFile()) {
     throw new Error(
       "Repository TypeScript file escapes its installed package or is not regular. " +
@@ -41,6 +43,7 @@ async function admittedFile(path: string, root: string): Promise<string> {
                   mode: observed.mode,
                   isFile: observed.isFile(),
                   isDirectory: observed.isDirectory(),
+                  isSymbolicLink: observed.isSymbolicLink(),
                 },
         }),
     );
@@ -184,8 +187,10 @@ export async function admitRepositoryTypeScript(root: string): Promise<{
     );
   }
   if (
-    (await realpath(createRequire(resolver).resolve(`${nativeName}/package.json`))) !==
-    nativeManifest
+    (await admittedFile(
+      createRequire(resolver).resolve(`${nativeName}/package.json`),
+      installation,
+    )) !== nativeManifest
   ) {
     throw new Error("Repository TypeScript native metadata resolution differs from its owner.");
   }

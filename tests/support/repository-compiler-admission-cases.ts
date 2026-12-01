@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  cp,
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -65,6 +76,8 @@ async function copyInstalledWrapper(destination: string): Promise<void> {
     await cp(join(repositoryRoot, "node_modules/typescript", path), join(destination, path));
   }
 }
+
+type CompilerFixture = Awaited<ReturnType<typeof compilerFixture>>;
 
 function registerCompilerMetadataTests(): void {
   void test("compiler admission reads wrapper and native metadata without executing candidate code", async (context) => {
@@ -231,7 +244,118 @@ function registerCompilerLayoutTests(): void {
         await cp(selected, aliased);
         await rm(selected);
         await symlink(aliased, selected, "file");
+        await assert.rejects(admitRepositoryTypeScript(fixture.root), /is not regular/u);
+        await assert.rejects(readFile(fixture.marker), { code: "ENOENT" });
+      });
+    }
+  });
+}
+
+function registerCompilerLinkTests(): void {
+  void test("compiler admission preserves hardlinked pnpm wrapper scope and its selected native package", async (context) => {
+    const fixture = await compilerFixture(context);
+    const virtualStore = join(fixture.root, "node_modules/.pnpm");
+    const wrapper = join(virtualStore, `typescript@${compilerVersion}`, "node_modules/typescript");
+    const native = join(
+      virtualStore,
+      `${nativeName.replace("/", "+")}@${compilerVersion}`,
+      "node_modules",
+      nativeName,
+    );
+    for (const owner of [wrapper, native]) {
+      await mkdir(dirname(owner), { recursive: true });
+    }
+    await rename(fixture.wrapper, wrapper);
+    await rename(fixture.native, native);
+    await symlink(wrapper, fixture.wrapper, "junction");
+    const issuerNative = join(dirname(wrapper), nativeName);
+    await mkdir(dirname(issuerNative), { recursive: true });
+    await symlink(native, issuerNative, "junction");
+    // The physical wrapper issuer must select its own dependency before this one.
+    await json(join(fixture.native, "package.json"), {
+      ...fixture.nativeMetadata,
+      version: "6.0.0",
+    });
+    const contentStore = join(fixture.root, "content-store");
+    await mkdir(contentStore);
+    const files = [
+      ...["package.json", "bin/tsc", "lib/tsc.js", "lib/getExePath.js"].map((path) =>
+        join(wrapper, path),
+      ),
+      join(native, "package.json"),
+      join(native, "lib", process.platform === "win32" ? "tsc.exe" : "tsc"),
+    ];
+    for (const [index, path] of files.entries()) {
+      const stored = join(contentStore, String(index));
+      await rename(path, stored);
+      await link(stored, path);
+    }
+    const admitted = await admitRepositoryTypeScript(fixture.root);
+    assert.equal(admitted.version, compilerVersion);
+    assert.equal(admitted.entry, join(await realpath(wrapper), "bin/tsc"));
+    await assert.rejects(readFile(fixture.marker), { code: "ENOENT" });
+  });
+
+  void test("compiler admission rejects outward wrapper and native leaf aliases", async (context) => {
+    const cases: readonly [string, (fixture: CompilerFixture) => string][] = [
+      ["wrapper manifest", (f) => join(f.wrapper, "package.json")],
+      ["wrapper entry", (f) => join(f.wrapper, "bin/tsc")],
+      ["wrapper driver", (f) => join(f.wrapper, "lib/tsc.js")],
+      ["wrapper resolver", (f) => join(f.wrapper, "lib/getExePath.js")],
+      ["native manifest", (f) => join(f.native, "package.json")],
+      ["native executable", (f) => f.executable],
+    ];
+    for (const [name, select] of cases) {
+      await context.test(name, async (item) => {
+        const fixture = await compilerFixture(item);
+        const selected = select(fixture);
+        const outside = join(fixture.root, "outside-leaf");
+        await rename(selected, outside);
+        await symlink(outside, selected, "file");
+        await assert.rejects(admitRepositoryTypeScript(fixture.root), /is not regular/u);
+        await assert.rejects(readFile(fixture.marker), { code: "ENOENT" });
+      });
+    }
+  });
+
+  void test("compiler admission rejects wrapper ancestor aliases within the wrapper", async (context) => {
+    for (const directory of ["bin", "lib"]) {
+      await context.test(directory, async (item) => {
+        const fixture = await compilerFixture(item);
+        const selected = join(fixture.wrapper, directory);
+        const aliased = join(fixture.wrapper, "different-scope", directory);
+        await mkdir(dirname(aliased), { recursive: true });
+        await rename(selected, aliased);
+        await symlink(aliased, selected, "junction");
         await assert.rejects(admitRepositoryTypeScript(fixture.root), /wrapper file aliases/u);
+        await assert.rejects(readFile(fixture.marker), { code: "ENOENT" });
+      });
+    }
+  });
+
+  void test("compiler admission rejects parent directories outside the owning boundary", async (context) => {
+    const cases: readonly [
+      string,
+      (fixture: CompilerFixture) => string,
+      "installation" | "package",
+    ][] = [
+      ["wrapper package", (f) => f.wrapper, "installation"],
+      ["native package", (f) => f.native, "installation"],
+      ["wrapper bin", (f) => join(f.wrapper, "bin"), "package"],
+      ["wrapper lib", (f) => join(f.wrapper, "lib"), "package"],
+      ["native lib", (f) => join(f.native, "lib"), "package"],
+    ];
+    for (const [name, select, boundary] of cases) {
+      await context.test(name, async (item) => {
+        const fixture = await compilerFixture(item);
+        const selected = select(fixture);
+        const outside = join(
+          boundary === "installation" ? fixture.root : join(fixture.root, "node_modules"),
+          "foreign-parent",
+        );
+        await rename(selected, outside);
+        await symlink(outside, selected, "junction");
+        await assert.rejects(admitRepositoryTypeScript(fixture.root), /escapes/u);
         await assert.rejects(readFile(fixture.marker), { code: "ENOENT" });
       });
     }
@@ -346,5 +470,6 @@ function registerCompilerLaunchTests(): void {
 export function registerRepositoryCompilerAdmissionTests(): void {
   registerCompilerMetadataTests();
   registerCompilerLayoutTests();
+  registerCompilerLinkTests();
   registerCompilerLaunchTests();
 }

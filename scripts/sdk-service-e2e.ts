@@ -88,6 +88,7 @@ async function prepareTypeScriptConsumer(archive: string): Promise<string> {
         target: "ES2024",
         module: "NodeNext",
         moduleResolution: "NodeNext",
+        types: ["node"],
         outDir: "dist",
       },
       include: ["consumer.ts"],
@@ -108,7 +109,9 @@ try {
   await runCommand(process.execPath, ["dist/consumer.js", goConsumer], consumer, {
     timeoutMs: 240_000,
   });
-  process.stdout.write("Documented installed TypeScript and Go SDK service consumers passed.\n");
+  process.stdout.write(
+    "Documented installed TypeScript and external Go SDK service consumers passed.\n",
+  );
 } finally {
   await rm(root, { recursive: true, force: true });
 }

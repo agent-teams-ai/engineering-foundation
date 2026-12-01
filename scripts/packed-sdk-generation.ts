@@ -7,15 +7,49 @@ import { sdkDocumentedExample } from "./sdk-documented-example.ts";
 function reportsDrift(error: unknown): boolean {
   return (
     error instanceof Error &&
+    error.cause === undefined &&
+    "code" in error &&
+    error.code === 1 &&
+    "killed" in error &&
+    error.killed === false &&
+    "signal" in error &&
+    error.signal === null &&
+    "timedOut" in error &&
+    error.timedOut === false &&
+    "terminationConfirmed" in error &&
+    error.terminationConfirmed === true &&
     "stderr" in error &&
     typeof error.stderr === "string" &&
     error.stderr.includes("Generated SDK drift:")
   );
 }
 
+function rejectOperationalFailures(): void {
+  const ordinary = {
+    code: 1,
+    signal: null,
+    killed: false,
+    timedOut: false,
+    terminationConfirmed: true,
+    stderr: "Generated SDK drift:",
+  };
+  for (const operationalFailure of [
+    { timedOut: true },
+    { terminationConfirmed: false },
+    { signal: "SIGKILL" },
+    { code: 0 },
+    { killed: true },
+    { cause: new Error("capture failed") },
+  ]) {
+    const error = Object.assign(new Error("operational failure"), ordinary, operationalFailure);
+    assert.equal(reportsDrift(error), false, "Operational failure cannot qualify a drift refusal.");
+  }
+}
+
 export async function assertGeneratedSdkPublicApi(fixture: {
   readonly consumerRoot: string;
 }): Promise<void> {
+  rejectOperationalFailures();
   const root = await mkdtemp(join(fixture.consumerRoot, "sdk-documented-"));
   try {
     const source = join(root, "check-generated.ts");
@@ -30,6 +64,7 @@ export async function assertGeneratedSdkPublicApi(fixture: {
           target: "ES2024",
           module: "NodeNext",
           moduleResolution: "NodeNext",
+          types: ["node"],
           outDir: "dist",
         },
         include: ["check-generated.ts"],

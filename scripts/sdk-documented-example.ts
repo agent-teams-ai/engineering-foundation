@@ -1,15 +1,23 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+const languages = {
+  "check-generated": "ts",
+  "service-consumer": "ts",
+  "library-manifest": "json",
+  "library-project": "json",
+  "library-implementation": "ts",
+  "library-consumer-manifest": "json",
+  "library-consumer": "ts",
+} as const;
+
 /** Read one deliberately selected code example; never execute arbitrary Markdown. */
-export async function sdkDocumentedExample(
-  id: "check-generated" | "service-consumer",
-): Promise<string> {
+export async function sdkDocumentedExample(id: keyof typeof languages): Promise<string> {
   const source = await readFile(
     new URL("../docs/reference/universal-sdk.md", import.meta.url),
     "utf8",
   );
-  const start = `<!-- sdk-example:${id} -->\n\n\`\`\`ts\n`;
+  const start = `<!-- sdk-example:${id} -->\n\n\`\`\`${languages[id]}\n`;
   const end = `\n\`\`\`\n\n<!-- /sdk-example:${id} -->`;
   const parts = source.split(start);
   assert.equal(parts.length, 2, `Expected one ${id} example in the authoring guide.`);

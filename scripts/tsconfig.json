@@ -53,6 +53,7 @@
     "release-candidate-*.ts",
     "packed-release-checks.ts",
     "packed-sdk-generation.ts",
+    "packed-sdk-library.ts",
     "sdk-documented-example.ts",
     "sdk-service-e2e.ts",
     "pack-quality-assets.ts",

@@ -36,6 +36,7 @@
     "scripts/sdk-service-e2e.ts",
     "scripts/sdk-documented-example.ts",
     "scripts/packed-sdk-generation.ts",
+    "scripts/packed-sdk-library.ts",
     "tests/generated-sdk-observation-cases.ts",
     "scripts/public-docs-documented-e2e.ts",
     "scripts/pack-quality-assets.ts",

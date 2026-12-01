@@ -76,6 +76,158 @@ owns Foundation configuration, and the existing
 [public API compatibility route](../architecture/public-api-compatibility.md)
 owns release baselines. Do not create a second API checker or auto-accept a baseline.
 
+### Build and consume one small library
+
+This runnable example has two sibling directories, `sdk` and `consumer`. It is
+a pure, same-release library: the exported result type and implementation share
+one package. An independently versioned contract needs its own package instead.
+Use Node 26.12.1 and pnpm 11.20.0 for the qualified example.
+
+Save this as `sdk/package.json`:
+
+<!-- sdk-example:library-manifest -->
+
+```json
+{
+  "name": "@example/label-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": ["dist"],
+  "sideEffects": false,
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "sdk:pack": "pnpm build && pnpm pack",
+    "sdk:check": "pnpm sdk:pack && pnpm --dir ../consumer install --ignore-scripts --no-frozen-lockfile && pnpm --dir ../consumer check"
+  },
+  "devDependencies": {
+    "@agent-teams/engineering-foundation": "4.2.1",
+    "typescript": "7.0.2"
+  }
+}
+```
+
+<!-- /sdk-example:library-manifest -->
+
+Save this as `sdk/tsconfig.json`. The empty `types` list keeps this pure library
+independent of Node and browser ambient types.
+
+<!-- sdk-example:library-project -->
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": false,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": [],
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"]
+}
+```
+
+<!-- /sdk-example:library-project -->
+
+Create `sdk/src/index.ts`. Its refusal is an explicit result that a consumer can
+handle without knowing the implementation.
+
+<!-- sdk-example:library-implementation -->
+
+```ts
+export type LabelResult =
+  | { readonly kind: "accepted"; readonly value: string }
+  | { readonly kind: "refused"; readonly code: "label.empty" | "label.too-long" };
+
+export function createLabel(input: string): LabelResult {
+  const value = input.trim();
+  if (value.length === 0) {
+    return { kind: "refused", code: "label.empty" };
+  }
+  if (value.length > 32) {
+    return { kind: "refused", code: "label.too-long" };
+  }
+  return { kind: "accepted", value };
+}
+```
+
+<!-- /sdk-example:library-implementation -->
+
+Save this as `consumer/package.json`. The consumer installs the real archive;
+it has no Foundation dependency. Its Node test tooling selects Node types
+explicitly when invoking TypeScript 7.
+
+<!-- sdk-example:library-consumer-manifest -->
+
+```json
+{
+  "name": "label-sdk-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --strict --skipLibCheck false --target ES2024 --module NodeNext --moduleResolution NodeNext --types node --outDir dist consumer.ts && node dist/consumer.js"
+  },
+  "dependencies": {
+    "@example/label-sdk": "file:../sdk/example-label-sdk-0.0.0.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "typescript": "7.0.2"
+  }
+}
+```
+
+<!-- /sdk-example:library-consumer-manifest -->
+
+Save this as `consumer/consumer.ts`:
+
+<!-- sdk-example:library-consumer -->
+
+```ts
+import assert from "node:assert/strict";
+import { createLabel, type LabelResult } from "@example/label-sdk";
+
+const result: LabelResult = createLabel("  Example  ");
+assert.deepEqual(result, { kind: "accepted", value: "Example" });
+assert.deepEqual(createLabel("  "), { kind: "refused", code: "label.empty" });
+assert.deepEqual(createLabel("x".repeat(33)), { kind: "refused", code: "label.too-long" });
+const privatePath = "@example/label-sdk/dist/index.js";
+await assert.rejects(import(privatePath), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+const developmentTool = "@agent-teams/engineering-foundation";
+await assert.rejects(import(developmentTool), { code: "ERR_MODULE_NOT_FOUND" });
+process.stdout.write("Installed library success, typed refusal and runtime isolation passed.\n");
+```
+
+<!-- /sdk-example:library-consumer -->
+
+From the directory containing `sdk` and `consumer`, run:
+
+```sh
+pnpm --dir sdk install --ignore-scripts
+pnpm --dir sdk sdk:check
+```
+
+The check builds the library, packs it, installs that archive in the separate
+consumer, compiles its public import and executes the behavior above. The
+maintained E2E reads these exact five examples from this guide. It also removes
+the author's source/build directories and repeats the consumer against an
+unchanged frozen lock, so a checkout alias cannot satisfy the example.
+
+The example derives a fresh lock for its disposable archive installation. In a
+real SDK, keep the repository's accepted Foundation configuration and release
+baseline, freeze the native dependency graph in CI, and integrate this journey
+with the existing required checks. Replace the example's semantics with the
+actual success/refusal contract; resource-owning adapters also need their real
+cleanup and cancellation cases.
+
 ## Service: generate, check, then call the real endpoint
 
 Keep one service-owned contract. With an already selected Protobuf/Connect
@@ -95,8 +247,9 @@ generator or duplicated IDL. Keep generated-only leaves separate from authored
 facades, `go.mod` and other package files so a check cannot erase user code.
 
 Save this complete example as `tools/check-generated.ts`. Include it in the
-repository's strict TypeScript project. After native generation into a temporary
-directory, run `node tools/check-generated.ts <committed-generated-root> <fresh-generated-root>`.
+repository's strict TypeScript project, with installed `@types/node` and
+`compilerOptions.types: ["node"]` for this Node tool. After native generation into
+a temporary directory, run `node tools/check-generated.ts <committed-generated-root> <fresh-generated-root>`.
 Both arguments may be relative; the script resolves them to distinct absolute
 directories. It refuses empty or overlapping roots and reports changed paths.
 
@@ -284,7 +437,7 @@ capability; this guide does not activate a dormant profile.
 
 | Profile         | Existing qualification entry                                                            | Evidence boundary                                                                                                          |
 | --------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Library/tooling | Complete native package CI, including `packed consumer E2E` and `authority scaffolding` | Actual installed public package, documentation example strict compilation, API/exports/closure and native library scaffold |
+| Library/tooling | Complete native package CI, including `packed consumer E2E` and `authority scaffolding` | Documented ordinary library build/pack/isolated consumer, installed tooling example, API/exports/closure and native scaffold |
 | Service         | `SDK generation qualification` workflow, `native-sdk-generation` job                    | Pinned Identity TS/Go generation, drift rejection and external TS/Go loopback service consumers                            |
 | Native          | Same workflow, `native-rust-python-sdk` job                                             | Pinned native build, independent binding generations, isolated Python import and actual success/error calls                |
 

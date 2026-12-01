@@ -351,6 +351,11 @@ The bounded completion reuses Foundation 4.2.1 public APIs:
 - One Library / Service / Native guide, routed from AGENTS, README, documentation
   index and public API reference. Existing repository native commands own
   `sdk:check` and `sdk:pack`; only a generating profile has `sdk:generate`.
+- The Library walkthrough contains the complete package, implementation and
+  external consumer. Its literal examples are built and packed, then installed
+  and called outside the workspace. The consumer verifies typed refusal,
+  private-export rejection and development-tool isolation; it is repeated after
+  removing author source/build paths and freezing its accepted install lock.
 - The actual documented read-only generation checker is extracted from a fixed
   reviewed code block, strictly compiled against the installed public archive,
   and executed with matching, changed, missing and unexpected output. Accepted
@@ -371,6 +376,18 @@ required strict CI project, and the complete current-head/base native CI remains
 required. Additional language support needs its own real artifact, native
 compiler and behavior evidence; adding a generator name is insufficient.
 
-Execution state: implementation candidate; final-head CI, native workflow and
-independent review must be recorded before claiming this completion qualified.
-Historical section 8 results remain bound to their historical source.
+Execution state: the documented observation example passed from a fresh project
+using public Foundation 4.2.1, Node 26.12.1, pnpm 11.20.0 and strict TypeScript
+7.0.2. The literal Library walkthrough also passed build, pack, independent
+installation, behavior/isolation assertions and its frozen rerun after removing
+author source/build paths. The observation check included matching, changed,
+missing and extra files and refuses runner timeouts, killed processes, signals,
+unconfirmed cleanup and host-side causes.
+The initial native workflow at `0f794f7583497ae209ddbda1b0caab44fa571bc1`
+[passed isolated Rust/Python calls](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46732272618).
+Its service fixture exposed a missing explicit Node-types setting in the strict
+standalone compiler configuration; that setting is now present in both standalone
+TypeScript fixtures. These results do not qualify a later source revision.
+Final-head full CI, native workflow and independent review remain required and
+are recorded on the implementation PR. Historical section 8 results remain bound
+to their historical source.

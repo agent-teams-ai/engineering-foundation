@@ -242,6 +242,7 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
+    assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.foundationVersion, fixture.packedManifest.version);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);
@@ -253,7 +254,6 @@ export async function preparePackedNativePublicApiBaseline(
       archiveInventoryCompletenessVerified: false,
       buildExecutionVerified: false,
     });
-    assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.observations.length, 4);
     assert.deepEqual(
       parsed.comparisons.map((comparison) => [

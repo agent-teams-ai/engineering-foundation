@@ -1,8 +1,9 @@
 # Stable documentation references
 
-Status: source implementation and qualification in progress. This guide owns the
-authoring convention and explicitly invoked EF operator procedure. Publication
-and adoption by other repositories remain separate. See the
+Status: source implementation in [delivery PR #513](https://github.com/agent-teams-ai/engineering-foundation/pull/513).
+This guide owns the authoring convention and explicitly invoked EF operator
+procedure. The PR records exact-head qualification and merge evidence.
+Publication and adoption by other repositories remain separate. See the
 [delivery plan](../development/stable-documentation-references-plan.md).
 
 <a name="reference-contract"></a>

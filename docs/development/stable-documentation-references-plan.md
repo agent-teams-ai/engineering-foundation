@@ -1,7 +1,8 @@
 # Stable documentation references delivery plan
 
-Status: source implemented; focused qualification passed on restored source.
-Final independent review, complete hosted qualification and merge pending.
+Status: source implementation complete. [Delivery PR #513](https://github.com/agent-teams-ai/engineering-foundation/pull/513)
+records current-head independent review, complete hosted qualification and merge
+evidence. Historical observations below retain their original scope.
 Baseline: `964366fcf10fafc8e3c15d24b1d24bf6693b8b1f`.
 Owner: Engineering Foundation / Document Authoring observation.
 
@@ -170,8 +171,8 @@ same document-origin executable qualification.
   200 times, parse5 took 284.6 ms and HAST 666.5 ms; isolated minified bundles
   were 173,130 bytes/20 inputs and 212,719 bytes/65 inputs respectively. These
   are bounded spike measurements, not package-size or general timing promises.
-- Final current-head independent review, complete hosted qualification and
-  merge: pending.
+- Current-head independent review, complete hosted qualification and merge
+  evidence: [delivery PR #513](https://github.com/agent-teams-ai/engineering-foundation/pull/513).
 - Round 3, independent post-spike design review: retain public resolver plus
   explicit anchor membership, scan admitted whole URLs only, copy observed
   target bytes into private temporary files, and distinguish unique scanner URLs
@@ -204,3 +205,18 @@ same document-origin executable qualification.
   Removed that duplicate policy: all non-required references are out of scope.
   Mixed local/required and local-only controls pass; existing local-reference
   governance and required cross-repository containment remain authoritative.
+- Full typed lint exposed parse5's namespace enum/string comparison. Normalize
+  that enum to a primitive string before the same exact URI comparison; no
+  suppression or broader anchor acceptance. The owning build, strict tooling,
+  scoped typed lint and 19 public tests on each Node version passed afterward.
+  The independent architecture and documentation-contract reviewer approved
+  implementation head `9d2887dc210641724bfedc509bd4213038808235` without remaining
+  findings. The final evidence-only documentation delta is reviewed in the PR.
+- At that head, all 30 real Lychee scenarios and the bounded actual EF-guide
+  reference to central source `1a692c151d11fb9b917513a3a6875fdec6fc9ed3`
+  passed: one required section checked, zero violations and zero unverified.
+  Fast and workflow-security gates passed. The full local changed-check run
+  passed typed lint and typechecking but lost its execution session at the
+  Foundation gate; it is not counted as successful complete qualification.
+  The PR owns the required final-head/base hosted native, coverage and packed
+  consumer evidence; no incomplete local run substitutes for those gates.

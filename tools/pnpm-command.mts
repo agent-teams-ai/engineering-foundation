@@ -19,6 +19,24 @@ function isReadOnlyPack(args: readonly string[]): boolean {
   );
 }
 
+function isPinnedInstall(args: readonly string[]): boolean {
+  if (
+    args[0] !== "install" ||
+    (args[1] !== "--frozen-lockfile" && args[1] !== "--lockfile-only") ||
+    args[2] !== "--ignore-scripts" ||
+    args[3] !== "--engine-strict"
+  ) {
+    return false;
+  }
+  return (
+    args.length === 4 ||
+    (process.platform === "win32" &&
+      args.length === 5 &&
+      args[1] === "--frozen-lockfile" &&
+      args[4] === "--package-import-method=copy")
+  );
+}
+
 function matchesArguments(args: readonly string[]): boolean {
   if (isReadOnlyPack(args)) {
     return true;
@@ -39,13 +57,7 @@ function matchesArguments(args: readonly string[]): boolean {
   ) {
     return true;
   }
-  if (
-    args.length === 4 &&
-    args[0] === "install" &&
-    (args[1] === "--frozen-lockfile" || args[1] === "--lockfile-only") &&
-    args[2] === "--ignore-scripts" &&
-    args[3] === "--engine-strict"
-  ) {
+  if (isPinnedInstall(args)) {
     return true;
   }
   return allowedArguments.some(

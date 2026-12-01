@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
@@ -258,6 +258,15 @@ async function minimalSource(root) {
   );
 }
 
+async function windowsBunTemporaryEnvironment(context) {
+  if (process.platform !== "win32") {
+    return {};
+  }
+  const owned = await mkdtemp(join(homedir(), "changed-bun-temporary-"));
+  context.after(() => rm(owned, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 }));
+  return { TEMP: owned, TMP: owned };
+}
+
 async function assertChangedWorkflowInvocation(parent, profile, result) {
   try {
     assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
@@ -289,7 +298,7 @@ async function assertChangedWorkflowInvocation(parent, profile, result) {
   }
 }
 
-test("actual changed workflow follows Bun source and recorded pnpm Node projection policies", async () => {
+test("actual changed workflow follows Bun source and recorded pnpm Node projection policies", async (context) => {
   const parent = await ownedTemporaryRoot("changed-profile-managers-");
   const sourceRoot = join(parent, "source");
   const targetRoot = join(sourceRoot, ".worker-tmp/profiles/node");
@@ -300,6 +309,7 @@ test("actual changed workflow follows Bun source and recorded pnpm Node projecti
   assert.ok(pnpmEntrypoint);
   assert.ok(tools.bun);
   try {
+    const bunTemporaryEnvironment = await windowsBunTemporaryEnvironment(context);
     await minimalSource(sourceRoot);
     const workflowPath = "architecture/foundation/repository-agent-workflow.yaml";
     await writeFile(
@@ -377,6 +387,7 @@ capabilities:
         Object.entries({
           ...process.env,
           ...authority.environment,
+          ...(profile === "bun" ? bunTemporaryEnvironment : {}),
           GIT_WORK_TREE: root,
           AGENT_TEAMS_FOUNDATION_RUNTIME_PROFILE: profile,
           AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: tools.node,

@@ -70,7 +70,14 @@ const scripts = {
 
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "TEST-quality-assets-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.after(() =>
+    rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: process.platform === "win32" ? 50 : 0,
+      retryDelay: 100,
+    }),
+  );
   await copyInstalledToolchainPresets(root);
   const put = async (path: string, bytes: string) => {
     await mkdir(dirname(join(root, path)), { recursive: true });

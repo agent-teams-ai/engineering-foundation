@@ -620,6 +620,25 @@ jobs:
             throw "RUNNER_TEMP must be set"
           }
           Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value @("TEMP=$env:RUNNER_TEMP", "TMP=$env:RUNNER_TEMP")
+      - name: Verify Bun Git-index temporary volume
+        shell: pwsh
+        run: |
+          $fixtureParent = & node -p "require('node:os').homedir()"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($fixtureParent)) {
+            throw "The pinned Node runtime must resolve the Bun fixture parent"
+          }
+          $volumes = foreach ($path in @($fixtureParent, $env:RUNNER_TEMP)) {
+            $volume = Get-Volume -FilePath $path -ErrorAction Stop
+            [pscustomobject]@{
+              path = $path
+              fileSystem = $volume.FileSystem
+              driveLetter = [string]$volume.DriveLetter
+            }
+          }
+          $volumes | ConvertTo-Json -Compress
+          if ($volumes[0].fileSystem -ne "NTFS") {
+            throw "Bun 1.4.3 temporary-index qualification requires an NTFS fixture volume"
+          }
       - run: bun tools/dev.mts install
       - run: bun tools/dev.mts build
       # Windows partitions retain the complete canonical inventory in five isolated
@@ -791,6 +810,25 @@ jobs:
             throw "RUNNER_TEMP must be set"
           }
           Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value @("TEMP=$env:RUNNER_TEMP", "TMP=$env:RUNNER_TEMP")
+      - name: Verify Bun lockfile fixture volume
+        shell: pwsh
+        run: |
+          $fixtureParent = & node -p "require('node:os').homedir()"
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($fixtureParent)) {
+            throw "The pinned Node runtime must resolve the Bun fixture parent"
+          }
+          $volumes = foreach ($path in @($fixtureParent, $env:RUNNER_TEMP)) {
+            $volume = Get-Volume -FilePath $path -ErrorAction Stop
+            [pscustomobject]@{
+              path = $path
+              fileSystem = $volume.FileSystem
+              driveLetter = [string]$volume.DriveLetter
+            }
+          }
+          $volumes | ConvertTo-Json -Compress
+          if ($volumes[0].fileSystem -ne "NTFS") {
+            throw "Bun 1.4.3 lockfile qualification requires an NTFS fixture volume"
+          }
       - run: bun tools/dev.mts install
       - run: bun tools/dev.mts build
       - run: node scripts/run-test-shard.mjs -- --windows-lane e --timing-output "$env:RUNNER_TEMP/test-timing/windows-test-e"

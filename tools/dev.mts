@@ -171,6 +171,19 @@ function executionRoot(profile: Profile, sourceSha: string): string {
   );
 }
 
+function installationArguments(profile: Profile): string[] {
+  const args =
+    profile === "bun"
+      ? ["install", "--frozen-lockfile", "--ignore-scripts", "--linker=isolated"]
+      : ["install", "--frozen-lockfile", "--ignore-scripts", "--engine-strict"];
+  if (profile === "node" && process.platform === "win32") {
+    // Windows native realpath can select a hardlink's external store path.
+    // Materialize files in the fresh profile for unchanged owner admission.
+    args.push("--package-import-method=copy");
+  }
+  return args;
+}
+
 async function install(profile: Profile): Promise<number> {
   const sourceSha =
     process.env["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"] ??
@@ -217,10 +230,7 @@ async function install(profile: Profile): Promise<number> {
     });
   }
   const tools = await executable(profile);
-  const managerArgs =
-    profile === "bun"
-      ? ["install", "--frozen-lockfile", "--ignore-scripts", "--linker=isolated"]
-      : ["install", "--frozen-lockfile", "--ignore-scripts", "--engine-strict"];
+  const managerArgs = installationArguments(profile);
   const command =
     profile === "bun"
       ? (tools.bun ??

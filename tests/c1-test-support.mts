@@ -24,6 +24,12 @@ import type { CoverageCheck } from "../packages/engineering-foundation/dist/capa
 
 export const testRunnerIdentity = `node-test/${process.versions.node}`;
 export const custodyFiles = { read: readContainedRegularFile };
+const fixtureRemovalOptions = {
+  recursive: true,
+  force: true,
+  maxRetries: process.platform === "win32" ? 50 : 0,
+  retryDelay: 100,
+};
 export const sha = (bytes: string | Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
 const failedCommands = new AsyncLocalStorage<Error[]>();
@@ -643,7 +649,7 @@ process.exitCode=failed?1:0;\n`,
   }
   abaPhase?.("cleanup-start");
   try {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, fixtureRemovalOptions);
   } catch (cleanup) {
     if (phaseFailure !== undefined) {
       throw new AggregateError(

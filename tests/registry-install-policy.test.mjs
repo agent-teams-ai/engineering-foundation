@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -355,7 +355,8 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
     "string",
     "Real install fixtures require an admitted physical Bun executable.",
   );
-  const root = await mkdtemp(join(tmpdir(), "foundation-bun-strict-"));
+  const fixtureParent = process.platform === "win32" ? homedir() : tmpdir();
+  const root = await mkdtemp(join(fixtureParent, "foundation-bun-strict-"));
   try {
     const engineRoot = join(root, "engine");
     await mkdir(join(engineRoot, "packages", "engine-dep"), { recursive: true });
@@ -396,6 +397,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
             {
               schemaVersion: 1,
               phase: "engine-lockfile-install",
+              fixtureRoot: root,
               command: { executable: bun, arguments: lockfileArguments },
               status: engineLockfile.status,
               signal: engineLockfile.signal,

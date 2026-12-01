@@ -845,6 +845,10 @@ jobs:
           AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: ${{ steps.setup-pnpm.outputs.bin-dest }}/pnpm${{ runner.os == 'Windows' && '.exe' || '' }}
         run: node tools/dev.mts --profile node install
       - run: node tools/dev.mts --profile node build
+      - name: Qualify strict compilation in the installed Windows pnpm profile
+        if: ${{ matrix.group == 'integration' }}
+        run: node --test --test-name-pattern="^compiler admission accepts the actual installed compiler for successful and rejecting strict checks$" tests/repository-compiler-admission.test.ts
+        working-directory: .worker-tmp/profiles/node-${{ github.sha }}
       - run: node scripts/qualify-package-group.mts packed "$env:QUALIFICATION_GROUP"
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
         env:

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { captureFailure, runCommand } from "./pack-test-support.mjs";
 import type { PublicApiAuditReport } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api-audit-report.js";
@@ -60,6 +60,56 @@ async function failedJson(
   const stdout = result["stdout"];
   assert.ok(typeof stdout === "string");
   return JSON.parse(stdout) as unknown;
+}
+async function postFailureSchemaObservation(cli: string): Promise<string> {
+  const fixturePackageRoot = dirname(dirname(cli));
+  const observation: Record<string, unknown> = {
+    observation: "post-failure; not an atomic rejected-path snapshot",
+    cli,
+    fixturePackageRoot,
+  };
+  try {
+    observation["fixturePhysicalRoot"] = await realpath(fixturePackageRoot);
+    const readerModule = createRequire(cli).resolve(
+      "./features/configuration-input/adapters/outbound/filesystem/installed-packaged-schema-reader.js",
+    );
+    const readerPackageRoot = resolve(dirname(readerModule), "../../../../../..");
+    observation["readerModule"] = readerModule;
+    observation["readerPackageRoot"] = readerPackageRoot;
+    const readerPhysicalRoot = await realpath(readerPackageRoot);
+    observation["readerPhysicalRoot"] = readerPhysicalRoot;
+    observation["schemas"] = await Promise.all(
+      ["package-public-api-audit-request/v1", "package-public-api-audit-report/v1"].map(
+        async (schemaId) => {
+          const requestedPath = resolve(readerPackageRoot, `schemas/${schemaId}.schema.json`);
+          const candidate = resolve(readerPhysicalRoot, relative(readerPackageRoot, requestedPath));
+          try {
+            const physicalPath = await realpath(candidate);
+            const relativePath = relative(readerPhysicalRoot, physicalPath);
+            return {
+              schemaId,
+              requestedPath,
+              candidate,
+              physicalPath,
+              relativePath,
+              contained:
+                relativePath !== ".." &&
+                !relativePath.startsWith(`..${sep}`) &&
+                !isAbsolute(relativePath),
+            };
+          } catch (error) {
+            return { schemaId, requestedPath, candidate, error: String(error) };
+          }
+        },
+      ),
+    );
+  } catch (error) {
+    observation["error"] = String(error);
+  }
+  // Compare complete paths above; bound strings only in this diagnostic projection.
+  return JSON.stringify(observation, (_key, value: unknown) =>
+    typeof value === "string" && value.length > 512 ? value.slice(0, 511) + "…" : value,
+  );
 }
 async function nativeStandardLibraryPaths(root: string): Promise<ReadonlySet<string>> {
   const consumer = createRequire(join(root, "package.json"));
@@ -242,7 +292,11 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
-    assert.deepEqual(parsed.errors, []);
+    assert.deepEqual(
+      parsed.errors,
+      [],
+      parsed.errors.length === 0 ? undefined : await postFailureSchemaObservation(cli),
+    );
     assert.equal(parsed.foundationVersion, fixture.packedManifest.version);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);

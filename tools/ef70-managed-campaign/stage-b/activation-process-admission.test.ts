@@ -67,7 +67,7 @@ function fixture() {
     GITHUB_EVENT_NAME: "push",
     GITHUB_REPOSITORY: "agent-teams-ai/engineering-foundation",
     GITHUB_REPOSITORY_ID: "1316243988",
-    GITHUB_REF: "refs/heads/test/ef70-managed-campaign",
+    GITHUB_REF: "refs/heads/prep/ef70-controller-0101",
   };
   const helper: HelperIO = {
     platform: "linux",

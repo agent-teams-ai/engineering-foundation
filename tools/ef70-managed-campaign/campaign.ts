@@ -12,6 +12,7 @@ import {
 } from "./campaign-support.ts";
 import { captureInstallation, reconcileCold, runColdChains } from "./cold-chains.ts";
 import { runPreparedRefusals } from "./refusals.ts";
+import { readPreparedSuccessorInputs, successorHostPatch } from "./successor-selection.ts";
 
 const expectedManaged = [
   ".github/workflows/docs-protocol.yml",
@@ -21,14 +22,8 @@ const expectedManaged = [
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
 ];
-const hostPaths = [
-  ".github/workflows/ci.yml",
-  ".github/workflows/package-conformance.yml",
-  "AGENTS.md",
-  "tests/evidence-custody.test.mjs",
-  "tests/node-compatibility.test.mjs",
-  "tests/qualification/artifact/packed.qualification.ts",
-];
+const successorInputs = readPreparedSuccessorInputs();
+const hostPaths = successorInputs.hostPaths;
 const expectedRefusals = [
   "wrong-controller",
   "wrong-target-runtime",
@@ -122,7 +117,7 @@ function committedHostFixture(campaign: Campaign): {
   campaign.operation(specimen, "check-target");
   campaign.commit(specimen, "c-managed", "test: commit actual managed target fixture", managed);
 
-  const patch = join(campaign.toolsRoot, "fixtures/host-checkpoint.patch");
+  const patch = successorHostPatch;
   campaign.git(specimen.root, "c-host-apply-check", ["apply", "--check", patch]);
   campaign.git(specimen.root, "c-host-apply", ["apply", patch]);
   const actualHostPaths = campaign
@@ -144,10 +139,11 @@ function committedHostFixture(campaign: Campaign): {
     actualManagedPaths: managed,
     intersection,
     actualHostCommit: host,
-    checkpoint: "db48bb3d1f66a1d01dbca8d8138d35c097beb3c0",
+    checkpoint: successorInputs.frame["hostCheckpointRevision"],
+    checkpointTree: successorInputs.frame["hostCheckpointTree"],
     patch: campaign.selected(patch),
     overlapFixture:
-      "A separate explicit inert package description change supplies the negative overlap case; the six real Host changes do not overlap.",
+      "A separate explicit inert package description change supplies the negative overlap case; all seventeen real Host changes are preserved and do not overlap.",
   });
 
   const packagePath = join(specimen.root, "package.json");

@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync } from "
 import { dirname, join } from "node:path";
 import { hostedCwd } from "../hosted-cwd.ts";
 import { resolveInstalledPublicKernel } from "../installed-public-kernel.ts";
+import { successorTargetPnpm } from "../successor-selection.ts";
 import { assertActivationProcesses } from "./activation-process-admission.ts";
 import {
   array,
@@ -169,7 +170,7 @@ function sourceState(c: ActivationContext, data: ReturnType<typeof readColdSelec
     parse(utf8(bytes(join(c.consumer, "package.json"))), "actual target manifest")[
       "packageManager"
     ],
-    "pnpm@11.20.0",
+    "pnpm@" + successorTargetPnpm,
     "actual target manager pin",
   );
   assertTargetImages(c, operations);
@@ -313,7 +314,7 @@ export function prepareActivationStore(c: ActivationContext, selection: JsonReco
         { environment: childEnvironment },
       ).stdout,
     ).trim(),
-    "11.20.0",
+    successorTargetPnpm,
     "actual cached target manager",
   );
   requireEqual(

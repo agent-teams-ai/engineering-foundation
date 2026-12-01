@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync } from "no
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostedEnvironment } from "./campaign-host.ts";
+import { successorTargetPnpm } from "./successor-selection.ts";
 import {
   absolute,
   contained,
@@ -251,7 +252,7 @@ export class Campaign {
     return { name, root, evidence, selection: this.selection(root, evidence) };
   }
 
-  install(root: string, label: string, manager: "11.18.0" | "11.20.0"): void {
+  install(root: string, label: string, manager: "11.18.0" | typeof successorTargetPnpm): void {
     const version = this.command(
       `${label}-manager`,
       this.node26Executable,
@@ -301,7 +302,7 @@ export class Campaign {
     this.git(root, `${name}-origin-current`, ["remote", "set-url", "origin", sourceOrigin]);
     assert.equal(this.git(root, `${name}-current-tree`, ["rev-parse", "HEAD^{tree}"]), tree);
     const before = this.images(root, `${name}-target-before`);
-    this.install(root, `${name}-target-install`, "11.20.0");
+    this.install(root, `${name}-target-install`, successorTargetPnpm);
     assert.deepEqual(this.images(root, `${name}-target-after`), before);
     assert.equal(
       this.git(root, `${name}-current-clean`, ["status", "--porcelain=v1", "--untracked-files=no"]),

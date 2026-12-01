@@ -5,6 +5,11 @@ import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isNode, parseDocument, visit } from "yaml";
+import {
+  readPreparedSuccessorInputs,
+  successorPolicy,
+  successorTargetPnpm,
+} from "./successor-selection.ts";
 
 // Bounded construction of an external selected-lock candidate. It does not
 // change a consumer, select authority, qualify a cohort, or replace the public
@@ -64,9 +69,14 @@ assert.equal(
 );
 const sourceRevision = git(sourceRoot, "rev-parse", "HEAD");
 const sourceTree = git(sourceRoot, "rev-parse", "HEAD^{tree}");
+const successorInputs = readPreparedSuccessorInputs();
+assert.equal(sourceRevision, successorInputs.frame["sourceRevision"]);
+assert.equal(sourceTree, successorInputs.frame["sourceTree"]);
 const centralRevision = git(centralRoot, "rev-parse", "HEAD");
 const originalBytes = await readFile(join(sourceRoot, "pnpm-lock.yaml"));
 const originalManifest = await readFile(join(sourceRoot, "package.json"));
+assert.equal(digest(originalBytes), "sha256:" + successorInputs.frame["sourceLockSha256"]);
+assert.equal(digest(originalManifest), "sha256:" + successorInputs.frame["sourceManifestSha256"]);
 const registryPath = join(centralRoot, "governance/docs-qualified-cohorts.json");
 const registryBytes = await readFile(registryPath);
 const registry: unknown = JSON.parse(registryBytes.toString("utf8"));
@@ -93,7 +103,20 @@ assert(
   record !== undefined && record["cohort_generation"] === 3,
   "Select an actual generation-3 cohort",
 );
-assert.equal(row(record["policy_identity"], "Missing selected policy")["version"], "3.1.0");
+assert.deepEqual(row(record["policy_identity"], "Missing selected policy"), successorPolicy);
+const runtime = row(record["runtime"], "Qualified runtime policy");
+const qualificationRuntime = row(runtime["qualification_runtime"], "Actual qualification runtime");
+assert.equal(qualificationRuntime["pnpm_version"], successorTargetPnpm);
+assert.equal(qualificationRuntime["node_version"], "26.12.1");
+const selectedPackages = list(record["packages"], "Qualified packages").map((value) =>
+  row(value, "Qualified package"),
+);
+assert.deepEqual(
+  Object.fromEntries(
+    selectedPackages.map((value) => [text(value["name"], "Package name"), value["version"]]),
+  ),
+  successorInputs.frame["expectedPackages"],
+);
 const events = list(registryObject["events"], "Missing events").map((value) =>
   row(value, "Invalid event"),
 );
@@ -309,7 +332,7 @@ const stagingManifest = row(
   JSON.parse(originalManifest.toString("utf8")),
   "Invalid source manifest",
 );
-stagingManifest["packageManager"] = "pnpm@11.20.0";
+stagingManifest["packageManager"] = "pnpm@" + successorTargetPnpm;
 const stagingDependencies = row(stagingManifest["devDependencies"], "Missing source managed roots");
 for (const [name, value] of Object.entries(canonicalRoots)) {
   stagingDependencies[name] = text(

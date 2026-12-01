@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "state": "PREPARED_UNQUALIFIED",
+  "producerBase": "964366fcf10fafc8e3c15d24b1d24bf6693b8b1f",
+  "sourceRevision": "8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c",
+  "sourceTree": "026e5c38b568e4a0ff9aa3487f996671accc303a",
+  "sourceTrackedFileCount": 452,
+  "sourceInstalledPackageCount": 346,
+  "sourceNodePin": "26.12.1\n",
+  "sourcePackageManager": "pnpm@11.18.0",
+  "sourceManifestSha256": "d38ae9a847d63c66a7a968ab265839a5944a9f932de3d5a24467438c6e98b6ac",
+  "sourceLockSha256": "abc88528117429ac3f5e84c57e7475965f0222ad848da689b65d0b72fb2465fb",
+  "controllerVersion": "0.10.1",
+  "controllerManifestSha256": "5e688442c596fabdb4c492a1c877353697483c830b9f81b17ee0d7001e73c872",
+  "controllerLockSha256": "33bed49b57b583cc1fe02ac1fe3cd43c84ff9705ada78c4bae5c73590a73f816",
+  "controllerManagedFileCount": 1977,
+  "hostCheckpointRevision": "8e267427c96013a29f66521f7b2e0ddc565a8969",
+  "hostCheckpointTree": "7ce8fc15b8b4e637c416f2159516de527dc95a9e",
+  "targetPackageManager": "pnpm@11.24.0",
+  "expectedPolicy": {
+    "id": "agent-teams.docs-protocol-current-policy",
+    "version": "3.2.0",
+    "digest": "sha256:92bf299e57a5bcf90cdf3e4c17c8dd0d3ca2c3f7c6d2d43d38db75ab188fe4cc"
+  },
+  "expectedPackages": {
+    "@agent-teams/repository-mutation": "0.5.2",
+    "@agent-teams/document-authoring": "0.3.9",
+    "@agent-teams/docs-protocol": "0.7.1",
+    "@agent-teams/docs-protocol-agent-teams": "0.10.1",
+    "@agent-teams/engineering-foundation": "4.2.1"
+  },
+  "acceptedTarget": null,
+  "retainedFiles": [
+    {
+      "path": "successor-controller-0.10.1/controller-archive-integrity.json",
+      "bytes": 4797,
+      "sha256": "595b233e36180021e5d1e1ef66e704351daf16afef7646fa30ea2f3208702353"
+    },
+    {
+      "path": "successor-controller-0.10.1/controller-package-lock.json",
+      "bytes": 6562,
+      "sha256": "33bed49b57b583cc1fe02ac1fe3cd43c84ff9705ada78c4bae5c73590a73f816"
+    },
+    {
+      "path": "successor-controller-0.10.1/controller-package.json",
+      "bytes": 211,
+      "sha256": "5e688442c596fabdb4c492a1c877353697483c830b9f81b17ee0d7001e73c872"
+    },
+    {
+      "path": "successor-controller-0.10.1/controller-signature-audit.json",
+      "bytes": 91061,
+      "sha256": "77073791c3f7eab7970d57b50901260112e0de6bb4dd099b9c5e0d49499aebc4"
+    },
+    {
+      "path": "successor-controller-0.10.1/installed-docs-protocol-agent-teams-inventory.json",
+      "bytes": 128568,
+      "sha256": "4cf889e68f71946942559f526687af2e04482577ff48f0d0e3090bf84d81aa30"
+    },
+    {
+      "path": "successor-controller-0.10.1/installed-docs-protocol-inventory.json",
+      "bytes": 76813,
+      "sha256": "69500ed620d3f73755cf742491dbe7eb99a862a9ffaefe394123674ed6425f92"
+    },
+    {
+      "path": "successor-controller-0.10.1/installed-document-authoring-inventory.json",
+      "bytes": 154941,
+      "sha256": "31445e93431d5710677ac5f18e0a17ee31e9919f74b51514b47bedef4fd1f15b"
+    },
+    {
+      "path": "successor-controller-0.10.1/installed-repository-mutation-inventory.json",
+      "bytes": 78034,
+      "sha256": "83f704de383c509521dfcc48621dbd3b80481f0227fdce53f6c2be9b05450634"
+    },
+    {
+      "path": "successor-controller-0.10.1/preparation.json",
+      "bytes": 5905,
+      "sha256": "1d026a0b7d49809ccc2192eba73e6b6cc71f84480a724063cc64b53e6f307698"
+    },
+    {
+      "path": "successor-host-8e267427/delta-inventory.json",
+      "bytes": 4473,
+      "sha256": "4d7211ce1d85a5e61dce51f8ef0dbfa80909ec596a62e684a9628e9bf0d788f1"
+    },
+    {
+      "path": "successor-host-8e267427/full-delta.patch",
+      "bytes": 268792,
+      "sha256": "4ba6278481975effac8e9211ff66eba4f233215fcf9c1fd298b0d337f4073122"
+    },
+    {
+      "path": "successor-host-8e267427/host-delta.patch",
+      "bytes": 41010,
+      "sha256": "c295ba5c6f2af2686d839e594ec205310204a888b5215f81b9aba221193a13ed"
+    },
+    {
+      "path": "successor-host-8e267427/managed-delta.patch",
+      "bytes": 227782,
+      "sha256": "62a74f88fa72e82c7b31103b5eb030dd76a0086bd682d2d2ac9ac37d8f3e10ed"
+    },
+    {
+      "path": "successor-host-8e267427/source-inventory.json",
+      "bytes": 127719,
+      "sha256": "94e9d79364b0e231ca8d94d392989c1b2c65fae0043a6e9dde47a2ab70144b07"
+    },
+    {
+      "path": "fixtures/finite-execution.review-plan.json",
+      "bytes": 19907,
+      "sha256": "9f8d37e0c16d0f8a3b30237dd2b5274489bc7457149ac61f39289ef4e10d06ee"
+    }
+  ],
+  "scope": "Prepared successor inputs only. The historical immutable pretransition source remains explicit; actual new Central qualification, source-bound target lock and target installation census must be frozen before any campaign/caller generation."
+}

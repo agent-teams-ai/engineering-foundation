@@ -3,7 +3,7 @@ run-name: EF70 ${{ github.repository }} @${{ github.sha }} attempt ${{ github.ru
 
 on:
   push:
-    branches: [test/ef70-managed-campaign]
+    branches: [prep/ef70-controller-0101]
   workflow_call:
     inputs:
       harness_revision:
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   producer-preflight:
     name: ef70-harness-preflight
-    if: ${{ github.repository == 'agent-teams-ai/engineering-foundation' && github.repository_id == '1316243988' && github.event_name == 'push' && github.ref == 'refs/heads/test/ef70-managed-campaign' && github.event.deleted == false }}
+    if: ${{ github.repository == 'agent-teams-ai/engineering-foundation' && github.repository_id == '1316243988' && github.event_name == 'push' && github.ref == 'refs/heads/prep/ef70-controller-0101' && github.event.deleted == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -38,11 +38,11 @@ jobs:
       RAYON_NUM_THREADS: "2"
       NX_DAEMON: "false"
       # Current canonical Q identity, used only by disposable local Git fixtures.
-      GIT_AUTHOR_NAME: iliya
-      GIT_COMMITTER_NAME: iliya
+      GIT_AUTHOR_NAME: Илия
+      GIT_COMMITTER_NAME: Илия
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_PRODUCER_BASE: 9d4707635b313dac9806b5fb195f048893c6ee5a
+      EF70_PRODUCER_BASE: 964366fcf10fafc8e3c15d24b1d24bf6693b8b1f
       EF70_HOSTED_CWD_READLINK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,18 +132,25 @@ jobs:
             tools/ef70-managed-campaign/cold-processes.test.ts \
             tools/ef70-managed-campaign/compiler-guard.ts \
             tools/ef70-managed-campaign/compose-selected-lock.ts \
+            tools/ef70-managed-campaign/controller-successor-inputs.ts \
+            tools/ef70-managed-campaign/freeze-successor-caller.ts \
             tools/ef70-managed-campaign/hosted-cwd.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
+            tools/ef70-managed-campaign/installed-controller-inventory.ts \
+            tools/ef70-managed-campaign/installed-controller-inventory.test.ts \
             tools/ef70-managed-campaign/installed-public-kernel.ts \
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/observation-transport.ts \
             tools/ef70-managed-campaign/owned-root.ts \
+            tools/ef70-managed-campaign/prepare-controller-successor.ts \
             tools/ef70-managed-campaign/process-observer-budget.ts \
             tools/ef70-managed-campaign/process-reconciliation.test.ts \
             tools/ef70-managed-campaign/rate-budget.ts \
             tools/ef70-managed-campaign/refusal-custody.ts \
             tools/ef70-managed-campaign/refusals.ts \
             tools/ef70-managed-campaign/report.ts \
+            tools/ef70-managed-campaign/successor-selection.ts \
+            tools/ef70-managed-campaign/successor-selection.test.ts \
             tools/ef70-managed-campaign/stage-a/io.ts \
             tools/ef70-managed-campaign/stage-a/publication.ts \
             tools/ef70-managed-campaign/stage-b/activation-admission.ts \
@@ -174,12 +181,18 @@ jobs:
           git diff --binary > "$EF70_QUALITY_ROOT/cleanup.diff"
           git diff --exit-code
           exit "$cleanup_status"
+      - name: Validate retained successor inputs without running a campaign
+        run: |
+          set -Eeuo pipefail
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" tools/ef70-managed-campaign/successor-selection.ts
       - name: Execute the exact EF70 authority and retained-evidence regressions
         run: |
           set -Eeuo pipefail
           taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --test --test-concurrency=1 \
             tests/ef70-managed-campaign-authority.test.ts \
             tests/ef70-managed-campaign-linux-authority.test.ts \
+            tools/ef70-managed-campaign/installed-controller-inventory.test.ts \
+            tools/ef70-managed-campaign/successor-selection.test.ts \
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
             tools/ef70-managed-campaign/cold-processes.test.ts \
@@ -323,8 +336,8 @@ jobs:
       GOMAXPROCS: "2"
       RAYON_NUM_THREADS: "2"
       NX_DAEMON: "false"
-      GIT_AUTHOR_NAME: iliya
-      GIT_COMMITTER_NAME: iliya
+      GIT_AUTHOR_NAME: Илия
+      GIT_COMMITTER_NAME: Илия
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
       EF70_HARNESS_REVISION: ${{ inputs.harness_revision }}

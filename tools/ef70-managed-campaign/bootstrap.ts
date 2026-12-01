@@ -30,6 +30,7 @@ import {
   selectedEnvironment,
   sourceRevision,
   sourceTree,
+  successorInputs,
   text,
   toolsRoot,
   trackedImages,
@@ -45,6 +46,8 @@ import {
   prepareTargetFixture,
   prepareWrongManager,
 } from "./bootstrap-prerequisites.ts";
+import { successorProducerBase } from "./controller-successor-inputs.ts";
+import { successorPreflightBranch } from "./successor-selection.ts";
 export type { BootstrapResult } from "./bootstrap-io.ts";
 
 function admitRetainedInputs(): Row[] {
@@ -97,7 +100,7 @@ async function verifyProducerPreflight(harnessRevision: string): Promise<Row> {
   assert.equal(run["conclusion"], "success");
   assert.equal(run["event"], "push");
   assert.equal(run["head_sha"], harnessRevision);
-  assert.equal(run["head_branch"], "test/ef70-managed-campaign");
+  assert.equal(run["head_branch"], successorPreflightBranch);
   assert.equal(run["path"], ".github/workflows/ef70-managed-campaign.yml");
   assert.equal(row(run["repository"], "Producer preflight repository")["id"], 1316243988);
   assert.equal(row(run["head_repository"], "Producer preflight head repository")["id"], 1316243988);
@@ -123,6 +126,7 @@ async function verifyProducerPreflight(harnessRevision: string): Promise<Row> {
     "Install the ordinary producer profile",
     "Build current producer source with its admitted compiler",
     "Run explicit Stack cleanup and require unchanged source",
+    "Validate retained successor inputs without running a campaign",
     "Provision the unchanged frozen managed test tools",
     "Check the complete actual committed delta",
     "Run the unchanged required fast route",
@@ -217,7 +221,7 @@ function observeRuntime(): HostedRuntime {
   git(producerRoot, "producer-base-ancestry", [
     "merge-base",
     "--is-ancestor",
-    "7438b7ee4429dc7798cf2b18c81e6bc7788f0f5b",
+    successorProducerBase,
     harnessRevision,
   ]);
   const harnessTree = git(producerRoot, "producer-tree", ["rev-parse", "HEAD^{tree}"]);
@@ -275,6 +279,13 @@ async function qualifyHarness(host: HostedRuntime, producerPreflight: Row): Prom
 async function bootstrap(): Promise<BootstrapResult> {
   assertHostedRuntime();
   const retainedInputs = admitRetainedInputs();
+  record("successor-input-admission", {
+    selection: selected(join(toolsRoot, "successor-selection.json")),
+    retainedInputCount: successorInputs.retainedInputCount,
+    hostPaths: successorInputs.hostPaths,
+    scope:
+      "Separate immutable successor inputs; the original historical retained input admission remains unchanged.",
+  });
   const host = observeRuntime();
   const { node24, node26, npmEntrypoint, harnessRevision, hostRevision, harnessTree } = host;
   const producerPreflight = await verifyProducerPreflight(harnessRevision);

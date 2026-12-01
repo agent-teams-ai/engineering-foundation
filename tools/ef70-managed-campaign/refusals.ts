@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
+import { successorTargetPnpm } from "./successor-selection.ts";
 import {
   digest,
   row,
@@ -90,7 +91,7 @@ async function refuseWrongManager(
   assert(
     /^11\.18\.0(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.test(text(knownGood["pnpm"], "actual manager")),
   );
-  assert(!existsSync(join(home, "v1/pnpm/11.20.0")));
+  assert(!existsSync(join(home, "v1/pnpm/" + successorTargetPnpm)));
   retain(join(evidence, "actual-manager-default.json"), readRegular(knownGoodPath).content);
   return await runRefusal(campaign, prepared, name, {
     directory: evidence,

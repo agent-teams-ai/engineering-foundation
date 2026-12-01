@@ -6,9 +6,13 @@ It is a bounded test Host in Engineering Foundation, not a reusable public tool 
 an adoption of consumer policy by a production package. It makes no change to the
 historical M4 lifecycle fixture or to published package implementations.
 
-The job uses the real qualified `docs-2026-11-27-stable35` record at an explicitly
-selected immutable Central revision, real registry archives and installation
-locks, physical Node 24.22.3 and 26.12.1, Corepack 0.36.0, and pnpm 11.18.0/11.20.0.
+The historical attempt used the qualified `docs-2026-11-27-stable35` record.
+The successor remains `PREPARED_UNQUALIFIED`: its new accepted Central record,
+source-bound lock and target installation census have not been supplied. The
+bootstrap refuses this state before initializing campaign directories. Once a
+genuine successor is frozen it uses real registry archives and installation
+locks, physical Node 24.22.3 and 26.12.1, Corepack 0.36.0, source pnpm 11.18.0,
+Central metadata pnpm 11.20.0 and target pnpm 11.24.0.
 The required `authority_revision` input is a nonzero lowercase 40-character commit
 SHA. Bootstrap parses this input once, before its own subprocess calls. It reads
 the fixed official Central `branches/main` and `git/commits/<SHA>` endpoints,
@@ -24,7 +28,126 @@ actual failed precondition; the fixture does not follow a new revision, rebind a
 cached branch state as current authority. A new execution requires a fresh owned
 root and a newly reviewed literal input.
 
-## Scope and results
+## Successor controller input preparation
+
+The original retained evidence remains the historical `0.8.0` / `stable35`
+qualification attempt. Its original controller fixtures, source inventory, Host patch,
+47-operation plan and caller have not been relabeled as a `0.10.1` result.
+
+`prepare-controller-successor.ts` prepares a separate input set for the genuinely
+published adapter `0.10.1`, Docs Protocol `0.7.1`, document authoring `0.3.9`, and
+repository mutation `0.5.2`. It requires physical Node `26.12.1`, an absolute npm
+entrypoint, a reviewed frozen npm manifest/lock directory and a fresh owned output
+directory outside the producer source. It performs a fresh `npm ci` with scripts
+disabled, runs the actual npm signature audit, uses the producer's existing SLSA
+verifier to bind the four exact publication commits and workflow invocations, and
+compares every installed path and byte with the authenticated registry archive.
+The complete installed modes and census are retained from that genuine install;
+no count is copied from the historical controller.
+
+The command is deliberately a preparation step. Its output records
+`INPUTS_PREPARED_NOT_QUALIFIED` and leaves the Central revision, accepted cohort,
+qualification and selected target lock digest unset. It does not import the
+campaign bootstrap, create a consumer checkout, invoke a managed operation,
+alter protected policy or dispatch a workflow. Registry observations are bounded
+and retained byte for byte; unsuccessful requests are evidence of failure.
+
+After the ordinary documented Node profile install/build, run the preparer from
+that exact built source projection:
+
+```sh
+"$EF70_NODE26_EXECUTABLE" tools/ef70-managed-campaign/prepare-controller-successor.ts \
+  "$EF70_REVIEWED_CONTROLLER_LOCK_DIRECTORY" \
+  "$EF70_REVIEWED_NPM_ENTRYPOINT" \
+  "$EF70_FRESH_CONTROLLER_OUTPUT_DIRECTORY"
+```
+
+The output contains raw command and registry observations, a fresh isolated
+installation, and a `candidate` directory with the retained lock, signature audit,
+archive identities and complete installed inventories. The producer base for
+this preparation is `964366fcf10fafc8e3c15d24b1d24bf6693b8b1f`.
+
+The separately retained `successor-controller-0.10.1/` snapshot was obtained with
+that preparer on Node `26.12.1` and npm `11.20.0`. Its fresh frozen installation
+contained 13 locked packages. The successful npm audit had no invalid or missing
+signatures, and the producer verifier accepted all four reviewed SLSA publication
+bindings. The complete authenticated managed-file census was:
+
+| Package                   | Version | Installed files | Archive bytes |
+| ------------------------- | ------- | --------------: | ------------: |
+| repository-mutation       | 0.5.2   |             353 |        159623 |
+| document-authoring        | 0.3.9   |             685 |        355612 |
+| docs-protocol             | 0.7.1   |             357 |        164219 |
+| docs-protocol-agent-teams | 0.10.1  |             582 |        421767 |
+
+The new total is 1977 files. `preparation.json` retains the manifest/lock, audit,
+archive and inventory digests and the explicit unqualified state. To reproduce
+the preparation, copy its `controller-package.json` and
+`controller-package-lock.json` into an owned input directory as `package.json`
+and `package-lock.json`, then use a fresh output directory. A future qualified
+campaign must acquire and verify the published archives and signatures again;
+the retained preparation is not a Central admission receipt.
+
+Before a successor H1 can run, the accepted Central record must bind those actual
+published coordinates and the compatible `3.2.0` runtime policy, the source-bound
+target lock and the physical pnpm `11.24.0` target. The closure algorithm's
+canonical manager label must follow its owner contract independently of the
+physical target manager. The new immutable harness must then freeze those exact
+accepted identities, qualify its complete producer delta against current main,
+and supply its successful original-attempt preflight to a newly reviewed caller.
+The existing source/Host evidence and finite H1 acceptance counts remain required.
+
+### Source, Host preservation and the caller freeze
+
+`successor-selection.json` retains the exact immutable pretransition source
+`8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c`, its complete 452-file Git census,
+manifest/lock digests, unchanged `26.12.1` pin and genuine frozen 346-package
+source installation. That explicit historical source is an ancestor of the
+reviewed EF70 checkpoint `8e267427c96013a29f66521f7b2e0ddc565a8969` and already
+contains all of that checkpoint's `packages/` code. Selecting newer protected
+main would introduce a Node pin migration and a different finite scenario; it
+cannot silently replace this fixture or inherit its same-pin acceptance counts.
+
+`successor-host-8e267427/` retains the entire 23-path Git delta, its disjoint
+17-path Host and 6-path managed partitions, and every patch digest. The successor
+applies all seventeen Host changes after its actual managed target. The old
+stable37 managed postimages remain evidence of the reviewed checkpoint and are
+never replayed as Host changes onto the new target. The original six-file Host
+patch and all original fixtures remain byte-preserved historical evidence.
+
+The separate `acceptedTarget` remains null. Freezing it requires the actual
+current protected Central revision, cohort ID, candidate/record/qualification
+event/closure digests, the source-bound selected lock and a genuinely observed
+target package count. `compose-selected-lock.ts` accepts only committed Central
+registry bytes with an owner-selectable qualified generation-3 record, exact
+published successor package tuple, policy `3.2.0`, and physical qualification
+pnpm `11.24.0`. Its source must match the immutable fixture. The owner's canonical
+closure manager label stays `pnpm@11.20.0`.
+
+After accepted Central qualification, retain the resulting lock in
+`successor-target/pnpm-lock.yaml` and the actual successful online/offline frozen
+installation observations in `successor-target/target-installation.json`, then
+review and commit the complete frozen selection. No value is inferred from the
+old 334-package target. The live bootstrap repeats both installations, validates
+the new complete census, reauthenticates every controller file, checks the
+owner's actual QUALIFIED projection and proves the same six-path managed plan.
+
+The producer preflight branch is `prep/ef70-controller-0101`. The harmless
+`successor-selection.ts` command validates all fifteen retained inputs and the
+Host partition without granting qualification. After the final immutable
+harness has a successful original-attempt producer preflight,
+`freeze-successor-caller.ts HARNESS_SHA PREFLIGHT_RUN_ID NEW_EXTERNAL_FILE`
+renders a candidate caller from a clean committed harness. It refuses pending
+selection before writing anything. Bootstrap independently verifies the live
+preflight run, repository, exact harness SHA, original attempt and required
+successful steps. The renderer does not publish a branch or start a workflow.
+
+The final newly reviewed caller can then launch a fresh H1. Only a full new
+47-call result with seven chains, fifteen owner refusals, four released leases
+and seven settlements permits continuation to H2/H3. Existing partial attempts
+provide diagnostics only.
+
+## Campaign cases
 
 The finite positive cases are ordinary forward/original restoration (O), stopped
 forward and cold resume (F), deliberately quarantined receipt companion (L),
@@ -40,8 +163,8 @@ republish. A generic nonzero exit, signal, observer failure, timeout or compiler
 denial does not count as a product refusal. Four owner guards retain a genuine
 released-lease record; their evidence must not be mislabeled as wholly unchanged.
 
-The Host patch is the exact six-file delta from source `8c16e5…` to the previously
-reviewed `db48bb3…` checkpoint. Those files do not intersect the actual six managed
+The successor Host patch is the exact seventeen-file delta from source `8c16e5…`
+to the reviewed `8e267427…` checkpoint. Those files do not intersect the actual six managed
 paths. Case C therefore creates and clearly labels a separate inert description
 change in its disposable `package.json`, proves the overlap refusal, and reverses
 only that injected change through an ordinary local commit. Actual Host work is
@@ -110,14 +233,16 @@ checks and must succeed on the actual hosted runner.
 ## Execution and custody
 
 The ordinary push workflow is restricted to the producer preparation branch
-`test/ef70-managed-campaign` and runs the unchanged producer quality checks.
+`prep/ef70-controller-0101` and runs the unchanged producer quality checks.
 After that exact harness commit passes, a minimal caller in the existing EF
 PR #70 invokes the reusable workflow by immutable commit, with the actual
 successful producer preflight run as a second selected input and the then-current
 protected Central commit as `authority_revision`. Source qualification stays bound
-to the immutable harness and all seven ordinary preflight gates; it does not
-preselect Central for a later execution. Changes to caller-selected Central data
-do not change the frozen EF source, candidate digest, target lock or test matrix.
+to the immutable harness, its frozen accepted selection and all ordinary preflight
+gates, including the retained successor input census. The caller authority must
+match that frozen selection and the actual current protected Central main.
+Changes to Central require a newly reviewed frozen binding and caller; they never
+silently change the EF source, candidate digest, target lock or test matrix.
 The campaign checks out that producer commit explicitly and retains the real EF
 caller's GitHub repository identity. The caller commit and the producer harness commit
 are separate recorded identities; GitHub identity variables are never removed

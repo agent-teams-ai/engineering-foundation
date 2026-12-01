@@ -211,7 +211,7 @@ function eligible(dependencies: HostedCwdDependencies): boolean {
     e["GITHUB_REPOSITORY"] === "agent-teams-ai/engineering-foundation" &&
     e["GITHUB_REPOSITORY_ID"] === "1316243988" &&
     [
-      "refs/heads/test/ef70-managed-campaign",
+      "refs/heads/prep/ef70-controller-0101",
       "refs/heads/test/ef70-canonical-adoption",
       "refs/heads/test/ef70-committed-recovery",
     ].includes(e["GITHUB_REF"] ?? "")

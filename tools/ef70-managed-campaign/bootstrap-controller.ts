@@ -8,7 +8,6 @@ import {
   cohort,
   command,
   fetchObserved,
-  fixtures,
   git,
   github,
   installedFiles,
@@ -25,6 +24,8 @@ import {
   text,
   type Row,
 } from "./bootstrap-io.ts";
+import { successorProducerBase } from "./controller-successor-inputs.ts";
+import { successorControllerFixtures as fixtures } from "./successor-selection.ts";
 
 interface ControllerSnapshot {
   readonly manifestBefore: Buffer;
@@ -43,11 +44,11 @@ function prepareControllerInstallation(installation: string): ControllerSnapshot
   const lockBefore = readFileSync(join(installation, "package-lock.json"));
   assert.equal(
     sha256(manifestBefore),
-    "2f5350a11c52ed8f85d869e303e211a41ac09562d2784f7a830be15644600d36",
+    "5e688442c596fabdb4c492a1c877353697483c830b9f81b17ee0d7001e73c872",
   );
   assert.equal(
     sha256(lockBefore),
-    "6fb0e48a6f95dbfb788977fb73d09aeb12c8b9e3a36e29dfede4bd5bbd850e7e",
+    "33bed49b57b583cc1fe02ac1fe3cd43c84ff9705ada78c4bae5c73590a73f816",
   );
   const lock = row(JSON.parse(lockBefore.toString("utf8")), "Frozen controller npm lock");
   assert.equal(lock["lockfileVersion"], 3);
@@ -193,7 +194,7 @@ function compareManagedInventories(installation: string, archives: readonly Row[
     archive["verificationScope"] =
       "Fresh genuine archive SRI/SHA and complete installed file census/bytes/modes against the retained archive-bound inventory.";
   }
-  assert.equal(fileCount, 1973);
+  assert.equal(fileCount, 1977);
   return fileCount;
 }
 
@@ -255,7 +256,7 @@ async function verifyControllerProvenance(
         "merge-base",
         "--is-ancestor",
         sourceCommit,
-        "7438b7ee4429dc7798cf2b18c81e6bc7788f0f5b",
+        successorProducerBase,
       ]);
       releases.set(runKey, release);
     }

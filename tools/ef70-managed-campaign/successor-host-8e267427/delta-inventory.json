@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c",
+  "sourceTree": "026e5c38b568e4a0ff9aa3487f996671accc303a",
+  "hostCheckpointRevision": "8e267427c96013a29f66521f7b2e0ddc565a8969",
+  "hostCheckpointTree": "7ce8fc15b8b4e637c416f2159516de527dc95a9e",
+  "fullChangedPaths": [
+    ".github/agent-review-policy.md",
+    ".github/copilot-instructions.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/docs-protocol.yml",
+    ".github/workflows/ef70-published-campaign-qualification.yml",
+    ".github/workflows/package-conformance.yml",
+    "AGENTS.md",
+    "architecture/checks/package-topology.mjs",
+    "architecture/foundation/docs-consumer-integration.json",
+    "architecture/foundation/docs-protocol-managed-state.json",
+    "architecture/package-admissions/extension-dot-core.json",
+    "architecture/package-admissions/extension-dot-node-dash-artifact.json",
+    "architecture/package-evidence-policy.json",
+    "docs/architecture/extension-model.md",
+    "docs/open-decisions/OD-003-module-runtime-and-public-spi-choices.md",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tests/docs-protocol-qualification.test.mjs",
+    "tests/evidence-custody.test.mjs",
+    "tests/node-compatibility.test.mjs",
+    "tests/package-policy-characterization.test.mjs",
+    "tests/qualification/artifact/packed.qualification.ts"
+  ],
+  "managedChangedPaths": [
+    ".github/workflows/docs-protocol.yml",
+    "architecture/foundation/docs-consumer-integration.json",
+    "architecture/foundation/docs-protocol-managed-state.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml"
+  ],
+  "hostChangedPaths": [
+    ".github/agent-review-policy.md",
+    ".github/copilot-instructions.md",
+    ".github/workflows/ci.yml",
+    ".github/workflows/ef70-published-campaign-qualification.yml",
+    ".github/workflows/package-conformance.yml",
+    "AGENTS.md",
+    "architecture/checks/package-topology.mjs",
+    "architecture/package-admissions/extension-dot-core.json",
+    "architecture/package-admissions/extension-dot-node-dash-artifact.json",
+    "architecture/package-evidence-policy.json",
+    "docs/architecture/extension-model.md",
+    "docs/open-decisions/OD-003-module-runtime-and-public-spi-choices.md",
+    "tests/docs-protocol-qualification.test.mjs",
+    "tests/evidence-custody.test.mjs",
+    "tests/node-compatibility.test.mjs",
+    "tests/package-policy-characterization.test.mjs",
+    "tests/qualification/artifact/packed.qualification.ts"
+  ],
+  "newCampaignExecuted": false,
+  "actualNewManagedPlan": null,
+  "scope": "Complete exact Git delta partition. Managed path ownership is retained from original source-qualified six-file footprint; a new accepted record must prove the actual plan before campaign. No path is silently dropped.",
+  "artifacts": [
+    {
+      "path": "full-delta.patch",
+      "bytes": 268792,
+      "sha256": "4ba6278481975effac8e9211ff66eba4f233215fcf9c1fd298b0d337f4073122"
+    },
+    {
+      "path": "host-delta.patch",
+      "bytes": 41010,
+      "sha256": "c295ba5c6f2af2686d839e594ec205310204a888b5215f81b9aba221193a13ed"
+    },
+    {
+      "path": "managed-delta.patch",
+      "bytes": 227782,
+      "sha256": "62a74f88fa72e82c7b31103b5eb030dd76a0086bd682d2d2ac9ac37d8f3e10ed"
+    }
+  ],
+  "sourceSelection": {
+    "decision": "Keep the explicit immutable pretransition ancestor and replay all current Host changes without changing the same-pin finite H1 scenario.",
+    "trackedFileCount": 452,
+    "sourceNodePin": "26.12.1\n",
+    "sourcePackageManager": "pnpm@11.18.0",
+    "sourceManifestSha256": "d38ae9a847d63c66a7a968ab265839a5944a9f932de3d5a24467438c6e98b6ac",
+    "sourceLockSha256": "abc88528117429ac3f5e84c57e7475965f0222ad848da689b65d0b72fb2465fb",
+    "freshSourceInstallPackageCount": 346,
+    "productionPackageDeltaPaths": []
+  },
+  "managedFieldDelta": {
+    "package.json": [
+      "packageManager",
+      "engines.node",
+      "engines.pnpm",
+      "devDependencies.@agent-teams/docs-protocol",
+      "devDependencies.@agent-teams/docs-protocol-agent-teams",
+      "devDependencies.@agent-teams/engineering-foundation"
+    ],
+    "pnpm-workspace.yaml": ["five exact managed package minimumReleaseAgeExclude coordinates"],
+    "qualification": "The six managed paths are retained in the complete delta and its separate managed patch. Their historical stable37 postimages are not applied as Host work to a successor target."
+  }
+}

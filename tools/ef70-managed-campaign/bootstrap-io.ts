@@ -16,7 +16,12 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
+export { installedFiles } from "./installed-controller-inventory.ts";
 import { observeGet, type ObservationBudget } from "./observation-transport.ts";
+import {
+  readPreparedSuccessorInputs,
+  requireQualifiedSuccessorTarget,
+} from "./successor-selection.ts";
 import {
   admitAuthoritySelection,
   assertCurrentAuthority,
@@ -65,13 +70,16 @@ export interface BootstrapResult {
 }
 export const sourceRevision = "8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c";
 export const sourceTree = "026e5c38b568e4a0ff9aa3487f996671accc303a";
+// Refuse an unqualified successor before initializing any campaign directory.
+export const successorInputs = readPreparedSuccessorInputs();
+export const successorTarget = requireQualifiedSuccessorTarget(successorInputs);
 export const authorityRevision = parseAuthorityRevision(process.env["EF70_AUTHORITY_REVISION"]);
+assert.equal(authorityRevision, successorTarget.authorityRevision);
 export const sourceOrigin = "https://github.com/agent-teams-ai/extension-foundation.git";
 export const authorityOrigin = "https://github.com/agent-teams-ai/.github.git";
-export const cohort = "docs-2026-11-27-stable35";
-export const candidateDigest = "9e5f2f19bb14b98526672af89b8accdc1ffef3ce999e9cb41ea51ab702fb71c6";
-export const selectedLockDigest =
-  "121a0dff6707c5e78f4776b95bc94c4c79fb0fa0173c3581e01346469f9b5d15";
+export const cohort = successorTarget.cohortId;
+export const candidateDigest = successorTarget.candidateDigest.slice("sha256:".length);
+export const selectedLockDigest = successorTarget.selectedLockDigest.slice("sha256:".length);
 export const toolsRoot = dirname(fileURLToPath(import.meta.url));
 export const producerRoot = resolve(toolsRoot, "../..");
 export const fixtures = join(toolsRoot, "fixtures");
@@ -354,33 +362,6 @@ export function retireFixtureModules(root: string, label: string): void {
     reason:
       "Fresh offline installation must not reuse installed modules; only this disposable cache fixture is retired.",
   });
-}
-export function installedFiles(packageRoot: string): Row[] {
-  ownedDirectory(packageRoot);
-  const files: Row[] = [];
-  function visit(directory: string): void {
-    for (const name of readdirSync(directory).toSorted()) {
-      const path = join(directory, name),
-        stat = lstatSync(path);
-      assert(!stat.isSymbolicLink(), "Unexpected installed package link");
-      if (stat.isDirectory()) {
-        visit(path);
-      } else {
-        assert(stat.isFile() && stat.nlink === 1 && stat.size <= 32 * 1024 * 1024);
-        assert(files.length < 4096);
-        files.push({
-          path: relative(packageRoot, path),
-          mode: stat.mode & 0o777,
-          sha256: fileHash(path),
-          bytes: stat.size,
-        });
-      }
-    }
-  }
-  visit(packageRoot);
-  return files.toSorted((a, b) =>
-    text(a["path"], "File path") < text(b["path"], "File path") ? -1 : 1,
-  );
 }
 export function invoke(module: Row, name: string, args: readonly unknown[]): unknown {
   const implementation = module[name];

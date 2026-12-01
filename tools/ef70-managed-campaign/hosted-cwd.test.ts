@@ -13,7 +13,7 @@ const enabled = {
   GITHUB_EVENT_NAME: "push",
   GITHUB_REPOSITORY: "agent-teams-ai/engineering-foundation",
   GITHUB_REPOSITORY_ID: "1316243988",
-  GITHUB_REF: "refs/heads/test/ef70-managed-campaign",
+  GITHUB_REF: "refs/heads/prep/ef70-controller-0101",
 };
 const binaries = ["/usr/bin/sudo", "/usr/bin/timeout", "/usr/bin/readlink"];
 
@@ -97,6 +97,7 @@ test("hosted cwd refuses other operating systems, hosts, events and repository b
     { environment: { ...enabled, GITHUB_REPOSITORY: "foreign/engineering-foundation" } },
     { environment: { ...enabled, GITHUB_REPOSITORY_ID: "1333298097" } },
     { environment: { ...enabled, GITHUB_REF: "refs/heads/main" } },
+    { environment: { ...enabled, GITHUB_REF: "refs/heads/test/ef70-managed-campaign" } },
     { environment: { ...enabled, GITHUB_REF: "refs/pull/70/merge" } },
     {
       environment: {
@@ -119,7 +120,8 @@ test("hosted cwd refuses other operating systems, hosts, events and repository b
 
 test("hosted cwd admits only the three producer branches and the selected EF branch", () => {
   const environments = [
-    ...["managed-campaign", "canonical-adoption", "committed-recovery"].map((branch) => ({
+    enabled,
+    ...["canonical-adoption", "committed-recovery"].map((branch) => ({
       ...enabled,
       GITHUB_REF: "refs/heads/test/ef70-" + branch,
     })),

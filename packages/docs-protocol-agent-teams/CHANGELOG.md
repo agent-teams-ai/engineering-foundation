@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1
+
+### Patch Changes
+
+- [#507](https://github.com/agent-teams-ai/engineering-foundation/pull/507) [`95f314d`](https://github.com/agent-teams-ai/engineering-foundation/commit/95f314df65f58a318c770283191809b8cfffbc58) Thanks [@777genius](https://github.com/777genius)! - Retain bounded rate-limit observations for HTTP 403 and 429 authority refusals without retrying, logging arbitrary header values or weakening the existing protected revision check.
+
+- [#507](https://github.com/agent-teams-ai/engineering-foundation/pull/507) [`95f314d`](https://github.com/agent-teams-ai/engineering-foundation/commit/95f314df65f58a318c770283191809b8cfffbc58) Thanks [@777genius](https://github.com/777genius)! - Bound recovery of the read-only protected Central authority branch read to one retry only after an explicit finite GitHub rate-limit signal, preserving fail-closed denial and exact protected revision checks.
+
 ## 0.10.0
 
 ### Minor Changes

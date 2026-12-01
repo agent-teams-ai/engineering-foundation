@@ -35,12 +35,14 @@ import {
   sourceOrigin,
   sourceRevision,
   sourceTree,
+  successorTarget,
   text,
   toolsRoot,
   trackedImages,
   type HostedRuntime,
   type Row,
 } from "./bootstrap-io.ts";
+import { successorPolicy, successorTargetPnpm } from "./successor-selection.ts";
 
 export function preparePackageManagers(host: HostedRuntime): string {
   const { node24, node26, npmEntrypoint } = host;
@@ -83,7 +85,15 @@ export function preparePackageManagers(host: HostedRuntime): string {
   command(
     "cache-package-managers",
     node24,
-    [corepackEntrypoint, "install", "--global", "--cache-only", "pnpm@11.18.0", "pnpm@11.20.0"],
+    [
+      corepackEntrypoint,
+      "install",
+      "--global",
+      "--cache-only",
+      "pnpm@11.18.0",
+      "pnpm@11.20.0",
+      "pnpm@" + successorTargetPnpm,
+    ],
     roots.root,
   );
   return corepackEntrypoint;
@@ -142,6 +152,12 @@ export async function prepareAuthority(
   assert.equal(selectedRecords.length, 1);
   const qualified = selectedRecords[0]!;
   assert.equal(qualified["candidate_digest"], "sha256:" + candidateDigest);
+  assert.equal(qualified["record_digest"], successorTarget.recordDigest);
+  assert.deepEqual(qualified["policy_identity"], successorPolicy);
+  assert.equal(
+    row(qualified["runtime_closure"], "Qualified closure")["digest"],
+    successorTarget.closureDigest,
+  );
   for (const [key, value] of Object.entries(proposed)) {
     assert.deepEqual(qualified[key], value);
   }
@@ -159,6 +175,16 @@ export async function prepareAuthority(
   );
   assert.equal(projection["schemaVersion"], 3);
   assert.equal(projection["lifecycleState"], "QUALIFIED");
+  assert.equal(projection["recordDigest"], successorTarget.recordDigest);
+  assert.equal(projection["qualificationEventDigest"], successorTarget.qualificationEventDigest);
+  const projectedRuntime = row(projection["runtime"], "Qualified runtime");
+  assert.deepEqual(projectedRuntime["policy"], successorPolicy);
+  const qualificationRuntime = row(
+    projectedRuntime["qualificationRuntime"],
+    "Actual qualification runtime",
+  );
+  assert.equal(qualificationRuntime["nodeVersion"], "26.12.1");
+  assert.equal(qualificationRuntime["pnpmVersion"], successorTargetPnpm);
   assert.deepEqual(projection["canaryRepositoryIds"], ["1333298097"]);
   record("qualified-projection", projection);
   const identityPath = join(centralRoot, "governance/commit-author-identity.json");
@@ -188,7 +214,7 @@ export function prepareTargetFixture(
   centralRoot: string,
 ): string {
   const { node26 } = host;
-  const selectedRoot = join(roots.root, "selected-lock-c35");
+  const selectedRoot = join(roots.root, "selected-lock-successor");
   command(
     "compose-selected-lock",
     node26,
@@ -210,10 +236,10 @@ export function prepareTargetFixture(
     command("target-manager", node26, [corepackEntrypoint, "pnpm", "--version"], targetRoot)
       .toString("utf8")
       .trim(),
-    "11.20.0",
+    successorTargetPnpm,
   );
   command("target-frozen-online", node26, [corepackEntrypoint, ...frozen], targetRoot);
-  retainInstall(targetRoot, "target-online", 334);
+  retainInstall(targetRoot, "target-online", successorTarget.installedPackageCount);
   assert.deepEqual(trackedImages(targetRoot, "target-online-after"), targetImages);
   retireFixtureModules(targetRoot, "target-online");
   command(
@@ -223,13 +249,13 @@ export function prepareTargetFixture(
     targetRoot,
     { COREPACK_ENABLE_NETWORK: "0" },
   );
-  retainInstall(targetRoot, "target-offline", 334);
+  retainInstall(targetRoot, "target-offline", successorTarget.installedPackageCount);
   assert.deepEqual(trackedImages(targetRoot, "target-offline-after"), targetImages);
   const targetPackages: Row[] = [];
   for (const [name, version] of [
-    ["@agent-teams/docs-protocol", "0.6.9"],
-    ["@agent-teams/docs-protocol-agent-teams", "0.8.0"],
-    ["@agent-teams/engineering-foundation", "4.0.3"],
+    ["@agent-teams/docs-protocol", "0.7.1"],
+    ["@agent-teams/docs-protocol-agent-teams", "0.10.1"],
+    ["@agent-teams/engineering-foundation", "4.2.1"],
     ["typescript", "7.0.2"],
   ] as const) {
     const path = realpathSync(join(targetRoot, "node_modules", name, "package.json"));
@@ -259,7 +285,7 @@ export function prepareWrongManager(
     { COREPACK_HOME: wrongManager },
   );
   assert.equal(json(join(wrongManager, "lastKnownGood.json"))["pnpm"], "11.18.0");
-  assert(!existsSync(join(wrongManager, "v1/pnpm/11.20.0")));
+  assert(!existsSync(join(wrongManager, "v1/pnpm/" + successorTargetPnpm)));
   assert.equal(
     command(
       "wrong-manager-witness",

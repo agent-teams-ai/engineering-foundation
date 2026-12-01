@@ -126,8 +126,9 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
   assert.equal(git("rev-parse", "HEAD"), harnessRevision);
   assert.equal(git("status", "--porcelain=v1"), "", "Freeze a committed clean reviewed harness");
   git("merge-base", "--is-ancestor", successorProducerBase, harnessRevision);
-  if (recovery !== undefined)
+  if (recovery !== undefined) {
     git("merge-base", "--is-ancestor", recovery.harnessRevision, harnessRevision);
+  }
   const output = mode === "adoption" ? witnessOrOutput : recoveryOutput;
   assert(
     output &&

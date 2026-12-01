@@ -32,8 +32,9 @@ export function assertSnapshotCaller(value: unknown, harnessRevision: string, in
   assert.equal(job["secrets"], undefined, "No ambient credential inheritance");
   const actual = row(job["with"], "Caller inputs");
   assert.deepEqual(Object.keys(actual).toSorted(), Object.keys(inputs).toSorted());
-  for (const [key, expected] of Object.entries(inputs))
+  for (const [key, expected] of Object.entries(inputs)) {
     assert.equal(actual[key], expected, "Actual caller input: " + key);
+  }
 }
 
 export async function assertCurrentHostPR(

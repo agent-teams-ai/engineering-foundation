@@ -31,11 +31,12 @@ export function validateFollowupPreflight(
   assert.match(selection.runId, /^[1-9][0-9]*$/u);
   assert(Number.isSafeInteger(Number(selection.runId)));
   assert.match(selection.harnessRevision, /^(?!0{40}$)[0-9a-f]{40}$/u);
-  for (const key of ["id", "workflow_id", "check_suite_id"])
+  for (const key of ["id", "workflow_id", "check_suite_id"]) {
     assert(
       typeof run[key] === "number" && Number.isSafeInteger(run[key]) && Number(run[key]) > 0,
       "Original provider ID: " + key,
     );
+  }
   for (const [key, expected] of Object.entries({
     id: Number(selection.runId),
     run_attempt: 1,
@@ -45,8 +46,9 @@ export function validateFollowupPreflight(
     head_sha: selection.harnessRevision,
     head_branch: followupPreflightBranch,
     path: followupPreflightPath,
-  }))
+  })) {
     assert.equal(run[key], expected, "Original shared producer run: " + key);
+  }
   assert.equal(
     run["html_url"],
     `https://github.com/agent-teams-ai/engineering-foundation/actions/runs/${selection.runId}`,
@@ -75,8 +77,9 @@ export function validateFollowupPreflight(
     head_sha: selection.harnessRevision,
     run_id: Number(selection.runId),
     run_attempt: 1,
-  }))
+  })) {
     assert.equal(job[key], expected, "Original shared producer job: " + key);
+  }
   const steps = list(job["steps"], "Complete original steps").map((value) => row(value, "Step"));
   for (const name of followupPreflightSteps) {
     const actual = steps.filter((step) => step["name"] === name);
@@ -112,8 +115,9 @@ export function validateFollowupPreflight(
     head_sha: selection.harnessRevision,
     name: followupPreflightJob,
     details_url: job["html_url"],
-  }))
+  })) {
     assert.equal(check[key], expected, "Original provider check: " + key);
+  }
   assert.equal(row(check["check_suite"], "Original check suite")["id"], run["check_suite_id"]);
   const app = row(check["app"], "Original provider App");
   assert.equal(app["id"], 15368);

@@ -171,12 +171,13 @@ export async function admitOriginalArtifact(
     "Original actual H2 preflight",
   );
   const runId = positiveId(String(originalPreflight["runId"]), "H2 preflight id");
-  if (adoptionHarness === config.harnessRevision)
+  if (adoptionHarness === config.harnessRevision) {
     assert.equal(
       runId,
       config.preflightRunId,
       "Both consumers of one exact source use its same original shared preflight",
     );
+  }
   const observedOriginalPreflight =
     runId === config.preflightRunId && adoptionHarness === config.harnessRevision
       ? selected

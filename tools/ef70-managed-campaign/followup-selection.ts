@@ -60,7 +60,9 @@ export function requireAcceptedH1Selection(
   const field = (name: string, pattern: RegExp): string => {
     const result = successorText(selected[name], name);
     assert.match(result, pattern);
-    if (pattern === id) assert(Number.isSafeInteger(Number(result)), "Exact official ID");
+    if (pattern === id) {
+      assert(Number.isSafeInteger(Number(result)), "Exact official ID");
+    }
     return result;
   };
   const sha = /^(?!0{40}$)[0-9a-f]{40}$/u;

@@ -147,3 +147,51 @@ The old controller source was not substituted for the published package, and no
 same-generation migration or manual profile downgrade was added. Fresh physical
 source/root/current-selection evidence is always produced by the ordinary public
 controller. IDs, lock census, runs and approval remain unclaimed until observed.
+
+## Source-bound target installation preparation
+
+The independent target installer closes the pre-freeze installation dependency.
+It is a reusable workflow with no push or dispatch trigger. The new immutable
+Engineering caller must select an already accepted protected Central revision,
+its exact tree and qualified record/event/closure, the separately reviewed
+source-bound lock digest, and one successful original shared nine-gate producer
+preflight. The code checkpoint leaves both `acceptedTarget` and `acceptedH1` null.
+
+`target-installation-contract.ts` renders the exact caller. Its caller path is
+`.github/workflows/ef70-target-preparation-caller.yml`; its producer path is
+`.github/workflows/ef70-target-installation.yml`. The caller branch is
+`prep/ef70-target-install-0101`, distinct from the source qualification branch.
+Caller and reusable workflow both request only contents/actions/checks read.
+
+The job authenticates the actual caller, current producer ancestry, original
+producer run/job/check-suite/Actions App and all nine executed gates before
+installing dependencies. The explicit immutable pretransition source remains
+8c16e5db; the independently retained Host checkpoint remains 8e267427. Neither
+is presented as the caller or current PR head. It composes the real lock through
+the existing Central owner, checks the exact public five-package archives and
+full inventories, runs pnpm 11.24.0 online, retires only the observed owned
+fixture modules, and performs a fresh offline install in the same physical
+fixture using the retained store. Both installs require frozen lock, no scripts
+or pnpmfile, copied package files, store integrity, strict engines and strict
+peers. Installed package counts come from the actual complete physical census.
+
+`admit-target-installation.ts` is the mandatory intake before a reviewed freeze.
+It re-reads official original run, attempt-1 job, exact caller check/App, artifact
+ID/digest/size/provenance and shared producer evidence; verifies the canonical
+caller bytes and ancestry; then reuses the bounded original-ZIP inspector. It
+checks the full retained file census, raw command streams, both physical
+installation observations and all five original archive digests. Its output is
+`AUTHENTICATED_INSTALLATION_OBSERVATIONS`, with `acceptedTarget: null`. This
+output and the original provider/ZIP capture must receive independent review
+before their actual selected lock and observed count are frozen in a new H1
+producer commit. The final H1 producer still requires its complete original
+eight-gate preflight and a new immutable Extension caller; no preparation result
+counts as any of the 47 managed operations. Historical partial H1 and failed
+prospective offline observations remain failures.
+
+New source qualification retains all existing shared nine gates and H1
+regressions. The target tests exercise synthetic negative contract fixtures;
+they do not install a target or manufacture a qualified receipt. Publication
+first qualifies this combined lint/installer source on the neutral followup
+branch. Only after actual protected cohort acceptance may the distinct caller
+be frozen and reviewed. Existing historical workflows are never rerun.

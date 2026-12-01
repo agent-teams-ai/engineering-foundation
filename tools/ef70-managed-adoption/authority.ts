@@ -278,8 +278,9 @@ export function assertSuccessorEnrollment(
     caller_workflow_path: ".github/workflows/docs-protocol.yml",
     fixed_gate_command: "pnpm docs:protocol:check",
     required_check_context: "docs-protocol / docs-protocol-check",
-  }))
+  })) {
     assert.equal(enrollment[key], value, "Protected successor enrollment: " + key);
+  }
   assert(
     ["rollout_pending", "bound"].includes(
       text(enrollment["cohort_binding_status"], "Enrollment status"),

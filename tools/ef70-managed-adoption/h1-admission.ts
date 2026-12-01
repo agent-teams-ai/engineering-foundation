@@ -40,8 +40,9 @@ export function admitOriginalH1Preflight(
     head_sha: selected.harnessRevision,
     head_branch: successorPreflightBranch,
     path: ".github/workflows/ef70-managed-campaign.yml",
-  }))
+  })) {
     assert.equal(run[key], expected, "Original H1 producer run: " + key);
+  }
   for (const key of ["repository", "head_repository"]) {
     const repo = row(run[key], key);
     assert.equal(repo["id"], 1316243988);
@@ -73,8 +74,9 @@ export function admitOriginalH1Preflight(
     workflow: run["path"],
     workflowId: run["workflow_id"],
     runUrl: run["html_url"],
-  }))
+  })) {
     assert.equal(recorded[key], expected, "Actual retained preflight binding: " + key);
+  }
   assert.deepEqual(recorded["actualRequiredSteps"], steps);
 }
 
@@ -179,13 +181,14 @@ export async function admitAcceptedH1(
   for (const [label, revision] of [
     ["source", text(inputs.frame["sourceRevision"], "Source snapshot")],
     ["host-checkpoint", text(inputs.frame["hostCheckpointRevision"], "Host checkpoint")],
-  ] as const)
+  ] as const) {
     evidence.git(c.host, label + "-ancestor-h1-caller", [
       "merge-base",
       "--is-ancestor",
       revision,
       selected.hostRevision,
     ]);
+  }
   evidence.git(c.host, "h1-caller-ancestor-h2", [
     "merge-base",
     "--is-ancestor",

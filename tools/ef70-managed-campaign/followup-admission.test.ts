@@ -52,7 +52,7 @@ const target: QualifiedSuccessorTarget = {
 };
 
 // Synthetic boundary observations only. No GitHub run, controller, install, campaign or receipt is executed.
-function fixture() {
+function fixtureStore() {
   const prefix = "ef70-evidence-991-1/",
     root = "/synthetic/" + prefix.slice(0, -1);
   const files = new Map<string, Buffer>();
@@ -64,6 +64,13 @@ function fixture() {
     path: root + "/" + name,
     sha256: hash(files.get(prefix + name)!),
   });
+  return { prefix, root, files, put, json, selection };
+}
+
+type FixtureStore = ReturnType<typeof fixtureStore>;
+type FixtureAdd = (name: string, kind: string, label: string) => void;
+
+function fixtureBootstrap({ root, put }: FixtureStore): Row {
   const bootstrap: Row = {
     schemaVersion: 1,
     evidenceRoot: root,
@@ -99,15 +106,15 @@ function fixture() {
     hostRun: "991",
     hostAttempt: "1",
   });
-  const names = ["o", "f", "l", "c", "cc", "m1", "m2"];
-  const markers = names.map((name) => {
-    const path = `orchestration/case-${name}-complete.json`;
-    put(path, { case: name });
-    return selection(path);
-  });
-  const calls: Row[] = [],
-    refusals: Row[] = [];
-  const add = (name: string, kind: string, label: string) => {
+  return bootstrap;
+}
+
+function fixtureAdd(
+  { root, prefix, files, put, selection }: FixtureStore,
+  calls: Row[],
+  refusals: Row[],
+): FixtureAdd {
+  return (name: string, kind: string, label: string) => {
     const output = `case-${name}/${calls.length + 1}-${label}`;
     const result: Row = {};
     if (kind === "refusal") {
@@ -207,19 +214,30 @@ function fixture() {
       });
     }
   };
+}
+
+function populateFixtureCalls(add: FixtureAdd): void {
   const refusalIds = Object.keys(contracts);
   for (const name of refusalIds.filter(
     (id) => !["host-overlap", "stale-current-head", "stale-current-digest"].includes(id),
-  ))
+  )) {
     add("o", "refusal", name);
-  for (let i = 0; i < 5; i++) add("o", "driver", "operation-" + i);
+  }
+  for (let i = 0; i < 5; i++) {
+    add("o", "driver", "operation-" + i);
+  }
   for (const name of ["f", "l"]) {
     add(name, "cold", "cold");
-    for (let i = 0; i < 4; i++) add(name, "driver", "operation-" + i);
+    for (let i = 0; i < 4; i++) {
+      add(name, "driver", "operation-" + i);
+    }
   }
-  for (const name of ["host-overlap", "stale-current-head", "stale-current-digest"])
+  for (const name of ["host-overlap", "stale-current-head", "stale-current-digest"]) {
     add("c", "refusal", name);
-  for (let i = 0; i < 5; i++) add("c", "driver", "operation-" + i);
+  }
+  for (let i = 0; i < 5; i++) {
+    add("c", "driver", "operation-" + i);
+  }
   add("cc", "cold-committed", "cold-committed-restore");
   add("cc", "driver", "restore");
   for (const [name, count] of [
@@ -228,21 +246,13 @@ function fixture() {
   ] as const) {
     add(name, "cold", "cold");
     add(name, "activation-failure", "activation-failure");
-    for (let i = 0; i < count; i++) add(name, "driver", "operation-" + i);
+    for (let i = 0; i < count; i++) {
+      add(name, "driver", "operation-" + i);
+    }
   }
-  const complete: Row = {
-    schemaVersion: 1,
-    evidenceClass: "actual-published-controller-disposable-campaign",
-    sourceRevision: inputs.frame["sourceRevision"],
-    authorityRevision: target.authorityRevision,
-    cases: names,
-    markers,
-    calls,
-    refusals,
-    qualifiedAdoptionClaim: false,
-    enrollmentObservedClaim: false,
-    canaryClaim: false,
-  };
+}
+
+function fixtureProvider() {
   const repo = { id: 1333298097, full_name: "agent-teams-ai/extension-foundation" };
   const run: Row = {
     id: 991,
@@ -297,6 +307,36 @@ function fixture() {
       head_repository_id: 1333298097,
     },
   };
+  return { run, jobs, artifact };
+}
+
+function fixture() {
+  const store = fixtureStore();
+  const { prefix, root, files, put, json, selection } = store;
+  const bootstrap = fixtureBootstrap(store);
+  const names = ["o", "f", "l", "c", "cc", "m1", "m2"];
+  const markers = names.map((name) => {
+    const path = `orchestration/case-${name}-complete.json`;
+    put(path, { case: name });
+    return selection(path);
+  });
+  const calls: Row[] = [],
+    refusals: Row[] = [];
+  populateFixtureCalls(fixtureAdd(store, calls, refusals));
+  const complete: Row = {
+    schemaVersion: 1,
+    evidenceClass: "actual-published-controller-disposable-campaign",
+    sourceRevision: inputs.frame["sourceRevision"],
+    authorityRevision: target.authorityRevision,
+    cases: names,
+    markers,
+    calls,
+    refusals,
+    qualifiedAdoptionClaim: false,
+    enrollmentObservedClaim: false,
+    canaryClaim: false,
+  };
+  const { run, jobs, artifact } = fixtureProvider();
   const validate = () => {
     put("orchestration/campaign-complete.json", complete);
     const selected = {

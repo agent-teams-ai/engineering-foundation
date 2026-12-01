@@ -64,8 +64,9 @@ function originalRun(selected: AcceptedH1Selection, observed: H1Observations): v
     event: "push",
     head_branch: branch,
     path: callerWorkflow,
-  }))
+  })) {
     assert.equal(run[key], expected, "Original H1 run: " + key);
+  }
   for (const field of ["repository", "head_repository"]) {
     const repo = successorRow(run[field], field);
     assert.equal(repo["id"], 1333298097);
@@ -120,8 +121,9 @@ function originalRun(selected: AcceptedH1Selection, observed: H1Observations): v
     head_branch: branch,
     repository_id: 1333298097,
     head_repository_id: 1333298097,
-  }))
+  })) {
     assert.equal(origin[key], value);
+  }
 }
 
 function evidenceReader(observed: H1Observations, selected: AcceptedH1Selection) {
@@ -170,8 +172,9 @@ function settled(call: Row, reader: Reader): void {
     output,
   );
   const final = reader.json(stem + "-processes-final.json");
-  for (const field of ["livePrior", "ownedCwd", "unresolvedCwd"])
+  for (const field of ["livePrior", "ownedCwd", "unresolvedCwd"]) {
     assert.deepEqual(final[field], []);
+  }
   const observer = successorRow(final["observer"], "Original settlement observer");
   assert.equal(observer["violation"], null);
   assert.equal(observer["retentionFailure"], null);
@@ -208,8 +211,9 @@ function refusal(call: Row, result: Row, reader: Reader): string {
   );
   const status = issues[0]!["code"] === "DOCS_CONSUMER_EXECUTION_FAILURE" ? 3 : 1;
   assert.equal(result["status"], status);
-  for (const key of ["trackedImagesUnchanged", "priorLocalEvidenceUnchanged", "proofsUnchanged"])
+  for (const key of ["trackedImagesUnchanged", "priorLocalEvidenceUnchanged", "proofsUnchanged"]) {
     assert.equal(result[key], true);
+  }
   assert.equal(result["publicBarrier"], "idle");
   const delta = successorRow(result["localEvidenceDelta"], "Actual local evidence delta");
   assert.equal(delta["priorEvidenceUnchanged"], true);
@@ -229,7 +233,9 @@ function refusal(call: Row, result: Row, reader: Reader): string {
   assert(
     typeof child["pid"] === "number" && Number.isSafeInteger(child["pid"]) && child["pid"] > 0,
   );
-  for (const field of ["signal", "error"]) assert.equal(child[field], null);
+  for (const field of ["signal", "error"]) {
+    assert.equal(child[field], null);
+  }
   assert.equal(child["status"], status);
   assert.equal(retirement["spawnedChildPid"], child["pid"]);
   assert.equal(owner["pid"], child["pid"]);
@@ -245,6 +251,26 @@ function refusal(call: Row, result: Row, reader: Reader): string {
   assert.equal(hash(content), retirement["sha256"]);
   assert.deepEqual(successorRow(JSON.parse(content.toString("utf8")), "Raw retired owner"), owner);
   return name;
+}
+
+function assertPublishedControllerArchives(
+  bootstrap: Row,
+  publishedArchives: readonly Row[],
+): void {
+  const archives = rows(bootstrap["controllerArchivesVerification"]);
+  assert.equal(archives.length, 4);
+  assert.equal(publishedArchives.length, 4);
+  for (const expected of publishedArchives) {
+    const found = archives.filter((entry) => entry["name"] === expected["name"]);
+    assert.equal(found.length, 1);
+    for (const field of ["name", "version", "sha256", "integrity", "bytes", "url"]) {
+      assert.equal(found[0]![field], expected[field]);
+    }
+  }
+  const controller = archives.find(
+    (entry) => entry["name"] === "@agent-teams/docs-protocol-agent-teams",
+  );
+  assert.equal(controller?.["version"], "0.10.1");
 }
 
 /** Count admission over the separately verified original artifact; never a receipt generator. */
@@ -268,8 +294,9 @@ export function validateActualH1Evidence(
     authorityRevision: target.authorityRevision,
     hostRepository: "agent-teams-ai/extension-foundation",
     hostRepositoryId: 1333298097,
-  }))
+  })) {
     assert.equal(bootstrap[key], value);
+  }
   assert.equal(
     successorRow(bootstrap["candidate"], "Actual candidate")["sha256"],
     target.candidateDigest,
@@ -284,8 +311,9 @@ export function validateActualH1Evidence(
     cohortId: target.cohortId,
     recordDigest: target.recordDigest,
     qualificationEventDigest: target.qualificationEventDigest,
-  }))
+  })) {
     assert.equal(projection[key], value);
+  }
   assert.deepEqual(projection["canaryRepositoryIds"], ["1333298097"]);
   const runtime = successorRow(projection["runtime"], "Actual qualified runtime");
   assert.equal(
@@ -301,19 +329,7 @@ export function validateActualH1Evidence(
   assert.equal(String(preflight["runId"]), selected.preflightRunId);
   assert.equal(preflight["attempt"], 1);
   assert.equal(preflight["head"], selected.harnessRevision);
-  const archives = rows(bootstrap["controllerArchivesVerification"]);
-  assert.equal(archives.length, 4);
-  assert.equal(publishedArchives.length, 4);
-  for (const expected of publishedArchives) {
-    const found = archives.filter((entry) => entry["name"] === expected["name"]);
-    assert.equal(found.length, 1);
-    for (const field of ["name", "version", "sha256", "integrity", "bytes", "url"])
-      assert.equal(found[0]![field], expected[field]);
-  }
-  const controller = archives.find(
-    (entry) => entry["name"] === "@agent-teams/docs-protocol-agent-teams",
-  );
-  assert.equal(controller?.["version"], "0.10.1");
+  assertPublishedControllerArchives(bootstrap, publishedArchives);
   const start = reader.json("orchestration/campaign-start.json");
   assert.equal(start["hostRevision"], selected.hostRevision);
   assert.equal(start["harnessRevision"], selected.harnessRevision);
@@ -327,8 +343,9 @@ export function validateActualH1Evidence(
   assert.equal(complete["evidenceClass"], "actual-published-controller-disposable-campaign");
   assert.equal(complete["sourceRevision"], inputs.frame["sourceRevision"]);
   assert.equal(complete["authorityRevision"], target.authorityRevision);
-  for (const field of ["qualifiedAdoptionClaim", "enrollmentObservedClaim", "canaryClaim"])
+  for (const field of ["qualifiedAdoptionClaim", "enrollmentObservedClaim", "canaryClaim"]) {
     assert.equal(complete[field], false);
+  }
   assert.deepEqual(complete["cases"], Object.keys(caseCalls));
   const markers = rows(complete["markers"]);
   assert.equal(markers.length, 7);
@@ -358,14 +375,17 @@ export function validateActualH1Evidence(
         .relative(successorRow(call["result"], "Selected result")["path"])
         .startsWith(output + "/"),
     );
-    if (kind === "refusal") refusals.push(refusal(call, result, reader));
+    if (kind === "refusal") {
+      refusals.push(refusal(call, result, reader));
+    }
     if (["cold", "cold-committed", "activation-failure"].includes(kind)) {
       settled(call, reader);
       settlements.push(`${name}:${kind}`);
     }
   }
-  for (const [name, count] of Object.entries(caseCalls))
+  for (const [name, count] of Object.entries(caseCalls)) {
     assert.equal(calls.filter((call) => call["case"] === name).length, count);
+  }
   assert.deepEqual(refusals.toSorted(), refusalNames.toSorted());
   assert.deepEqual(
     rows(complete["refusals"])

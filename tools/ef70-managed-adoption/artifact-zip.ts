@@ -11,7 +11,9 @@ export interface ZipCommands {
 }
 export function archiveCommandEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const selected = { ...environment };
-  for (const name of ["UNZIP", "UNZIPOPT", "ZIPINFO", "ZIPINFOOPT"]) delete selected[name];
+  for (const name of ["UNZIP", "UNZIPOPT", "ZIPINFO", "ZIPINFOOPT"]) {
+    delete selected[name];
+  }
   return selected;
 }
 
@@ -54,7 +56,9 @@ export function admitZipMetadata(value: unknown, prefix: string): readonly Row[]
     const canonical = name.replace(/\/$/u, "").toLowerCase();
     assert(!names.has(canonical), "Duplicate or case-colliding ZIP member");
     names.add(canonical);
-    if (!name.endsWith("/")) fileNames.add(canonical);
+    if (!name.endsWith("/")) {
+      fileNames.add(canonical);
+    }
     assert(
       name.startsWith(prefix) || name.startsWith(prefix.replace("ef70-evidence-", "ef70-quality-")),
       "Foreign artifact namespace",
@@ -72,7 +76,9 @@ export function admitZipMetadata(value: unknown, prefix: string): readonly Row[]
     if (name.endsWith("/")) {
       assert.equal(entry["bytes"], 0);
       assert([0, 0o040000].includes(Number(entry["mode"])));
-    } else assert.notEqual(entry["mode"], 0o040000);
+    } else {
+      assert.notEqual(entry["mode"], 0o040000);
+    }
     assert(Number(entry["bytes"]) <= 32 * 1024 * 1024, "One member exceeds the owner byte bound");
     expanded += Number(entry["bytes"]);
     assert(expanded <= 1792 * 1024 * 1024, "Original evidence plus quality ZIP exceeds byte bound");
@@ -131,7 +137,9 @@ export function inspectOfficialZip(
   let selectedBytes = 0;
   const read = (name: string): Buffer => {
     const cached = cache.get(name);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     assert(memberSizes.has(name) && !name.endsWith("/"), "Missing unique original member");
     selectedBytes += memberSizes.get(name)!;
     assert(selectedBytes <= 128 * 1024 * 1024, "Selected evidence exceeds expanded byte bound");

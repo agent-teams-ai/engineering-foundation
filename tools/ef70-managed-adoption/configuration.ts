@@ -121,8 +121,9 @@ export function configuration(): SnapshotAdoptionConfig {
     EF70_H1_RUN_ID: followup.acceptedH1.runId,
     EF70_H1_ARTIFACT_ID: followup.acceptedH1.artifactId,
     EF70_H1_ARTIFACT_DIGEST: followup.acceptedH1.artifactDigest,
-  }))
+  })) {
     assert.equal(required(name), expected, "Frozen original H1 archive selection");
+  }
   const targetCohort = cohortId(required("EF70_ADOPTION_COHORT"));
   assert.equal(targetCohort, followup.target.cohortId);
   const roots = initializeCampaignRoots();

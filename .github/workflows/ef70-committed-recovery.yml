@@ -176,6 +176,16 @@ jobs:
             tools/ef70-managed-campaign/cold-processes.ts \
             tools/ef70-managed-campaign/compiler-guard.ts \
             tools/ef70-managed-campaign/compose-selected-lock.ts \
+            tools/ef70-managed-campaign/admit-target-installation.ts \
+            tools/ef70-managed-campaign/prepare-target-installation.ts \
+            tools/ef70-managed-campaign/target-installation-authority.ts \
+            tools/ef70-managed-campaign/target-installation-census.ts \
+            tools/ef70-managed-campaign/target-installation-contract.ts \
+            tools/ef70-managed-campaign/target-installation-evidence.ts \
+            tools/ef70-managed-campaign/target-installation-fixtures.ts \
+            tools/ef70-managed-campaign/target-installation-io.ts \
+            tools/ef70-managed-campaign/target-installation-provider.ts \
+            tools/ef70-managed-campaign/target-installation.test.ts \
             tools/ef70-managed-campaign/controller-authentication.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
             tools/ef70-managed-campaign/hosted-cwd.ts \
@@ -246,7 +256,7 @@ jobs:
           EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/adoption-test-guard.jsonl
         run: |
           set -Eeuo pipefail
-          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts --test --test-concurrency=1 tools/ef70-managed-adoption/admission.test.ts tools/ef70-managed-adoption/successor-admission.test.ts tools/ef70-managed-campaign/followup-admission.test.ts tools/ef70-managed-adoption/local-evidence.test.ts tools/ef70-managed-adoption/processes.test.ts tools/ef70-managed-adoption/process-reconciliation.test.ts tools/ef70-managed-campaign/hosted-cwd.test.ts tools/ef70-managed-campaign/process-reconciliation.test.ts 2>&1 | tee "$EF70_QUALITY_ROOT/adoption-contracts.log"
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts --test --test-concurrency=1 tools/ef70-managed-adoption/admission.test.ts tools/ef70-managed-adoption/successor-admission.test.ts tools/ef70-managed-campaign/followup-admission.test.ts tools/ef70-managed-campaign/target-installation.test.ts tools/ef70-managed-adoption/local-evidence.test.ts tools/ef70-managed-adoption/processes.test.ts tools/ef70-managed-adoption/process-reconciliation.test.ts tools/ef70-managed-campaign/hosted-cwd.test.ts tools/ef70-managed-campaign/process-reconciliation.test.ts 2>&1 | tee "$EF70_QUALITY_ROOT/adoption-contracts.log"
       - name: Check committed recovery admission and intake contracts
         env:
           EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/recovery-test-guard.jsonl

@@ -132,6 +132,16 @@ jobs:
             tools/ef70-managed-campaign/cold-processes.test.ts \
             tools/ef70-managed-campaign/compiler-guard.ts \
             tools/ef70-managed-campaign/compose-selected-lock.ts \
+            tools/ef70-managed-campaign/admit-target-installation.ts \
+            tools/ef70-managed-campaign/prepare-target-installation.ts \
+            tools/ef70-managed-campaign/target-installation-authority.ts \
+            tools/ef70-managed-campaign/target-installation-census.ts \
+            tools/ef70-managed-campaign/target-installation-contract.ts \
+            tools/ef70-managed-campaign/target-installation-evidence.ts \
+            tools/ef70-managed-campaign/target-installation-fixtures.ts \
+            tools/ef70-managed-campaign/target-installation-io.ts \
+            tools/ef70-managed-campaign/target-installation-provider.ts \
+            tools/ef70-managed-campaign/target-installation.test.ts \
             tools/ef70-managed-campaign/controller-successor-inputs.ts \
             tools/ef70-managed-campaign/freeze-successor-caller.ts \
             tools/ef70-managed-campaign/hosted-cwd.ts \
@@ -193,6 +203,7 @@ jobs:
             tests/ef70-managed-campaign-linux-authority.test.ts \
             tools/ef70-managed-campaign/installed-controller-inventory.test.ts \
             tools/ef70-managed-campaign/successor-selection.test.ts \
+            tools/ef70-managed-campaign/target-installation.test.ts \
             tools/ef70-managed-campaign/local-evidence.test.ts \
             tools/ef70-managed-campaign/hosted-cwd.test.ts \
             tools/ef70-managed-campaign/cold-processes.test.ts \

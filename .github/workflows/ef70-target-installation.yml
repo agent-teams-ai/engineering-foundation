@@ -1,0 +1,115 @@
+name: EF70 source-bound target installation preparation
+on:
+  workflow_call:
+    inputs:
+      selection_json:
+        description: Reviewed non-null source-bound target and exact producer preflight selection
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  checks: read
+concurrency:
+  group: ef70-target-installation-${{ github.repository_id }}-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  target-installation:
+    name: ef70-target-installation
+    if: ${{ github.repository == 'agent-teams-ai/engineering-foundation' && github.repository_id == '1316243988' && github.event_name == 'push' && github.ref == 'refs/heads/prep/ef70-target-install-0101' && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: producer
+    env:
+      EF70_TARGET_SELECTION_JSON: ${{ inputs.selection_json }}
+      PNPM_MAX_WORKERS: "1"
+      GOMAXPROCS: "2"
+      RAYON_NUM_THREADS: "2"
+      NX_DAEMON: "false"
+      EF70_HOSTED_CWD_READLINK: "1"
+      CI: "true"
+    steps:
+      - name: Checkout the exact qualified producer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/engineering-foundation
+          ref: ${{ fromJSON(inputs.selection_json).producerRevision }}
+          path: producer
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout the original immutable preparation caller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: target-caller
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout the explicit immutable pretransition source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/extension-foundation
+          ref: 8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c
+          path: target-source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout the explicit current protected qualified authority
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/.github
+          ref: ${{ fromJSON(inputs.selection_json).authorityRevision }}
+          path: target-authority
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        id: bun
+        with: { bun-version: "1.4.3" }
+      - name: Prepare bounded diagnostics and two actual CPUs
+        run: |
+          set -Eeuo pipefail
+          runner_temp="$(realpath "$RUNNER_TEMP")"
+          quality_root="${runner_temp}/ef70-quality-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -m 700 "$quality_root"
+          selected_cpus="$(python3 -c 'import os; cpus=sorted(os.sched_getaffinity(0)); assert len(cpus)>=2; print(",".join(map(str,cpus[:2])))')"
+          printf 'EF70_QUALITY_ROOT=%s\nEF70_CPUSET=%s\n' "$quality_root" "$selected_cpus" >> "$GITHUB_ENV"
+          printf 'EF70_NODE26_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - name: Authenticate immutable preparation inputs before installation
+        env:
+          EF70_GITHUB_READ_TOKEN: ${{ github.token }}
+        run: taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" tools/ef70-managed-campaign/prepare-target-installation.ts preflight
+      - name: Install the exact qualified producer profile
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          taskset -c "$EF70_CPUSET" bun tools/dev.mts install 2>&1 | tee "$EF70_QUALITY_ROOT/producer-install.log"
+      - name: Build the exact qualified archive inspector
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          taskset -c "$EF70_CPUSET" bun tools/dev.mts build 2>&1 | tee "$EF70_QUALITY_ROOT/producer-build.log"
+      - name: Provision the published current managed pnpm
+        run: |
+          set -Eeuo pipefail
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" scripts/provision-current-managed-pnpm.ts 2>&1 | tee "$EF70_QUALITY_ROOT/current-managed-pnpm.log"
+      - name: Observe online and fresh offline target installations
+        env:
+          EF70_GITHUB_READ_TOKEN: ${{ github.token }}
+          EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/target-compiler-guard.jsonl
+        run: taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts tools/ef70-managed-campaign/prepare-target-installation.ts installation
+      - name: Retain actual target preparation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ef70-target-installation-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}
+            ${{ runner.temp }}/ef70-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

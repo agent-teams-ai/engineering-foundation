@@ -119,13 +119,14 @@ export function admitCheckouts(evidence: AdoptionEvidence): SourceAdmission {
   for (const [label, revision] of [
     ["source", c.sourceRevision],
     ["host-checkpoint", text(c.followup.inputs.frame["hostCheckpointRevision"], "Host checkpoint")],
-  ])
+  ]) {
     evidence.git(c.host, label + "-ancestor-current-host", [
       "merge-base",
       "--is-ancestor",
       revision!,
       c.hostRevision,
     ]);
+  }
   assert.equal(
     evidence.git(c.host, "host-checkpoint-tree", [
       "rev-parse",

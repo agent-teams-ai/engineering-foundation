@@ -39,8 +39,9 @@ const zipEntry = (name: string, changes = {}) => ({
   ...changes,
 });
 test("both successor entrypoints refuse null H1 before creating any execution namespace", () => {
-  for (const configure of [adoptionConfiguration, recoveryConfiguration])
+  for (const configure of [adoptionConfiguration, recoveryConfiguration]) {
     assert.throws(configure, /EF70_FOLLOWUP_H1_PENDING/u);
+  }
 });
 test("ZIP directory admits only unique literal files in the exact original namespace", () => {
   assert.equal(admitZipMetadata([zipEntry(prefix + "bootstrap/a.json")], prefix).length, 1);
@@ -55,19 +56,21 @@ test("ZIP directory admits only unique literal files in the exact original names
     prefix + "a\\b",
     prefix + "a\r",
     "ef70-evidence-13-1/a",
-  ])
+  ]) {
     assert.throws(() => admitZipMetadata([zipEntry(name)], prefix));
+  }
   for (const names of [
     [prefix + "A", prefix + "a"],
     [prefix + "a", prefix + "a"],
     [prefix + "a", prefix + "a/b"],
-  ])
+  ]) {
     assert.throws(() =>
       admitZipMetadata(
         names.map((name) => zipEntry(name)),
         prefix,
       ),
     );
+  }
 });
 test("ZIP metadata refuses aliases, special files, encryption and oversized expansion", () => {
   for (const change of [
@@ -77,8 +80,9 @@ test("ZIP metadata refuses aliases, special files, encryption and oversized expa
     { method: 99 },
     { bytes: -1 },
     { bytes: 32 * 1024 * 1024 + 1 },
-  ])
+  ]) {
     assert.throws(() => admitZipMetadata([zipEntry(prefix + "a", change)], prefix));
+  }
   assert.throws(() =>
     admitZipMetadata(
       Array.from({ length: 57 }, (_, index) =>
@@ -303,7 +307,7 @@ test("a qualified registry record alone does not replace current protected gener
     { desired_cohort_id: "docs-2026-10-03-stable31" },
     { exact_package_version: "0.6.2" },
     { cohort_binding_status: "bootstrap_pending" },
-  ])
+  ]) {
     assert.throws(() =>
       assertSuccessorEnrollment(
         { ...policy, repositories: [{ ...entry, ...change }] },
@@ -311,6 +315,7 @@ test("a qualified registry record alone does not replace current protected gener
         workflow,
       ),
     );
+  }
 });
 
 test("candidate caller templates remain closed until H1 and distinguish finite H2 from current F recovery", () => {
@@ -359,14 +364,15 @@ test("candidate caller templates remain closed until H1 and distinguish finite H
   assert.equal(currentFields["adoption_harness_revision"], recovery.harnessRevision);
 });
 
+const readWorkflow = (name: string) =>
+  row(
+    parse(
+      readFileSync(new URL(`../../.github/workflows/ef70-${name}.yml`, import.meta.url), "utf8"),
+    ),
+    "Actual workflow",
+  );
+
 test("one shared producer workflow retains all nine gates while both consumers use safe original ZIP intake", () => {
-  const readWorkflow = (name: string) =>
-    row(
-      parse(
-        readFileSync(new URL(`../../.github/workflows/ef70-${name}.yml`, import.meta.url), "utf8"),
-      ),
-      "Actual workflow",
-    );
   const adoption = readWorkflow("canonical-adoption"),
     recovery = readWorkflow("committed-recovery");
   assert.deepEqual(Object.keys(row(adoption["on"], "Adoption events")), ["workflow_call"]);
@@ -388,8 +394,9 @@ test("one shared producer workflow retains all nine gates while both consumers u
   assert.deepEqual(preflightSteps, recoveryPreflightSteps);
   assert.equal(preflightSteps.length, 9);
   const steps = preflight["steps"] as Record<string, unknown>[];
-  for (const gate of preflightSteps)
+  for (const gate of preflightSteps) {
     assert.equal(steps.filter((step) => step["name"] === gate).length, 1, gate);
+  }
   const cleanup = String(
     steps.find(
       (step) => step["name"] === "Run explicit Stack cleanup and require unchanged source",
@@ -399,11 +406,12 @@ test("one shared producer workflow retains all nine gates while both consumers u
     (match) => match[1]!,
   );
   assert(cleanupPaths.length > 0 && new Set(cleanupPaths).size === cleanupPaths.length);
-  for (const path of cleanupPaths)
+  for (const path of cleanupPaths) {
     assert(
       lstatSync(new URL("../../" + path, import.meta.url)).isFile(),
       "Actual cleanup input: " + path,
     );
+  }
   assert.match(
     String(
       steps.find((step) => step["name"] === "Check the complete actual committed delta")!["run"],
@@ -471,8 +479,9 @@ test("Actions read token is retained only for the exact same-repository original
     "https://api.github.com/repos/agent-teams-ai/engineering-foundation/actions/runs/12/attempts/1",
     "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/secrets",
     "https://api.github.com/repos/agent-teams-ai/extension-foundation/actions/runs/12/rerun",
-  ])
+  ]) {
     assert.equal(followupObservationHeaders(new URL(url), {}, env)["Authorization"], undefined);
+  }
   assert.throws(() =>
     followupObservationHeaders(original, {}, { ...env, EF70_GITHUB_READ_TOKEN: "bad\nvalue" }),
   );

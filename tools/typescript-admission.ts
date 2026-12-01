@@ -23,8 +23,27 @@ function within(root: string, path: string): boolean {
 
 async function admittedFile(path: string, root: string): Promise<string> {
   const physical = await realpath(path);
-  if (!within(root, physical) || !(await stat(physical)).isFile()) {
-    throw new Error("Repository TypeScript file escapes its installed package or is not regular.");
+  const contained = within(root, physical);
+  const observed = contained ? await stat(physical) : undefined;
+  if (!contained || !observed?.isFile()) {
+    throw new Error(
+      "Repository TypeScript file escapes its installed package or is not regular. " +
+        JSON.stringify({
+          containmentRoot: root,
+          candidate: path,
+          physical,
+          relativePath: relative(root, physical),
+          contained,
+          stat:
+            observed === undefined
+              ? null
+              : {
+                  mode: observed.mode,
+                  isFile: observed.isFile(),
+                  isDirectory: observed.isDirectory(),
+                },
+        }),
+    );
   }
   return physical;
 }

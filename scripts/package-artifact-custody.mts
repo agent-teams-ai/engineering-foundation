@@ -56,6 +56,34 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
+function physicalPathObservation(
+  requested: string,
+  expected: string,
+  physical: string,
+  leaf: BigIntStats | undefined,
+): string {
+  try {
+    return JSON.stringify({
+      requested: requested.slice(0, 512),
+      expected: expected.slice(0, 512),
+      physical: physical.slice(0, 512),
+      leaf:
+        leaf === undefined
+          ? null
+          : {
+              kind: leaf.isFile() ? "file" : leaf.isDirectory() ? "directory" : "other",
+              dev: leaf.dev.toString(),
+              ino: leaf.ino.toString(),
+              mode: leaf.mode.toString(),
+              nlink: leaf.nlink.toString(),
+              size: leaf.size.toString(),
+            },
+    });
+  } catch {
+    return '{"observationError":"formatting-unavailable"}';
+  }
+}
+
 export async function assertPhysicalPath(path: string, directory = false): Promise<BigIntStats> {
   let current = resolve(path);
   let leaf: BigIntStats | undefined;
@@ -78,8 +106,11 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  if ((await realpath(path)) !== resolve(path)) {
-    fail(`path is not physical: ${path}`);
+  const physicalPath = await realpath(path);
+  const expectedPath = resolve(path);
+  if (physicalPath !== expectedPath) {
+    const observation = physicalPathObservation(path, expectedPath, physicalPath, leaf);
+    fail(`path is not physical: ${path}; observation=${observation}`);
   }
   if (leaf === undefined) {
     fail("physical path has no leaf");

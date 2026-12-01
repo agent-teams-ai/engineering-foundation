@@ -59,15 +59,44 @@ export function string(value: unknown, subject: string): string {
   return value;
 }
 
-async function rejectAuthorityBody(
+async function cancelAuthorityBody(
   body: Pick<ReadableStream<Uint8Array>, "cancel"> | null,
   error: ConsumerIntegrationNodeError,
-): Promise<never> {
+  signal?: AbortSignal,
+): Promise<void> {
   try {
-    await body?.cancel(error);
+    if (body === null) {
+      return;
+    }
+    const cancellation = body.cancel(error);
+    if (signal === undefined) {
+      await cancellation;
+      return;
+    }
+    // A transport may leave the cancellation promise pending after the deadline.
+    const { promise: aborted, reject } = Promise.withResolvers<never>();
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    try {
+      if (signal.aborted) {
+        onAbort();
+      }
+      await Promise.race([cancellation, aborted]);
+      signal.throwIfAborted();
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
   } catch (cause) {
     throw new ConsumerIntegrationNodeError(error.code, error.message, { cause });
   }
+}
+
+async function rejectAuthorityBody(
+  body: Pick<ReadableStream<Uint8Array>, "cancel"> | null,
+  error: ConsumerIntegrationNodeError,
+  signal?: AbortSignal,
+): Promise<never> {
+  await cancelAuthorityBody(body, error, signal);
   throw error;
 }
 
@@ -101,6 +130,7 @@ async function responseBytes(
         "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
         authorityHttpFailure(response, subject),
       ),
+      signal,
     );
   }
   const declared = Number(response.headers.get("content-length") ?? "0");
@@ -111,6 +141,7 @@ async function responseBytes(
         "DOCS_CONSUMER_AUTHORITY_INVALID",
         `${subject} exceeds the authority size limit.`,
       ),
+      signal,
     );
   }
   const invalidBytes = new ConsumerIntegrationNodeError(
@@ -144,7 +175,7 @@ async function responseBytes(
       }
       const nextLength = byteLength + value.byteLength;
       if (nextLength > MAXIMUM_AUTHORITY_BYTES) {
-        return await rejectAuthorityBody(reader, invalidBytes);
+        return await rejectAuthorityBody(reader, invalidBytes, signal);
       }
       if (nextLength > bytes.byteLength) {
         const capacity = Math.min(
@@ -266,11 +297,7 @@ async function readProtectedBranch(fetcher: AuthorityFetch): Promise<Uint8Array>
     authorityHttpFailure(first, "Protected central authority"),
   );
   // A read-only rate-limit response is not authority; never retain its body.
-  try {
-    await first.body?.cancel(original);
-  } catch (cause) {
-    throw new ConsumerIntegrationNodeError(original.code, original.message, { cause });
-  }
+  await cancelAuthorityBody(first.body, original, signal);
   // Both reads, body cancellation and the wait share the original read deadline.
   const requireBudget = (reservedMs = 0) => {
     if (signal.aborted || reservedMs >= deadline - consumerTimeMilliseconds()) {

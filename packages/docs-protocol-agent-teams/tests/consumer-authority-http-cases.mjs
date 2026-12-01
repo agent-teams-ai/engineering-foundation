@@ -45,6 +45,7 @@ export function registerAuthorityHttpTests() {
   registerAuthorityHttpRecoveryTests();
   registerAuthorityHttpDeadlineTests();
   registerAuthorityHttpStreamDeadlineTests();
+  registerAuthorityHttpCancellationDeadlineTests();
 }
 
 function registerAuthorityHttpRecoveryTests() {
@@ -276,7 +277,6 @@ function registerAuthorityHttpDeadlineTests() {
     assert.equal(calls, 2);
     assert.equal(timeout.mock.callCount(), 1);
   });
-
 }
 
 function registerAuthorityHttpStreamDeadlineTests() {
@@ -331,6 +331,89 @@ function registerAuthorityHttpStreamDeadlineTests() {
       assert.equal(cancellations, 1);
       assert.equal(cancellationReason, reason);
       assert.equal(timeout.mock.callCount(), 1);
+    });
+  }
+}
+
+function registerAuthorityHttpCancellationDeadlineTests() {
+  for (const scenario of [
+    {
+      name: "retryable first refusal",
+      retry: false,
+      response: { status: 429, headers: { "retry-after": "0" } },
+      code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+    },
+    {
+      name: "nonretryable first refusal",
+      retry: false,
+      response: { status: 403 },
+      code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+    },
+    {
+      name: "second refusal",
+      retry: true,
+      response: { status: 403 },
+      code: "DOCS_CONSUMER_AUTHORITY_UNAVAILABLE",
+    },
+    {
+      name: "oversized declared body",
+      retry: false,
+      response: { headers: { "content-length": String(8 * 1024 * 1024 + 1) } },
+      code: "DOCS_CONSUMER_AUTHORITY_INVALID",
+    },
+  ]) {
+    test(`protected-main ${scenario.name} cancellation shares the deadline`, async (t) => {
+      const controller = new AbortController();
+      const reason = new DOMException("Synthetic shared deadline", "TimeoutError");
+      const timeout = t.mock.method(AbortSignal, "timeout", (milliseconds) => {
+        assert.equal(milliseconds, 20_000);
+        return controller.signal;
+      });
+      const started = Promise.withResolvers();
+      const release = Promise.withResolvers();
+      let calls = 0;
+      let cancellations = 0;
+      let outcome;
+      const fetcher = async (_input, init) => {
+        assert.equal(init.signal, controller.signal);
+        if (++calls === 1 && scenario.retry) {
+          return new Response(null, { status: 429, headers: { "retry-after": "0" } });
+        }
+        return new Response(
+          new ReadableStream({
+            cancel() {
+              cancellations++;
+              started.resolve();
+              return release.promise;
+            },
+          }),
+          scenario.response,
+        );
+      };
+      const observed = assertProtectedAuthorityRevision(fetcher, "8".repeat(40)).then(
+        () => {
+          outcome = "accepted";
+        },
+        (error) => {
+          outcome = error;
+        },
+      );
+      try {
+        await started.promise;
+        controller.abort(reason);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.ok(outcome instanceof Error, "Refuse before cancellation settles");
+        assert.equal(outcome.code, scenario.code);
+        assert.equal(outcome.cause, reason);
+        assert.equal(calls, scenario.retry ? 2 : 1);
+        assert.equal(cancellations, 1);
+        assert.equal(timeout.mock.callCount(), 1);
+      } finally {
+        // The old implementation also exits, rather than hanging the suite.
+        release.resolve();
+        await observed;
+      }
+      assert.equal(calls, scenario.retry ? 2 : 1, "Late cleanup cannot cause another read");
     });
   }
 }

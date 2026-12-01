@@ -111,6 +111,16 @@ async function postFailureSchemaObservation(cli: string): Promise<string> {
     typeof value === "string" && value.length > 512 ? value.slice(0, 511) + "…" : value,
   );
 }
+async function assertNoAuditErrors(
+  errors: PublicApiAuditReport["errors"],
+  cli: string,
+): Promise<void> {
+  assert.deepEqual(
+    errors,
+    [],
+    errors.length === 0 ? undefined : await postFailureSchemaObservation(cli),
+  );
+}
 async function nativeStandardLibraryPaths(root: string): Promise<ReadonlySet<string>> {
   const consumer = createRequire(join(root, "package.json"));
   const foundation = createRequire(
@@ -292,11 +302,7 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
-    assert.deepEqual(
-      parsed.errors,
-      [],
-      parsed.errors.length === 0 ? undefined : await postFailureSchemaObservation(cli),
-    );
+    await assertNoAuditErrors(parsed.errors, cli);
     assert.equal(parsed.foundationVersion, fixture.packedManifest.version);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);

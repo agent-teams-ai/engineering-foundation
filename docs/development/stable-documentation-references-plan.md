@@ -1,7 +1,7 @@
 # Stable documentation references delivery plan
 
-Status: two independent plan review rounds complete; implementation and
-qualification pending.
+Status: source implemented; focused qualification passed on restored source.
+Final independent review, complete hosted qualification and merge pending.
 Baseline: `964366fcf10fafc8e3c15d24b1d24bf6693b8b1f`.
 Owner: Engineering Foundation / Document Authoring observation.
 
@@ -170,7 +170,8 @@ same document-origin executable qualification.
   200 times, parse5 took 284.6 ms and HAST 666.5 ms; isolated minified bundles
   were 173,130 bytes/20 inputs and 212,719 bytes/65 inputs respectively. These
   are bounded spike measurements, not package-size or general timing promises.
-- Final implementation review, native qualification and merge: pending.
+- Final current-head independent review, complete hosted qualification and
+  merge: pending.
 - Round 3, independent post-spike design review: retain public resolver plus
   explicit anchor membership, scan admitted whole URLs only, copy observed
   target bytes into private temporary files, and distinguish unique scanner URLs
@@ -193,3 +194,13 @@ same document-origin executable qualification.
   Restored source from retained patches into the persistent checkout; subsequent
   qualification must run against the restored committed head. Earlier passing
   observations are historical evidence, not a substitute for that rerun.
+- Restored-source checks passed: complete source build, 19 anchor tests on each
+  of Node 24.22.3 and 26.12.1, strict tooling typecheck, owned-file cleanup and
+  lint, and 12 deterministic operator tests without skips. Actual Lychee 0.24.2
+  passed all 30 native scenarios, including the documented CLI and a target
+  changed after a successful scan: required links were demoted to unverified.
+- Final scope review found that applying local unsafe-path findings inside this
+  cross-repository operator could contradict admitted historical local evidence.
+  Removed that duplicate policy: all non-required references are out of scope.
+  Mixed local/required and local-only controls pass; existing local-reference
+  governance and required cross-repository containment remain authoritative.

@@ -103,9 +103,10 @@ The report separates required sections from other references:
 - **Violation:** a selected target or supported section is missing.
 - **Unverified:** a required repository/ref is unmapped or outside its declared
   target scope. This prevents a complete successful result.
-- **Outside section scope:** unrelated external URLs, whole-document citations
-  without fragments and GitHub `#L...` evidence are listed separately and never
-  counted as checked sections.
+- **Outside section scope:** local references, unrelated external URLs,
+  whole-document citations without fragments and GitHub `#L...` evidence are
+  listed separately and never counted as checked sections. The existing
+  local-reference capability owns local containment and historical exceptions.
 - **Incomplete:** missing/dirty/mismatched snapshots, empty required scope,
   scanner failure or incomplete output prevents successful qualification.
 

@@ -28,6 +28,9 @@ const packageFiles = [
 const entrypoints = [".", "./local-mode"] as const;
 const digest = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 const jsonBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+function auditDiagnostics(errors: readonly string[]): string {
+  return `Installed public-api-audit diagnostics: ${JSON.stringify(errors).slice(0, 16_384)}`;
+}
 function record(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
   return value as Record<string, unknown>;
@@ -242,7 +245,8 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
-    assert.equal(parsed.foundationVersion, fixture.packedManifest.version);
+    const diagnostics = auditDiagnostics(parsed.errors);
+    assert.equal(parsed.foundationVersion, fixture.packedManifest.version, diagnostics);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);
     assert.equal(parsed.exitCode, 2);

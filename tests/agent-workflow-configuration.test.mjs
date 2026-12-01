@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
@@ -257,6 +258,37 @@ async function minimalSource(root) {
   );
 }
 
+async function assertChangedWorkflowInvocation(parent, profile, result) {
+  try {
+    assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
+  } catch (failure) {
+    // The bounded test reporter cannot retain a complete CLI error envelope.
+    // Keep only this synthetic fixture's output, never its environment.
+    try {
+      await writeFile(
+        join(tmpdir(), `${basename(parent)}-${profile}-failure.json`),
+        JSON.stringify({
+          schemaVersion: 1,
+          profile,
+          status: result.status,
+          signal: result.signal,
+          error: result.error?.message.slice(0, 2048),
+          stdout: typeof result.stdout === "string" ? result.stdout.slice(0, 4096) : null,
+          stderr: typeof result.stderr === "string" ? result.stderr.slice(0, 4096) : null,
+        }),
+        { flag: "wx", mode: 0o600 },
+      );
+    } catch (retention) {
+      throw new AggregateError(
+        [failure, retention],
+        "Changed workflow fixture and diagnostic retention failed.",
+        { cause: retention },
+      );
+    }
+    throw failure;
+  }
+}
+
 test("actual changed workflow follows Bun source and recorded pnpm Node projection policies", async () => {
   const parent = await ownedTemporaryRoot("changed-profile-managers-");
   const sourceRoot = join(parent, "source");
@@ -369,7 +401,7 @@ capabilities:
         ],
         { cwd: root, encoding: "utf8", env: environment },
       );
-      assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
+      await assertChangedWorkflowInvocation(parent, profile, result);
     }
     const records = (await readFile(observation, "utf8"))
       .trim()

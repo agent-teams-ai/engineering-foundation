@@ -336,9 +336,12 @@ are separate outcomes and are not claimed by these fixture results.
 Owner assignment: make the workflow convenient for all organization SDKs and
 external authors, record the required agent route, qualify other-language use,
 then adopt it in Sync Foundation. The organization owns the
-[mandatory standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md);
+[mandatory standard at its reviewed revision](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md);
 Foundation owns the [executable authoring guide](../reference/universal-sdk.md).
-The assigned Sync migration is separate from this tooling implementation.
+The standard follows owner direction; its central repository publication is
+pending in [organization PR #503](https://github.com/agent-teams-ai/.github/pull/503).
+The assigned Sync migration and other SDK adoption evidence remain separate from
+this tooling implementation.
 
 Audit found a usable public observation mechanism and native generators, but
 scattered navigation, a synthetic packed observation example, no actual

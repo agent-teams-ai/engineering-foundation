@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -375,10 +375,65 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         engines: { node: ">=27" },
       }),
     );
-    assert.equal(
-      runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]).status,
-      0,
-    );
+    const lockfileArguments = ["install", "--lockfile-only", "--ignore-scripts"];
+    const engineLockfile = spawnSync(bun, lockfileArguments, { cwd: engineRoot, encoding: "utf8" });
+    try {
+      assert.equal(
+        engineLockfile.error,
+        undefined,
+        `The admitted Bun command could not start: ${engineLockfile.error?.code}`,
+      );
+      assert.equal(
+        engineLockfile.status,
+        0,
+        (engineLockfile.stdout ?? "") + (engineLockfile.stderr ?? ""),
+      );
+    } catch (failure) {
+      try {
+        await writeFile(
+          join(tmpdir(), `${basename(root)}-failure.json`),
+          JSON.stringify(
+            {
+              schemaVersion: 1,
+              phase: "engine-lockfile-install",
+              command: { executable: bun, arguments: lockfileArguments },
+              status: engineLockfile.status,
+              signal: engineLockfile.signal,
+              error:
+                engineLockfile.error === undefined
+                  ? null
+                  : {
+                      name: engineLockfile.error.name,
+                      message: engineLockfile.error.message.slice(0, 4_096),
+                      code: engineLockfile.error.code ?? null,
+                    },
+              stdout:
+                typeof engineLockfile.stdout === "string"
+                  ? engineLockfile.stdout.slice(0, 16_384)
+                  : null,
+              stderr:
+                typeof engineLockfile.stderr === "string"
+                  ? engineLockfile.stderr.slice(0, 16_384)
+                  : null,
+              stdoutTruncated:
+                typeof engineLockfile.stdout === "string" && engineLockfile.stdout.length > 16_384,
+              stderrTruncated:
+                typeof engineLockfile.stderr === "string" && engineLockfile.stderr.length > 16_384,
+            },
+            null,
+            2,
+          ) + "\n",
+          { flag: "wx", mode: 0o600 },
+        );
+      } catch (retentionFailure) {
+        throw new AggregateError(
+          [failure, retentionFailure],
+          "Bun lockfile fixture failed and diagnostic retention failed",
+          { cause: retentionFailure },
+        );
+      }
+      throw failure;
+    }
     assert.equal(
       runBun(bun, engineRoot, [
         "install",

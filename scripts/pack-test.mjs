@@ -58,6 +58,7 @@ async function installedVersion(packageName) {
 
 async function toolingVersions() {
   return {
+    nodeTypes: await installedVersion("@types/node"),
     oxlint: await installedVersion("oxlint"),
     oxlintTsgolint: await installedVersion("oxlint-tsgolint"),
     typescript: await installedVersion("typescript"),

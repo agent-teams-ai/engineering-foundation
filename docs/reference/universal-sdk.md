@@ -5,10 +5,13 @@ or language bindings for a native component. Universal SDK is the common
 development workflow in Engineering Foundation. Your SDK keeps its own API,
 runtime, package identity and release. Foundation is a **development dependency**.
 
-The [organization standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md)
-requires this workflow for organization-owned SDK work. External projects use
-the same public tools without an organization account, product catalog or
-managed enrollment. Select only the profile you need.
+The owner-required [organization standard at its reviewed revision](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md)
+applies to organization-owned SDK work. Its central repository publication is
+pending in [organization PR #503](https://github.com/agent-teams-ai/.github/pull/503).
+This guide implements the local workflow; each SDK records its own adoption and
+executed evidence. External projects use the same public tools without an
+organization account, product catalog or managed enrollment. Select only the
+profile you need.
 
 ## Start with the boundary
 

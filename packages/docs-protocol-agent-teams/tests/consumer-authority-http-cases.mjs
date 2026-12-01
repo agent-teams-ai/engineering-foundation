@@ -44,6 +44,7 @@ export function registerAuthorityHttpTests() {
   });
   registerAuthorityHttpRecoveryTests();
   registerAuthorityHttpDeadlineTests();
+  registerAuthorityHttpStreamDeadlineTests();
 }
 
 function registerAuthorityHttpRecoveryTests() {
@@ -276,6 +277,9 @@ function registerAuthorityHttpDeadlineTests() {
     assert.equal(timeout.mock.callCount(), 1);
   });
 
+}
+
+function registerAuthorityHttpStreamDeadlineTests() {
   for (const retry of [false, true]) {
     test(`protected-main ${retry ? "retry" : "initial read"} cancels on timeout`, async (t) => {
       const revision = "8".repeat(40);

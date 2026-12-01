@@ -123,14 +123,16 @@ async function responseBytes(
   const reader = response.body.getReader();
   // A delivered response stream may not inherit transport abort. Cancel its pending reads explicitly.
   const cancelOnAbort = () => {
-    void reader.cancel(signal?.reason).catch(() => undefined);
+    void reader.cancel(signal?.reason).catch(() => {
+      // The abort remains terminal even if transport cancellation fails.
+    });
   };
   signal?.addEventListener("abort", cancelOnAbort, { once: true });
   // Copy into bounded storage; tiny chunks must not create an unbounded object list.
   let bytes = new Uint8Array(64 * 1024);
   let byteLength = 0;
   try {
-    if (signal?.aborted) {
+    if (signal?.aborted === true) {
       cancelOnAbort();
     }
     signal?.throwIfAborted();

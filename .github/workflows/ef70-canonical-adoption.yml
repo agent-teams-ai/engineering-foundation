@@ -1,0 +1,180 @@
+name: EF70 canonical managed adoption
+run-name: EF70 canonical ${{ github.repository }} @${{ github.sha }} attempt ${{ github.run_attempt }}
+
+on:
+  workflow_call:
+    inputs:
+      harness_revision:
+        description: Reviewed immutable Foundation harness revision
+        required: true
+        type: string
+      preflight_run_id:
+        description: Successful ordinary producer preflight run for this revision
+        required: true
+        type: string
+      authority_revision:
+        description: Exact current protected Central revision containing the qualified target
+        required: true
+        type: string
+      target_cohort:
+        description: Exact qualified EF canary cohort with the reviewed receipt repair
+        required: true
+        type: string
+      h1_run_id:
+        description: Original separately accepted complete H1 run
+        required: true
+        type: string
+      h1_artifact_id:
+        description: Exact original H1 artifact from the frozen accepted selection
+        required: true
+        type: string
+      h1_artifact_digest:
+        description: Reviewed sha256 of the original raw H1 artifact ZIP
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ef70-adoption-${{ github.repository_id }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  actual-adoption:
+    name: ef70-canonical-adoption
+    permissions:
+      contents: read
+      actions: read
+    if: ${{ github.repository == 'agent-teams-ai/extension-foundation' && github.repository_id == '1333298097' && github.event_name == 'push' && github.ref == 'refs/heads/docs/coordinated-module-foundation-20261126' && github.event.deleted == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    defaults:
+      run:
+        working-directory: harness
+    env:
+      PNPM_MAX_WORKERS: "1"
+      GOMAXPROCS: "2"
+      RAYON_NUM_THREADS: "2"
+      NX_DAEMON: "false"
+      GIT_AUTHOR_NAME: iliya
+      GIT_COMMITTER_NAME: iliya
+      GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
+      GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
+      EF70_ADOPTION_HARNESS_REVISION: ${{ inputs.harness_revision }}
+      EF70_HARNESS_REVISION: ${{ inputs.harness_revision }}
+      EF70_ADOPTION_PREFLIGHT_RUN_ID: ${{ inputs.preflight_run_id }}
+      EF70_ADOPTION_AUTHORITY_REVISION: ${{ inputs.authority_revision }}
+      EF70_ADOPTION_COHORT: ${{ inputs.target_cohort }}
+      EF70_ADOPTION_HOST_ROOT: ${{ github.workspace }}/host
+      EF70_H1_RUN_ID: ${{ inputs.h1_run_id }}
+      EF70_H1_ARTIFACT_ID: ${{ inputs.h1_artifact_id }}
+      EF70_H1_ARTIFACT_DIGEST: ${{ inputs.h1_artifact_digest }}
+      EF70_ADOPTION_CONSUMER_ROOT: ${{ github.workspace }}/consumer
+      EF70_ADOPTION_CENTRAL_ROOT: ${{ github.workspace }}/central
+      EF70_HOSTED_CWD_READLINK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/engineering-foundation
+          ref: ${{ inputs.harness_revision }}
+          path: harness
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/extension-foundation
+          ref: 8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c
+          path: consumer
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/extension-foundation
+          ref: ${{ github.sha }}
+          path: host
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: agent-teams-ai/.github
+          ref: ${{ inputs.authority_revision }}
+          path: central
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        id: pnpm
+        env: { pnpm_config_pm_on_fail: ignore }
+        with: { version: "11.20.0", install: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        id: bun
+        with: { bun-version: "1.4.3" }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "24.22.3" }
+      - name: Capture the real generation2 controller executable
+        run: printf 'EF70_NODE24_EXECUTABLE=%s\n' "$(node -p 'process.execPath')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: "26.12.1" }
+      - name: Capture the real driver and producer install executable
+        run: |
+          set -Eeuo pipefail
+          selected_node="$(node -p 'process.execPath')"
+          printf 'EF70_NODE26_EXECUTABLE=%s\n' "$selected_node" >> "$GITHUB_ENV"
+          printf 'AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\n' "$selected_node" >> "$GITHUB_ENV"
+      - name: Prepare external diagnostics and actual CPU selection
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          runner_temp="$(realpath "$RUNNER_TEMP")"
+          quality_root="${runner_temp}/ef70-quality-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -m 700 "$quality_root"
+          {
+            printf 'EF70_QUALITY_ROOT=%s\n' "$quality_root"
+            printf 'EF70_EVIDENCE_ROOT=%s/ef70-evidence-%s-%s\n' "$runner_temp" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf 'EF70_COMPILER_GUARD_LOG=%s/node-driver-guard.jsonl\n' "$quality_root"
+          } >> "$GITHUB_ENV"
+          selected_cpus="$(python3 -c 'import os; cpus=sorted(os.sched_getaffinity(0)); assert len(cpus)>=2; print(",".join(map(str,cpus[:2])))')"
+          printf '%s\n' "$selected_cpus" > "$quality_root/cpuset.txt"
+          printf 'EF70_CPUSET=%s\n' "$selected_cpus" >> "$GITHUB_ENV"
+      - name: Admit frozen accepted H1 before followup effects
+        run: |
+          set -Eeuo pipefail
+          "$EF70_NODE26_EXECUTABLE" --input-type=module --eval 'import { readFrozenFollowupInputs } from "./tools/ef70-managed-campaign/followup-selection.ts"; readFrozenFollowupInputs();'
+      - name: Require a fresh accepted H1 artifact download namespace
+        run: test ! -e "$RUNNER_TEMP/ef70-h1-download-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+      - name: Download the exact original raw H1 artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          artifact-ids: ${{ inputs.h1_artifact_id }}
+          repository: agent-teams-ai/extension-foundation
+          run-id: ${{ inputs.h1_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/ef70-h1-download-${{ github.run_id }}-${{ github.run_attempt }}
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Install the exact producer harness dependencies
+        env:
+          AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.bun.outputs.bun-path }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$EF70_ADOPTION_HARNESS_REVISION"
+          taskset -c "$EF70_CPUSET" bun tools/dev.mts install 2>&1 | tee "$EF70_QUALITY_ROOT/install.log"
+      - name: Authenticate and execute the canonical public transition
+        env:
+          EF70_GITHUB_READ_TOKEN: ${{ github.token }}
+        run: |
+          taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts tools/ef70-managed-adoption/run.ts
+      - name: Emit bounded actual evidence for read-only observation
+        if: ${{ always() && env.EF70_NODE26_EXECUTABLE != '' && env.EF70_EVIDENCE_ROOT != '' }}
+        run: taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" tools/ef70-managed-campaign/report.ts "$EF70_EVIDENCE_ROOT"
+      - name: Retain actual diagnostics and canonical adoption evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ef70-canonical-adoption-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}
+            ${{ runner.temp }}/ef70-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14

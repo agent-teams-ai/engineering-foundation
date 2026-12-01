@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "state": "PENDING_ACCEPTED_H1",
+  "sourceRevision": "8c16e5dbf24d8a09d9f33fe7c3ee8f38bf74599c",
+  "sourceTree": "026e5c38b568e4a0ff9aa3487f996671accc303a",
+  "hostCheckpointRevision": "8e267427c96013a29f66521f7b2e0ddc565a8969",
+  "hostCheckpointTree": "7ce8fc15b8b4e637c416f2159516de527dc95a9e",
+  "controllerVersion": "0.10.1",
+  "acceptedH1": null,
+  "scope": "Inert successor H2/H3 admission preparation. No run, receipt, artifact, current caller or accepted Central identity is invented. The original generation2 snapshot and current Host/caller identities remain separate."
+}

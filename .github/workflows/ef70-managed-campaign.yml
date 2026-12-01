@@ -38,8 +38,8 @@ jobs:
       RAYON_NUM_THREADS: "2"
       NX_DAEMON: "false"
       # Current canonical Q identity, used only by disposable local Git fixtures.
-      GIT_AUTHOR_NAME: Илия
-      GIT_COMMITTER_NAME: Илия
+      GIT_AUTHOR_NAME: iliya
+      GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
       EF70_PRODUCER_BASE: 964366fcf10fafc8e3c15d24b1d24bf6693b8b1f
@@ -336,8 +336,8 @@ jobs:
       GOMAXPROCS: "2"
       RAYON_NUM_THREADS: "2"
       NX_DAEMON: "false"
-      GIT_AUTHOR_NAME: Илия
-      GIT_COMMITTER_NAME: Илия
+      GIT_AUTHOR_NAME: iliya
+      GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
       EF70_HARNESS_REVISION: ${{ inputs.harness_revision }}

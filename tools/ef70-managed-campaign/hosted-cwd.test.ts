@@ -16,6 +16,17 @@ const enabled = {
   GITHUB_REF: "refs/heads/prep/ef70-controller-0101",
 };
 const binaries = ["/usr/bin/sudo", "/usr/bin/timeout", "/usr/bin/readlink"];
+const corrective = {
+  ...enabled,
+  GITHUB_REPOSITORY: "agent-teams-ai/extension-foundation",
+  GITHUB_REPOSITORY_ID: "1333298097",
+  GITHUB_REF: "refs/heads/test/ef70-current-source-restore-20261129",
+  GITHUB_WORKFLOW_REF:
+    "agent-teams-ai/extension-foundation/.github/workflows/ef70-current-source-restore.yml@refs/heads/test/ef70-current-source-restore-20261129",
+  GITHUB_JOB: "restore-current",
+  GITHUB_SHA: "a".repeat(40),
+  GITHUB_WORKFLOW_SHA: "a".repeat(40),
+};
 
 function returned(overrides: Partial<Result> = {}): Result {
   return {
@@ -118,7 +129,7 @@ test("hosted cwd refuses other operating systems, hosts, events and repository b
   }
 });
 
-test("hosted cwd admits only the three producer branches and the selected EF branch", () => {
+test("hosted cwd preserves admission for the three producer branches and the selected EF branch", () => {
   const environments = [
     enabled,
     ...["canonical-adoption", "committed-recovery"].map((branch) => ({
@@ -139,6 +150,120 @@ test("hosted cwd admits only the three producer branches and the selected EF bra
     assert.equal(f.requests.length, 1);
     assert.deepEqual(f.inspected, ["/proc/1234", ...binaries]);
   }
+});
+
+test("hosted cwd admits the exact corrective diagnostic job and matching immutable workflow source", () => {
+  const f = fixture({ environment: corrective });
+  const observed = hostedCwd(pid, f.dependencies);
+  assert.equal(observed.outcome, "observed");
+  assert.equal(observed.custody, "completed");
+  assert.equal(f.requests.length, 1);
+  assert.deepEqual(f.inspected, ["/proc/1234", ...binaries]);
+  assert.deepEqual(f.requests[0]?.args, [
+    "-n",
+    "--",
+    "/usr/bin/timeout",
+    "--signal=KILL",
+    "2s",
+    "/usr/bin/readlink",
+    "--zero",
+    "--",
+    "/proc/1234/cwd",
+  ]);
+  assert.deepEqual(f.requests[0]?.env, { PATH: "/usr/bin:/bin", LANG: "C", LC_ALL: "C" });
+});
+
+test("hosted cwd refuses corrective diagnostic identity near misses before native access", () => {
+  const cases: Readonly<Record<string, string | undefined>>[] = [
+    { GITHUB_ACTIONS: "false" },
+    { RUNNER_ENVIRONMENT: "self-hosted" },
+    { GITHUB_EVENT_NAME: "pull_request" },
+    { GITHUB_EVENT_NAME: "workflow_dispatch" },
+    { GITHUB_REPOSITORY: "foreign/extension-foundation" },
+    { GITHUB_REPOSITORY_ID: "1316243988" },
+    {
+      GITHUB_REPOSITORY: "agent-teams-ai/engineering-foundation",
+      GITHUB_REPOSITORY_ID: "1316243988",
+    },
+    { GITHUB_REF: "refs/heads/main" },
+    { GITHUB_REF: "refs/heads/test/ef70-current-source-restore-20261129-other" },
+    { GITHUB_REF: "refs/tags/test/ef70-current-source-restore-20261129" },
+    { GITHUB_REF: "refs/pull/70/merge" },
+    { GITHUB_WORKFLOW_REF: undefined },
+    { GITHUB_WORKFLOW_REF: corrective.GITHUB_WORKFLOW_REF + "-other" },
+    {
+      GITHUB_WORKFLOW_REF: corrective.GITHUB_WORKFLOW_REF.replace(
+        "ef70-current-source-restore.yml",
+        "other.yml",
+      ),
+    },
+    { GITHUB_JOB: undefined },
+    { GITHUB_JOB: "other" },
+    { GITHUB_JOB: "restore-current-copy" },
+    { GITHUB_SHA: undefined, GITHUB_WORKFLOW_SHA: undefined },
+    { GITHUB_SHA: "0".repeat(40), GITHUB_WORKFLOW_SHA: "0".repeat(40) },
+    { GITHUB_SHA: "a".repeat(39), GITHUB_WORKFLOW_SHA: "a".repeat(39) },
+    { GITHUB_SHA: "g".repeat(40), GITHUB_WORKFLOW_SHA: "g".repeat(40) },
+    { GITHUB_SHA: "A".repeat(40), GITHUB_WORKFLOW_SHA: "A".repeat(40) },
+    { GITHUB_SHA: "a".repeat(40) + "\n", GITHUB_WORKFLOW_SHA: "a".repeat(40) + "\n" },
+    { GITHUB_WORKFLOW_SHA: undefined },
+    { GITHUB_WORKFLOW_SHA: "b".repeat(40) },
+  ];
+  for (const changed of cases) {
+    const f = fixture({ environment: { ...corrective, ...changed } });
+    const observed = hostedCwd(pid, f.dependencies);
+    assert.equal(observed.outcome, "refused", JSON.stringify(changed));
+    assert.equal(observed.error?.code, "INELIGIBLE_HOST", JSON.stringify(changed));
+    assert.equal(observed.attempted, false);
+    assert.equal(observed.custody, "not-attempted");
+    assert.deepEqual(f.inspected, []);
+    assert.deepEqual(f.requests, []);
+  }
+});
+
+test("hosted cwd corrective diagnostic retains opt-in, OS, target UID and binary restrictions", () => {
+  const disabled = fixture({
+    environment: { ...corrective, EF70_HOSTED_CWD_READLINK: "0" },
+  });
+  assert.equal(hostedCwd(pid, disabled.dependencies).outcome, "disabled");
+  assert.deepEqual(disabled.inspected, []);
+  assert.deepEqual(disabled.requests, []);
+  const cases: readonly [Partial<Dependencies>, string][] = [
+    [{ platform: "darwin" }, "INELIGIBLE_HOST"],
+    [{ directoryUid: () => 2002 }, "UID_SCOPE"],
+    [
+      { binary: (path) => ({ canonical: path, regular: true, uid: 1001, mode: 0o100755 }) },
+      "UNSAFE_BINARY",
+    ],
+  ];
+  for (const [changed, code] of cases) {
+    const f = fixture({ environment: corrective, ...changed });
+    const observed = hostedCwd(pid, f.dependencies);
+    assert.equal(observed.outcome, "refused");
+    assert.equal(observed.error?.code, code);
+    assert.equal(observed.attempted, false);
+    assert.deepEqual(f.requests, []);
+  }
+});
+
+test("hosted cwd corrective diagnostic preserves uncertain timeout custody and complete raw failure", () => {
+  const f = fixture({
+    environment: corrective,
+    run: () =>
+      returned({
+        status: 124,
+        stdout: Buffer.from("/outside\0"),
+        stderr: Buffer.from("timeout\n"),
+      }),
+  });
+  const observed = hostedCwd(pid, f.dependencies);
+  assert.equal(observed.outcome, "refused");
+  assert.equal(observed.attempted, true);
+  assert.equal(observed.custody, "uncertain");
+  assert.equal(observed.error?.code, "COMMAND_FAILED");
+  assert.equal(observed.rawStreams?.stdout.base64, Buffer.from("/outside\0").toString("base64"));
+  assert.equal(observed.rawStreams?.stderr.base64, Buffer.from("timeout\n").toString("base64"));
+  assert.equal("cwd" in observed, false);
 });
 
 test("hosted cwd refuses a foreign or unobservable effective UID before privilege", () => {

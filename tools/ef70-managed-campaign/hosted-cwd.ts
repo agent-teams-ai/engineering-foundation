@@ -205,13 +205,27 @@ function eligible(dependencies: HostedCwdDependencies): boolean {
     e["GITHUB_REPOSITORY"] === "agent-teams-ai/extension-foundation" &&
     e["GITHUB_REPOSITORY_ID"] === "1333298097"
   ) {
-    return e["GITHUB_REF"] === "refs/heads/docs/coordinated-module-foundation-20261126";
+    if (e["GITHUB_REF"] === "refs/heads/docs/coordinated-module-foundation-20261126") {
+      return true;
+    }
+    const revision = e["GITHUB_SHA"];
+    return (
+      e["GITHUB_REF"] === "refs/heads/test/ef70-current-source-restore-20261129" &&
+      e["GITHUB_WORKFLOW_REF"] ===
+        "agent-teams-ai/extension-foundation/.github/workflows/ef70-current-source-restore.yml@refs/heads/test/ef70-current-source-restore-20261129" &&
+      e["GITHUB_JOB"] === "restore-current" &&
+      typeof revision === "string" &&
+      revision.length === 40 &&
+      /^(?!0{40}$)[0-9a-f]{40}$/u.test(revision) &&
+      e["GITHUB_WORKFLOW_SHA"] === revision
+    );
   }
   return (
     e["GITHUB_REPOSITORY"] === "agent-teams-ai/engineering-foundation" &&
     e["GITHUB_REPOSITORY_ID"] === "1316243988" &&
     [
       "refs/heads/prep/ef70-controller-0101",
+      "refs/heads/prep/ef70-followup-0101",
       "refs/heads/test/ef70-canonical-adoption",
       "refs/heads/test/ef70-committed-recovery",
     ].includes(e["GITHUB_REF"] ?? "")

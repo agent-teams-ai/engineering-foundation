@@ -75,7 +75,9 @@ async function cancelAuthorityBody(
     }
     // A transport may leave the cancellation promise pending after the deadline.
     const { promise: aborted, reject } = Promise.withResolvers<never>();
-    const onAbort = () => reject(signal.reason);
+    const onAbort = () => {
+      reject(signal.reason);
+    };
     signal.addEventListener("abort", onAbort, { once: true });
     try {
       if (signal.aborted) {

@@ -393,15 +393,19 @@ function registerAuthorityHttpCancellationDeadlineTests() {
       const observed = assertProtectedAuthorityRevision(fetcher, "8".repeat(40)).then(
         () => {
           outcome = "accepted";
+          return outcome;
         },
         (error) => {
           outcome = error;
+          return outcome;
         },
       );
       try {
         await started.promise;
         controller.abort(reason);
-        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => {
+          setImmediate(resolve);
+        });
         assert.ok(outcome instanceof Error, "Refuse before cancellation settles");
         assert.equal(outcome.code, scenario.code);
         assert.equal(outcome.cause, reason);

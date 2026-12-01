@@ -8,6 +8,7 @@ import { portableEntryIdentity, sha256 } from "./pack-artifact-archive.mjs";
 export const markdownDependencies = Object.freeze([
   "github-slugger",
   "mdast-util-to-string",
+  "parse5",
   "remark-frontmatter",
   "remark-gfm",
   "remark-parse",

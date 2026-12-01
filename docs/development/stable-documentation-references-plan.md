@@ -171,3 +171,25 @@ same document-origin executable qualification.
   were 173,130 bytes/20 inputs and 212,719 bytes/65 inputs respectively. These
   are bounded spike measurements, not package-size or general timing promises.
 - Final implementation review, native qualification and merge: pending.
+- Round 3, independent post-spike design review: retain public resolver plus
+  explicit anchor membership, scan admitted whole URLs only, copy observed
+  target bytes into private temporary files, and distinguish unique scanner URLs
+  from occurrences. Incorporated in the host design.
+- Anchor-slice review accepted the supported behavior. Corrected the guide's
+  quality-standard example to retained offline fallback, not independently
+  adopted policy; live organization authority remains canonical under AGENTS.
+- Operator review corrected diagnostic binding: every requested observed target
+  is compared to its Git blob even when its anchor is absent. A committed file
+  omitted from a checkout remains unverified. Added controls for hidden index
+  drift, omitted files, noncanonical required URLs and malformed scanner output.
+  Private target copies are deduplicated and have a 64 MiB aggregate byte bound.
+- The host implementation exceeded the initial LOC estimate (about 690 formatted
+  lines before the input-adapter split; about 650 test/E2E lines). Exact snapshot
+  checks and explicit per-link report qualification account for the increase.
+  Independent review accepted the ownership/scope; split the private input
+  adapter to satisfy the existing 500-line lint budget. No new package, public
+  schema, resolver or registry was added. Revised complexity judgment: 4/10.
+- A runtime reset discarded the transient checkout after initial focused passes.
+  Restored source from retained patches into the persistent checkout; subsequent
+  qualification must run against the restored committed head. Earlier passing
+  observations are historical evidence, not a substitute for that rerun.

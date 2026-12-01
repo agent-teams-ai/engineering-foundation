@@ -15,6 +15,7 @@ weakening the merge gate.
 | Terminology | `pnpm docs:terminology:check` | Canonical glossary sections, qualification scopes, and entry-point links |
 | Architecture | `pnpm foundation:check` | All declared deterministic capabilities, including docs and ADR governance |
 | Workflow security | `pnpm security:workflows` | Pinned Actionlint and Zizmor capability qualification for all workflows and local actions |
+| Documentation snapshot qualification | `pnpm docs:references:e2e` | Real pinned Lychee over offline two-repository fixtures; requires explicit `DOCS_REFERENCE_LYCHEE` executable |
 | Buf capability qualification E2E | `pnpm buf-qualification:e2e` | Real pinned Buf `FILE` compatible, breaking and fabricated-evidence scenarios |
 | Patterns | `pnpm architecture:patterns` | Consumer-owned deterministic AST prohibitions |
 | Dead code | `pnpm dead-code:check` | Unused files, exports, types, and dependencies |
@@ -102,6 +103,11 @@ does not claim networked, hosted, or external-tool capability qualification. `no
 is the single local command matching the union of Linux merge lanes: workflow
 security, the deterministic check, Buf, hermetic registry installation, published-version
 compatibility, dead-code analysis, and parser parity.
+It also requires the explicit `DOCS_REFERENCE_LYCHEE` path to verified Lychee
+0.24.2 for the offline documentation-snapshot qualification. The required
+`linux-static` lane provisions that checksum-pinned binary and runs the same
+`docs:references:e2e` command. This adds no network execution to local-reference
+capability checks; see [stable references](../reference/stable-documentation-references.md#snapshot-section-check).
 
 During the single [native API baseline transition](../architecture/public-api-compatibility.md#release-qualification-remains-required),
 the private Foundation driver additionally authenticates fixed historical npm

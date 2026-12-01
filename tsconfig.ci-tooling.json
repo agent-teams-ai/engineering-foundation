@@ -21,6 +21,9 @@
     "verbatimModuleSyntax": true
   },
   "include": [
+    "scripts/docs-reference-snapshots*.ts",
+    "tests/docs-reference-snapshots.test.ts",
+    "tests/documentation-explicit-anchors.test.ts",
     "scripts/**/*.mts",
     "scripts/release-bun-lock.ts",
     "scripts/release-candidate-host.ts",

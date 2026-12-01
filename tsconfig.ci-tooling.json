@@ -33,6 +33,8 @@
     "scripts/docs-hybrid-policy.ts",
     "scripts/docs-hybrid-search.ts",
     "scripts/sdk-generation-e2e.ts",
+    "scripts/sdk-service-e2e.ts",
+    "scripts/sdk-documented-example.ts",
     "scripts/packed-sdk-generation.ts",
     "tests/generated-sdk-observation-cases.ts",
     "scripts/public-docs-documented-e2e.ts",

@@ -207,6 +207,10 @@ The current built-in Composition is a testing-only conformance fixture. Product
 package and feature recipes, structured updates, and Nx integration require
 separate capability qualification before they become available.
 
+For SDK authoring, start with [Universal SDK](../../docs/reference/universal-sdk.md):
+choose Library, Service or Native, reuse the native tool route and test actual
+installed consumers. Foundation remains a development dependency.
+
 ## Exact historical Markdown artifacts
 
 The current source adds `documentation-local-references/v2` for explicitly

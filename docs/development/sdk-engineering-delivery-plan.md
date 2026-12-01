@@ -330,3 +330,47 @@ includes the required FMS patch release without changing its optional peer
 range. Final-head full CI and independent review remain merge gates. Supported
 publication, actual product migration and wider native platform qualification
 are separate outcomes and are not claimed by these fixture results.
+
+## 9. Universal SDK authoring completion — 2026-12-01
+
+Owner assignment: make the workflow convenient for all organization SDKs and
+external authors, record the required agent route, qualify other-language use,
+then adopt it in Sync Foundation. The organization owns the
+[mandatory standard](https://github.com/agent-teams-ai/.github/blob/main/docs/universal-sdk-standard.md);
+Foundation owns the [executable authoring guide](../reference/universal-sdk.md).
+The assigned Sync migration is separate from this tooling implementation.
+
+Audit found a usable public observation mechanism and native generators, but
+scattered navigation, a synthetic packed observation example, no actual
+cross-language service call in the SDK generation workflow, and native calls
+through an ambient PYTHONPATH. Those gaps do not justify a new runtime SDK,
+generator, language registry, packaging engine or API-diff mechanism.
+
+The bounded completion reuses Foundation 4.2.1 public APIs:
+
+- One Library / Service / Native guide, routed from AGENTS, README, documentation
+  index and public API reference. Existing repository native commands own
+  `sdk:check` and `sdk:pack`; only a generating profile has `sdk:generate`.
+- The actual documented read-only generation checker is extracted from a fixed
+  reviewed code block, strictly compiled against the installed public archive,
+  and executed with matching, changed, missing and unexpected output. Accepted
+  source stays unchanged. This replaces the old synthetic inline-program smoke.
+- The real service fixture packs the pinned Identity TS contract, installs it
+  in an external project, strictly compiles the documented consumer and calls
+  one loopback Connect endpoint from actual generated TS and Go clients. uint64,
+  absence and unauthenticated typed failure are independent expectations.
+  This is transport conformance, not Identity business policy or product adoption.
+- Rust/Python remains the pinned upstream scalar component. Two binding
+  generations are compared; an isolated Python environment refuses the missing
+  native library, then runs upstream success/error tests with the real library.
+  Native wheel publication and additional target OS/architectures are not claimed.
+
+The shared production API and dependencies do not change. Native tooling stays
+in explicit qualification jobs, all maintained TypeScript helpers stay in the
+required strict CI project, and the complete current-head/base native CI remains
+required. Additional language support needs its own real artifact, native
+compiler and behavior evidence; adding a generator name is insufficient.
+
+Execution state: implementation candidate; final-head CI, native workflow and
+independent review must be recorded before claiming this completion qualified.
+Historical section 8 results remain bound to their historical source.

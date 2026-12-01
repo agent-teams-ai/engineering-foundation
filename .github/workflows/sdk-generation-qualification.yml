@@ -5,6 +5,11 @@ on:
     paths:
       - "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/**"
       - "scripts/sdk-generation-e2e.ts"
+      - "scripts/sdk-service-e2e.ts"
+      - "scripts/sdk-documented-example.ts"
+      - "scripts/packed-sdk-generation.ts"
+      - "scripts/fixtures/sdk-service-client.go"
+      - "docs/reference/universal-sdk.md"
       - ".github/workflows/sdk-generation-qualification.yml"
 
 permissions:
@@ -82,6 +87,8 @@ jobs:
         run: pnpm contracts:check
       - name: Compare actual generated TypeScript and Go outputs
         run: node scripts/sdk-generation-e2e.ts .worker-tmp/sdk-identity
+      - name: Compile documented installed consumers and call the same real service
+        run: node scripts/sdk-service-e2e.ts .worker-tmp/sdk-identity
 
   native-bindings:
     needs: dependency-review
@@ -123,7 +130,8 @@ jobs:
           library="$(realpath "$fixture/target/debug/libarithmeticpm.so")"
           expected="$(mktemp -d)"
           observed="$(mktemp -d)"
-          trap 'rm -rf "$expected" "$observed"' EXIT
+          installed="$(mktemp -d)"
+          trap 'rm -rf "$expected" "$observed" "$installed"' EXIT
           (
             cd "$fixture"
             ./target/debug/uniffi-bindgen-cli generate --library "$library" --language python --out-dir "$expected"
@@ -131,6 +139,13 @@ jobs:
           )
           node --input-type=module -e 'import assert from "node:assert/strict"; import { compareGeneratedSdkDirectories } from "./packages/engineering-foundation/dist/sdk-generation.js"; const [expectedRoot, regeneratedRoot] = process.argv.slice(1); const result = await compareGeneratedSdkDirectories({expectedRoot, regeneratedRoot}); assert.deepEqual([result.missingPaths,result.unexpectedPaths,result.changedPaths],[[],[],[]]); assert.equal(result.generationDrift.expectedGeneratedOutputDigest,result.generationDrift.observedGeneratedOutputDigest);' "$expected" "$observed"
           test -f "$expected/arithmeticpm.py"
-          cp "$library" "$expected/"
-          PYTHONPATH="$expected" python3 -B "$fixture/examples/arithmetic-procmacro/tests/test.py"
-          printf '\nRust/Python native binding generation, deterministic output and typed error passed.\n'
+          python3 -m venv "$installed"
+          site="$($installed/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          cp "$expected/arithmeticpm.py" "$site/"
+          if "$installed/bin/python" -I -B -c 'import arithmeticpm; arithmeticpm.add(2, 4)'; then
+            printf 'Missing native library was incorrectly accepted.\n' >&2
+            exit 1
+          fi
+          cp "$library" "$site/"
+          "$installed/bin/python" -I -B "$fixture/examples/arithmetic-procmacro/tests/test.py"
+          printf '\nRust/Python isolated installation, deterministic output and typed error passed.\n'

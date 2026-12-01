@@ -729,6 +729,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-restoration-authority-cases.ts
       - packages/docs-protocol-agent-teams/tests/consumer-execution-schema-fixtures.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-authority-response-streaming.test.mjs
+      - packages/docs-protocol-agent-teams/tests/consumer-authority-http-cases.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-characterization.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-cli-json.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-e2e.test.mjs

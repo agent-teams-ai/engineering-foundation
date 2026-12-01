@@ -57,6 +57,7 @@ function registerAwaitedControlRetirementCases(): void {
           spawnWindowsManagedProcess,
           waitForWindowsManagedProcessContainment,
           requestWindowsManagedProcessTermination,
+          describeManagedProcessCleanupFailure,
         } = await import("./packages/engineering-foundation/dist/process-execution/windows-managed-process.js");
         try {
           spawnWindowsManagedProcess({
@@ -81,6 +82,10 @@ function registerAwaitedControlRetirementCases(): void {
             const retirement = path === "contained" ? outcome : outcome.errors[1];
             assert.equal(retirement.message, "Windows native control directory could not be retired.");
             assert.equal(retirement.cause, nativeFailure);
+            assert.equal(
+              describeManagedProcessCleanupFailure(retirement, [], true),
+              "could not clean up its process tree after exit. [windows-containment=control-retirement;control-code=${failureCode};wrapper-phase=unreported]"
+            );
             if (path !== "contained") {
               assert.ok(outcome instanceof AggregateError);
               assert.equal(outcome.errors.length, 2);
@@ -252,8 +257,46 @@ export function registerWindowsCleanupDiagnosticCases(): void {
     });
     assert.equal(
       describeManagedProcessCleanupFailure(retirement, [Buffer.from("private output")], true),
-      "could not clean up its process tree after exit. [windows-containment=control-retirement;wrapper-phase=unreported]",
+      "could not clean up its process tree after exit. [windows-containment=control-retirement;control-code=EBUSY;wrapper-phase=unreported]",
     );
+  });
+
+  void test("keeps retirement classification when its immediate native code is unavailable", () => {
+    const nativeFailure = Object.assign(new Error("private path"), { code: "EPERM" });
+    const throwingCode = Object.defineProperty(new Error("private failure"), "code", {
+      get() {
+        throw new Error("private throwing code");
+      },
+    });
+    const causes: readonly unknown[] = [
+      undefined,
+      Object.assign(new Error("private failure"), { code: "SECRET" }),
+      Object.assign(new Error("private failure"), { code: 123 }),
+      { code: "EPERM" },
+      new Error("private intermediate failure", { cause: nativeFailure }),
+      new AggregateError([nativeFailure], "private aggregate"),
+      throwingCode,
+    ];
+    const failures = causes.map(
+      (cause) => new Error("Windows native control directory could not be retired.", { cause }),
+    );
+    failures.push(
+      Object.defineProperty(
+        new Error("Windows native control directory could not be retired."),
+        "cause",
+        {
+          get() {
+            throw new Error("private throwing cause");
+          },
+        },
+      ),
+    );
+    for (const failure of failures) {
+      assert.equal(
+        describeManagedProcessCleanupFailure(failure, [Buffer.from("private output")], true),
+        "could not clean up its process tree after exit. [windows-containment=control-retirement;wrapper-phase=unreported]",
+      );
+    }
   });
 
   void test("bounds hostile cleanup diagnostics and selects the final wrapper phase", () => {

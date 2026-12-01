@@ -92,19 +92,57 @@ const WINDOWS_CONTAINMENT_FAILURE_MESSAGES = [
 
 const WINDOWS_CONTAINMENT_FILESYSTEM_CODES = new Set(["EACCES", "EBUSY", "EISDIR", "EPERM"]);
 
-function candidateFailureReason(candidate: unknown): string | undefined {
+const WINDOWS_CONTROL_RETIREMENT_CODES = new Set([
+  "EACCES",
+  "EBUSY",
+  "EINVAL",
+  "EIO",
+  "EISDIR",
+  "EMFILE",
+  "ENFILE",
+  "ENOENT",
+  "ENOTDIR",
+  "ENOTEMPTY",
+  "EPERM",
+]);
+
+interface WindowsContainmentDiagnostic {
+  readonly reason: string;
+  readonly controlCode?: string;
+}
+
+function controlRetirementCauseCode(candidate: Error): string | undefined {
+  try {
+    // retireControl preserves the rejected filesystem operation as its direct cause.
+    const cause = candidate.cause;
+    if (!(cause instanceof Error)) {
+      return undefined;
+    }
+    const code = "code" in cause ? cause.code : undefined;
+    return typeof code === "string" && WINDOWS_CONTROL_RETIREMENT_CODES.has(code)
+      ? code
+      : undefined;
+  } catch {
+    // An unavailable native code must not hide the known retirement boundary.
+    return undefined;
+  }
+}
+
+function candidateFailureDiagnostic(candidate: unknown): WindowsContainmentDiagnostic | undefined {
   try {
     if (!(candidate instanceof Error)) {
       return undefined;
     }
     for (const [reason, message] of WINDOWS_CONTAINMENT_FAILURE_MESSAGES) {
       if (candidate.message.startsWith(message)) {
-        return reason;
+        const controlCode =
+          reason === "control-retirement" ? controlRetirementCauseCode(candidate) : undefined;
+        return controlCode === undefined ? { reason } : { reason, controlCode };
       }
     }
     const code = "code" in candidate ? candidate.code : undefined;
     return typeof code === "string" && WINDOWS_CONTAINMENT_FILESYSTEM_CODES.has(code)
-      ? `confirmation-read-${code}`
+      ? { reason: `confirmation-read-${code}` }
       : undefined;
   } catch {
     return undefined;
@@ -127,7 +165,7 @@ function enqueueRelatedFailures(candidate: unknown, pending: unknown[], maximum:
   }
 }
 
-function windowsContainmentFailureReason(error: unknown): string {
+function windowsContainmentDiagnostic(error: unknown): WindowsContainmentDiagnostic {
   const pending: unknown[] = [error];
   const seen = new Set<unknown>();
   while (pending.length > 0 && seen.size < MAXIMUM_DIAGNOSTIC_ERROR_NODES) {
@@ -136,9 +174,9 @@ function windowsContainmentFailureReason(error: unknown): string {
       continue;
     }
     seen.add(candidate);
-    const reason = candidateFailureReason(candidate);
-    if (reason !== undefined) {
-      return reason;
+    const diagnostic = candidateFailureDiagnostic(candidate);
+    if (diagnostic !== undefined) {
+      return diagnostic;
     }
     enqueueRelatedFailures(
       candidate,
@@ -146,7 +184,7 @@ function windowsContainmentFailureReason(error: unknown): string {
       Math.max(0, MAXIMUM_DIAGNOSTIC_ERROR_NODES - seen.size - pending.length),
     );
   }
-  return "unknown";
+  return { reason: "unknown" };
 }
 
 function boundedWrapperStderrSuffix(chunks: readonly Buffer[]): string {
@@ -185,7 +223,10 @@ export function describeManagedProcessCleanupFailure(
   }
   try {
     const wrapperPhase = finalWrapperFailurePhase(boundedWrapperStderrSuffix(wrapperStderr));
-    return `could not clean up its process tree after exit. [windows-containment=${windowsContainmentFailureReason(error)};wrapper-phase=${wrapperPhase}]`;
+    const containment = windowsContainmentDiagnostic(error);
+    const controlCode =
+      containment.controlCode === undefined ? "" : `;control-code=${containment.controlCode}`;
+    return `could not clean up its process tree after exit. [windows-containment=${containment.reason}${controlCode};wrapper-phase=${wrapperPhase}]`;
   } catch {
     return "could not clean up its process tree after exit. [windows-containment=unknown;wrapper-phase=unreported]";
   }

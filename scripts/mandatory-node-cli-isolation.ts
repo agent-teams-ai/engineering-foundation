@@ -12,6 +12,10 @@ const broadRoots = [
 ] as const;
 const completed = "Mandatory Node tests: 1 required identities completed or exactly excepted\n";
 
+function mandatoryCliArguments(command: string): string[] {
+  return [command, "--contract", "contract.json", "--", "case.test.mjs"];
+}
+
 async function qualifyNestedCli(
   root: string,
   commandArgs: readonly string[],
@@ -74,8 +78,12 @@ export async function qualifyMandatoryNodeCliIsolation({
   const pristineRoot = await realpath(packageRoot);
   const manifestBytes = await readFile(join(pristineRoot, "package.json"));
   const actualManifest: unknown = JSON.parse(manifestBytes.toString("utf8"));
-  if (manifest !== undefined) assert.deepEqual(actualManifest, manifest);
-  assert.ok(actualManifest !== null && typeof actualManifest === "object" && "bin" in actualManifest);
+  if (manifest !== undefined) {
+    assert.deepEqual(actualManifest, manifest);
+  }
+  assert.ok(
+    actualManifest !== null && typeof actualManifest === "object" && "bin" in actualManifest,
+  );
   const bins = actualManifest.bin;
   assert.ok(bins !== null && typeof bins === "object" && "agent-teams-node-test" in bins);
   const bin = bins["agent-teams-node-test"];
@@ -85,7 +93,10 @@ export async function qualifyMandatoryNodeCliIsolation({
   const paths = ["package.json", entry, ...broadRoots.map(([path]) => path)];
   const originals = await Promise.all(
     paths.map(async (path) => {
-      assert.ok((await lstat(join(pristineRoot, path))).isFile(), `${path} must be a regular file.`);
+      assert.ok(
+        (await lstat(join(pristineRoot, path))).isFile(),
+        `${path} must be a regular file.`,
+      );
       return [path, await readFile(join(pristineRoot, path))] as const;
     }),
   );
@@ -116,7 +127,6 @@ export async function qualifyMandatoryNodeCliIsolation({
       assert.doesNotMatch(result.stdout, /Mandatory Node tests:/u);
     }
   };
-  const args = (command: string) => [command, "--contract", "contract.json", "--", "case.test.mjs"];
   const copyPackage = async (name: string) => {
     const copy = join(root, name);
     await mkdir(copy);
@@ -153,21 +163,21 @@ test('required', () => {
       }),
     );
     const pristineCommand = join(pristineRoot, entry);
-    expect(execute(args(pristineCommand)), 0);
-    await qualifyNestedCli(root, args(pristineCommand), environment);
+    expect(execute(mandatoryCliArguments(pristineCommand)), 0);
+    await qualifyNestedCli(root, mandatoryCliArguments(pristineCommand), environment);
 
     for (const [index, [broadRoot, sentinel]] of broadRoots.entries()) {
       const poison = `throw new Error(${JSON.stringify(sentinel)});\n`;
       const copy = await copyPackage(`isolated-${index}`);
       await writeFile(join(copy, broadRoot), poison);
       const command = join(copy, entry);
-      expect(execute(args(command)), 0);
+      expect(execute(mandatoryCliArguments(command)), 0);
       for (const [source, reason] of [
         ["import test from 'node:test'; test.skip('required', () => {});\n", "skipped"],
         ["import test from 'node:test'; test('unrelated', () => {});\n", "omitted"],
       ]) {
         await writeFile(join(root, "case.test.mjs"), source);
-        const result = execute(args(command));
+        const result = execute(mandatoryCliArguments(command));
         expect(result, 1, "Node test execution contract: required execution failed:");
         assert.ok(result.stderr.includes(reason), result.stderr);
         assert.ok(!result.stderr.includes(sentinel), result.stderr);
@@ -175,19 +185,25 @@ test('required', () => {
       await writeFile(join(root, "case.test.mjs"), passing);
       const mutant = await copyPackage(`edge-regression-${index}`);
       await writeFile(join(mutant, broadRoot), poison);
-      const edge = `./${relative(dirname(join(mutant, entry)), join(mutant, broadRoot)).split(sep).join("/")}`;
+      const edge = `./${relative(dirname(join(mutant, entry)), join(mutant, broadRoot))
+        .split(sep)
+        .join("/")}`;
       const insertion = commandSource.startsWith("#!") ? commandSource.indexOf("\n") + 1 : 0;
       await writeFile(
         join(mutant, entry),
         `${commandSource.slice(0, insertion)}import ${JSON.stringify(edge)};\n${commandSource.slice(insertion)}`,
       );
-      expect(execute(args(join(mutant, entry))), 1, `Error: ${sentinel}`);
+      expect(execute(mandatoryCliArguments(join(mutant, entry))), 1, `Error: ${sentinel}`);
     }
     return { nodeVersion: process.version, entrypoint: entry, pristineSha256 };
   } finally {
     try {
       for (const [path, bytes] of originals) {
-        assert.deepEqual(await readFile(join(pristineRoot, path)), bytes, `Pristine ${path} changed.`);
+        assert.deepEqual(
+          await readFile(join(pristineRoot, path)),
+          bytes,
+          `Pristine ${path} changed.`,
+        );
       }
     } finally {
       await rm(root, { recursive: true, force: true });

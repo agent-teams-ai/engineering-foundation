@@ -103,7 +103,25 @@ write_added() {
 }
 
 write_edited() {
+  local previous_mtime current_mtime
+  previous_mtime="$(stat -c '%Y' "$mutable")" || return $?
+  for _ in {1..30}; do
+    current_mtime="$(date +%s)"
+    if (( current_mtime > previous_mtime )); then
+      break
+    fi
+    sleep 0.1
+  done
+  if (( current_mtime <= previous_mtime )); then
+    printf 'Could not advance the file mtime before the edit\n' >&2
+    return 1
+  fi
   printf '# Mutable example\n\n%s supersedes the previous wording in this synthetic document for the controlled index edit.\n' "$second" > "$mutable" || return $?
+  current_mtime="$(stat -c '%Y' "$mutable")" || return $?
+  if (( current_mtime <= previous_mtime )); then
+    printf 'Edited document mtime did not advance\n' >&2
+    return 1
+  fi
 }
 
 rename_document() {

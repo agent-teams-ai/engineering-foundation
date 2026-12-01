@@ -8,6 +8,11 @@ process-input adapters without initializing unrelated Foundation capabilities.
 Preserve nested Node test context isolation, selected test behavior, and user
 preloads. Package dependency declarations and consumer adoption remain unchanged.
 
+Await Windows managed-process control-directory retirement before accepting
+cleanup. Preserve the existing bounded retries and report persistent native
+removal failures with their original cause. Keep initiating and retirement
+failures together in the native custody qualification.
+
 Release a Feature Module Standard patch because its canonical packed manifest
 records the updated exact Foundation development dependency. Its public API and
 compatible optional peer range remain unchanged.

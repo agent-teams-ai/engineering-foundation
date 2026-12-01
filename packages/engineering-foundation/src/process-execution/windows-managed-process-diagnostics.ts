@@ -77,6 +77,7 @@ export async function* observeWrapperStderr(
 }
 
 const WINDOWS_CONTAINMENT_FAILURE_MESSAGES = [
+  ["control-retirement", "Windows native control directory could not be retired."],
   ["invalid-confirmation", "Windows Job Object wrapper sent an invalid containment confirmation."],
   [
     "wrapper-exited-before-confirmation",

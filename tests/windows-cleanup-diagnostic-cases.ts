@@ -7,7 +7,125 @@ import {
   managedProcessCleanupFailure,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
 
+function registerAwaitedControlRetirementCases(): void {
+  for (const [failureCode, failures, expectedAttempts] of [
+    ["EBUSY", 1, 2],
+    ["EBUSY", 100, 4],
+    ["EACCES", 100, 1],
+  ] as const) {
+    for (const path of ["contained", "forced", "unconfirmed"] as const) {
+      void test(`awaits ${path} Windows control retirement after ${String(failures)} ${failureCode} failure(s)`, () => {
+        // This isolated ESM fixture replaces native acquisition/removal only.
+        // The actual adapter must preserve protocol and filesystem failures.
+        const source = `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import fsPromises from "node:fs/promises";
+        import childProcess from "node:child_process";
+        import { EventEmitter } from "node:events";
+        import { syncBuiltinESMExports } from "node:module";
+        import { dirname, join } from "node:path";
+        const remove = fsPromises.rm;
+        const spawn = childProcess.spawn;
+        const nativeFailure = Object.assign(new Error("injected retirement failure"), {
+          code: ${JSON.stringify(failureCode)}
+        });
+        const path = ${JSON.stringify(path)};
+        let attempts = 0;
+        let controlRoot;
+        let child;
+        childProcess.spawn = () => {
+          child = new EventEmitter();
+          child.stdin = new EventEmitter();
+          child.stdin.end = (input) => {
+            controlRoot = dirname(JSON.parse(input).requestPath);
+          };
+          child.exitCode = path === "forced" ? null : 0;
+          child.signalCode = null;
+          child.pid = 123;
+          child.kill = () => { child.exitCode = 0; return true; };
+          return child;
+        };
+        fsPromises.rm = async (root, options) => {
+          assert.equal(root, controlRoot);
+          attempts += 1;
+          if (attempts <= ${String(failures)}) throw nativeFailure;
+          return remove(root, options);
+        };
+        syncBuiltinESMExports();
+        const {
+          spawnWindowsManagedProcess,
+          waitForWindowsManagedProcessContainment,
+          requestWindowsManagedProcessTermination,
+        } = await import("./packages/engineering-foundation/dist/process-execution/windows-managed-process.js");
+        try {
+          spawnWindowsManagedProcess({
+            command: process.execPath,
+            args: [],
+            cwd: process.cwd(),
+            launcherEnvironment: { SystemRoot: "C:\\\\Windows" }
+          });
+          if (path === "contained") fs.writeFileSync(join(controlRoot, "contained"), "CONTAINED");
+          if (path === "forced") fs.mkdirSync(join(controlRoot, "cancel"));
+          let outcome;
+          try {
+            if (path === "forced") await requestWindowsManagedProcessTermination(child);
+            else await waitForWindowsManagedProcessContainment(child, 1);
+          } catch (error) {
+            outcome = error;
+          }
+          const retained = ${String(failures > expectedAttempts)};
+          if (path === "contained" && !retained) {
+            assert.equal(outcome, undefined);
+          } else if (retained) {
+            const retirement = path === "contained" ? outcome : outcome.errors[1];
+            assert.equal(retirement.message, "Windows native control directory could not be retired.");
+            assert.equal(retirement.cause, nativeFailure);
+            if (path !== "contained") {
+              assert.ok(outcome instanceof AggregateError);
+              assert.equal(outcome.errors.length, 2);
+              assert.equal(outcome.cause, retirement);
+            }
+          } else {
+            assert.ok(outcome instanceof Error);
+            assert.equal(outcome instanceof AggregateError, false);
+          }
+          if (path !== "contained") {
+            const protocol = retained ? outcome.errors[0] : outcome;
+            if (path === "forced") assert.ok(["EISDIR", "EPERM"].includes(protocol.code));
+            else assert.match(protocol.message, /exited before it confirmed process containment/u);
+          }
+          assert.equal(attempts, ${String(expectedAttempts)});
+          assert.equal(fs.existsSync(controlRoot), retained);
+          if (retained) {
+            // Permanent refusal must retain ownership for a later explicit cleanup.
+            fsPromises.rm = remove;
+            fs.writeFileSync(join(controlRoot, "contained"), "CONTAINED");
+            await waitForWindowsManagedProcessContainment(child);
+            assert.equal(fs.existsSync(controlRoot), false);
+          }
+          process.stdout.write("qualified");
+        } finally {
+          fsPromises.rm = remove;
+          childProcess.spawn = spawn;
+          syncBuiltinESMExports();
+          if (controlRoot) await remove(controlRoot, { force: true, recursive: true });
+        }
+      `;
+        const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
+          cwd: process.cwd(),
+          encoding: "utf8",
+          timeout: 10_000,
+        });
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout, "qualified");
+      });
+    }
+  }
+}
+
 export function registerWindowsCleanupDiagnosticCases(): void {
+  registerAwaitedControlRetirementCases();
   // A one-shot EBUSY or EPERM turns red with single-attempt cleanup, including
   // after a delayed wrapper exit. Persistent EBUSY turns red for unbounded
   // retries or a forgotten root. EACCES turns red if a permanent error is retried.
@@ -128,6 +246,13 @@ export function registerWindowsCleanupDiagnosticCases(): void {
     assert.equal(
       describeManagedProcessCleanupFailure(privateCode, [Buffer.from("private output")], false),
       "could not clean up its process tree after exit.",
+    );
+    const retirement = new Error("Windows native control directory could not be retired.", {
+      cause: busy,
+    });
+    assert.equal(
+      describeManagedProcessCleanupFailure(retirement, [Buffer.from("private output")], true),
+      "could not clean up its process tree after exit. [windows-containment=control-retirement;wrapper-phase=unreported]",
     );
   });
 

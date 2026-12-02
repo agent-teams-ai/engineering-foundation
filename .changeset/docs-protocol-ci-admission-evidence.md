@@ -36,3 +36,11 @@ Retire the seven fixed markers of a successfully qualified Windows custody fixtu
 Requalify the exact Foundation archive census at 2,992 members for the four compiler outputs of the private Windows retirement module. Verify the full membership and retained 2,988-member digest, preserve all historical inventory checks and reject one additional member without changing generic or byte limits.
 
 Retain bounded post-failure Bun executable, arguments, owned-root and fixed lockfile metadata alongside the original install failure evidence. Observe Windows drive-root format with a fixed bounded diagnostic command and keep this observation distinct from backing-volume capability or the lost native status; preserve the actual install command, assertions and cleanup.
+
+Include the private Windows control-retirement module in the packed input-proof harness runtime closure, preserving the existing isolated loadability and installed adapter assertions.
+
+Materialize the disposable Windows packed-consumer fixture with copied pnpm package files for both initial and frozen installs, keeping native compiler libraries beside their executable. Preserve the shared runner, ordinary registry installs, exact SDK pins and existing lockfile, version and audit assertions.
+
+Retain bounded raw rejection and hook-progress evidence when the owned manifest-replacement control fails, while preserving its specific identity-refusal and no-leak assertions. Keep the diagnostic strictly checked and collect only its matching Windows test artifact.
+
+Extend existing C1 cleanup failure evidence with bounded post-failure metadata for its fixed owned toolchain paths and node executable. Preserve cleanup, error precedence and all existing fields; observe no descendant through a missing, linked or non-directory ancestor, and do not enumerate or read file contents.

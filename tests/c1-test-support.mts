@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { writeFileSync } from "node:fs";
+import { lstatSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +74,56 @@ function cleanupFacts(error: unknown): Record<string, unknown> {
   }
   return result;
 }
+function cleanupOwnedPathFacts(directory: string): Record<string, unknown> {
+  const toolchain = join(directory, "toolchain");
+  const bin = join(toolchain, "bin");
+  const executable = process.platform === "win32" ? "node.exe" : "node";
+  const paths = [
+    ["root", directory],
+    ["toolchain", toolchain],
+    ["bin", bin],
+    [executable, join(bin, executable)],
+  ] as const;
+  const observations: Record<string, unknown> = {};
+  let canDescend = true;
+  for (const [name, path] of paths) {
+    if (!canDescend) {
+      observations[name] = { state: "not-observed", reason: "ancestor-not-physical-directory" };
+      continue;
+    }
+    try {
+      const metadata = lstatSync(path, { bigint: true });
+      const symlink = metadata.isSymbolicLink();
+      const physicalDirectory = metadata.isDirectory() && !symlink;
+      observations[name] = {
+        state: "present",
+        kind: symlink
+          ? "symlink"
+          : physicalDirectory
+            ? "directory"
+            : metadata.isFile()
+              ? "file"
+              : "other",
+        dev: diagnosticText(metadata.dev.toString(), 64),
+        ino: diagnosticText(metadata.ino.toString(), 64),
+        mode: diagnosticText(metadata.mode.toString(), 64),
+        nlink: diagnosticText(metadata.nlink.toString(), 64),
+        size: diagnosticText(metadata.size.toString(), 64),
+        mtimeNs: diagnosticText(metadata.mtimeNs.toString(), 64),
+        ctimeNs: diagnosticText(metadata.ctimeNs.toString(), 64),
+      };
+      canDescend = physicalDirectory;
+    } catch (error) {
+      const readError = cleanupFacts(error);
+      observations[name] = {
+        state: readError["code"] === "ENOENT" ? "absent" : "unavailable",
+        readError,
+      };
+      canDescend = false;
+    }
+  }
+  return { phase: "after-cleanup-failure", atomic: false, paths: observations };
+}
 function retainCleanupFailure(
   directory: string,
   cleanup: unknown,
@@ -93,6 +143,7 @@ function retainCleanupFailure(
         primary: failed ? cleanupFacts(primary) : undefined,
         phaseFailure: phaseFailure === undefined ? undefined : cleanupFacts(phaseFailure),
         cleanup: cleanupFacts(cleanup),
+        ownedPaths: cleanupOwnedPathFacts(directory),
       }),
       { flag: "wx", mode: 0o600 },
     );

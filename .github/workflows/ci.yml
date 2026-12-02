@@ -684,6 +684,7 @@ jobs:
             ${{ runner.temp }}/test-timing/windows-test-b
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
+            ${{ runner.temp }}/pack-quality-closure-*-manifest-replacement-failure.json
           if-no-files-found: warn
           retention-days: 14
 

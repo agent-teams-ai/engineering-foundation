@@ -113,6 +113,7 @@
     "support/git-index-snapshot-lifecycle.ts",
     "support/git-index-snapshot-bun-observation.ts",
     "support/git-index-snapshot-bun-evidence.ts",
-    "support/registry-install-failure-evidence.ts"
+    "support/registry-install-failure-evidence.ts",
+    "support/quality-closure-failure-evidence.ts"
   ]
 }

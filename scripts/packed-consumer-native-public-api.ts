@@ -150,6 +150,30 @@ async function validator<T>(root: string, name: string) {
   );
   return new Ajv2020({ strict: true, allErrors: true }).compile<T>(record(schema));
 }
+async function assertInstalledAuditHeader(fixture: PackedFixture, report: PublicApiAuditReport) {
+  const diagnostics = await auditDiagnostics(fixture, report);
+  assert.equal(report.foundationVersion, fixture.packedManifest.version, diagnostics);
+  const require = createRequire(join(fixture.consumerRoot, "package.json"));
+  for (const name of [
+    "package-public-api-audit-request",
+    "package-public-api-baseline",
+    "package-public-api-audit-report",
+  ]) {
+    const schemaId = `${name}/v1`;
+    const expected = await readFile(
+      require.resolve(`@agent-teams/engineering-foundation/schemas/${schemaId}.schema.json`),
+      "utf8",
+    );
+    const result: unknown = await runCommand(
+      process.execPath,
+      [fixture.toolEntrypoints.foundationCli, "schema", schemaId],
+      fixture.consumerRoot,
+    );
+    const observed = record(result);
+    assert.equal(observed["stdout"], expected, `Installed schema bytes differ: ${schemaId}`);
+    assert.equal(observed["stderr"], "");
+  }
+}
 async function failedJson(
   root: string,
   cli: string,
@@ -350,8 +374,7 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
-    const diagnostics = await auditDiagnostics(fixture, parsed);
-    assert.equal(parsed.foundationVersion, fixture.packedManifest.version, diagnostics);
+    await assertInstalledAuditHeader(fixture, parsed);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);
     assert.equal(parsed.exitCode, 2);

@@ -149,6 +149,7 @@
     "tests/request-full-pr-ci-recovery-cases.ts",
     "tests/quality-gate-readiness-resolver-cases.ts",
     "tests/capability-policy-schema-cases.ts",
+    "tests/installed-schema-file-observation-cases.ts",
     "tests/node-test-evidence-cases.ts",
     "tests/support/growth-authority-test-ports.ts",
     "tests/support/growth-authority-candidate-mutations.ts",

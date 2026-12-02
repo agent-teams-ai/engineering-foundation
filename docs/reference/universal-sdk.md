@@ -29,7 +29,7 @@ available offline. Keep these choices with the semantic owner.
 ## Library: the ordinary SDK path
 
 Start in the SDK repository. Use the owning package manager and exact compatible
-Foundation/Stack versions. For an external project using the currently qualified
+Foundation/Stack versions. For an external project using the published
 Foundation API, the installation is:
 
 ```sh
@@ -39,6 +39,13 @@ pnpm add --save-dev --save-exact @agent-teams/engineering-foundation@4.2.1
 This installs tooling, not product behavior. Keep the compiler at 7.0.2 or newer
 and pin its tested version. Existing organization consumers must use their
 accepted dependency profile; the example is not a silent cohort upgrade.
+
+The candidate source in [Foundation PR #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
+also repairs packaged-schema reads in ordinary Windows pnpm hardlink installations.
+That correction has a patch Changeset and awaits release; published `4.2.1` does
+not contain it. The accepted version above is not silently upgraded. See the
+[installed schema namespace](../development/quality-gates.md#installed-schema-namespace)
+for its supported file ownership and stability requirements.
 
 1. Define the smallest useful public contract. At an independently consumed or
    replaceable boundary, keep the contract package independently installable

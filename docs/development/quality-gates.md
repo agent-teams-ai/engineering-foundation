@@ -64,6 +64,27 @@ projections refuse; this direct phase never installs dependencies automatically.
 Reprepare it after source changes. An admitted Node projection retains its
 existing pnpm execution path.
 
+### Installed schema namespace
+
+Foundation's core packaged-schema reader uses the module-derived installed package
+root and Node's non-native callback `fs.realpath` consistently for that root and
+its members. Ordinary regular-file hardlinks inside this installed namespace are
+supported, including pnpm installations whose Windows native realpath selects a
+second name in the pnpm store. Root aliases may resolve to the package directory;
+lexical escapes and symlinks or junctions below that root remain refused. The
+existing 1 MiB bound, regular-file checks, bigint handle/name identity and mutation
+checks, and handle closure remain required. Shared repository-input and audit
+evidence reader defaults are unchanged.
+
+This is a cooperative stable installation: do not reinstall the package or mutate
+its shared store files during a read. The observation does not establish archive
+provenance or protection against hostile concurrent writers. The ordinary packed
+consumer retains its default pnpm installation and exercises real public schema
+commands and audit assertions. The correction is candidate source with a patch
+Changeset, not a claim about already published `4.2.1` bytes.
+
+### Repository Windows installation and fixtures
+
 On Windows, the ordinary Node-profile installer passes pnpm 11.20.0's native
 `--package-import-method=copy` option. The
 [observed Windows admission failure](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46750192488/job/143013584771)

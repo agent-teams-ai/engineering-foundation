@@ -3912,6 +3912,7 @@ boundaries:
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/ajv/schema-catalog.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/ajv/contributed-schema-catalog.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/installed-packaged-schema-reader.ts
+      - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/installed-schema-file-reader.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/packaged-schema-reader.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/inbound/yaml/strict-yaml-file-loader.ts
     allow:
@@ -3921,9 +3922,11 @@ boundaries:
         - yaml
         - ajv
       builtins:
+        - node:fs
         - node:fs/promises
         - node:path
         - node:url
+        - node:util
       runtimeReferences: []
   - id: foundation.configuration-input.composition
     roots:

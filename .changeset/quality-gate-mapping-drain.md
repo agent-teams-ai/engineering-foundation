@@ -16,3 +16,5 @@ Use a private promise bridge for callback realpath within the existing filesyste
 Reject awaited Windows process containment when its private control directory cannot be retired. Preserve bounded cleanup attempts, original startup failures and safe deferred cleanup; report the retirement phase and bounded filesystem code while retaining the original cause.
 
 Retire only the five files owned by the Windows control protocol, then remove its empty directory without recursive traversal. Refuse unexpected root kinds and retain unexpected entries, preserving bounded retries and operation-specific filesystem errors.
+
+Retire only the private Git index snapshot and its two recognized lock artifacts after admitted reads settle. Preserve unexpected entries, original cleanup failures and existing failure precedence without recursive traversal or additional retries.

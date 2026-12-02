@@ -19,6 +19,7 @@ import { readProcessFailureFacts } from "../packages/engineering-foundation/dist
 import {
   observeOwnedPid,
   proveDarwinRetainedGroup,
+  removeWindowsFixtureRoot,
   waitForFixtureMarker,
   type Observation,
 } from "./support/process-runtime-custody.mts";
@@ -804,7 +805,11 @@ try {
   qualified = true;
 } finally {
   if (qualified) {
-    rmSync(fixtureRoot, { recursive: true, force: true });
+    if (process.platform === "win32") {
+      removeWindowsFixtureRoot(fixtureRoot);
+    } else {
+      rmSync(fixtureRoot, { recursive: true, force: true });
+    }
   } else {
     process.stderr.write(
       `Custody qualification failed; owned fixture evidence retained at ${fixtureRoot}\n`,

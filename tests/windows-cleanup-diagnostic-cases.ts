@@ -19,8 +19,18 @@ import {
   managedProcessCleanupFailure,
   windowsControlRetirementFailure,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
+import { removeWindowsFixtureRoot } from "./support/process-runtime-custody.mts";
 
 const controlFiles = ["request.json", "cancel", "launched", "contained", "contained.tmp"];
+const fixtureFiles = [
+  "normal-identity.json",
+  "normal-ready",
+  "normal-release",
+  "cancel-identity.json",
+  "cancel-ready",
+  "failure-identity.json",
+  "failure-ready",
+];
 
 function withControlFixture(run: (root: string, parent: string) => void): void {
   const parent = mkdtempSync(join(tmpdir(), "windows-control-retirement-"));
@@ -35,6 +45,108 @@ function createControlFiles(root: string, names: readonly string[] = controlFile
   mkdirSync(root);
   for (const name of names) {
     writeFileSync(join(root, name), "owned control fixture");
+  }
+}
+
+function registerWindowsFixtureRetirementCases(): void {
+  for (const state of ["complete", "empty", "partial", "missing"]) {
+    void test(`qualified Windows fixture retirement removes ${state} owned markers`, () => {
+      withControlFixture((root) => {
+        if (state !== "missing") {
+          createControlFiles(
+            root,
+            state === "complete" ? fixtureFiles : state === "partial" ? ["failure-ready"] : [],
+          );
+        }
+        removeWindowsFixtureRoot(root);
+        assert.equal(existsSync(root), false);
+      });
+    });
+  }
+  for (const kind of ["file", "directory"]) {
+    void test(`qualified Windows fixture retirement retains an unexpected ${kind}`, () => {
+      withControlFixture((root) => {
+        createControlFiles(root, fixtureFiles);
+        const unexpected = join(root, "unrelated");
+        if (kind === "directory") {
+          mkdirSync(unexpected);
+        }
+        const sentinel = kind === "directory" ? join(unexpected, "sentinel") : unexpected;
+        writeFileSync(sentinel, "unrelated fixture evidence");
+        assert.throws(() => removeWindowsFixtureRoot(root), { code: "ENOTEMPTY" });
+        assert.equal(readFileSync(sentinel, "utf8"), "unrelated fixture evidence");
+        assert.equal(existsSync(root), true);
+      });
+    });
+  }
+  void test("qualified Windows fixture retirement refuses a file root", () => {
+    withControlFixture((root) => {
+      writeFileSync(root, "unrelated fixture root");
+      assert.throws(() => removeWindowsFixtureRoot(root), /physical directory/u);
+      assert.equal(readFileSync(root, "utf8"), "unrelated fixture root");
+    });
+  });
+  void test("qualified Windows fixture retirement refuses a symlink root", () => {
+    withControlFixture((root, parent) => {
+      const target = join(parent, "owned-fixture-target");
+      createControlFiles(target, fixtureFiles);
+      symlinkSync(target, root, process.platform === "win32" ? "junction" : "dir");
+      assert.throws(() => removeWindowsFixtureRoot(root), /physical directory/u);
+      for (const name of fixtureFiles) {
+        assert.equal(readFileSync(join(target, name), "utf8"), "owned control fixture");
+      }
+    });
+  });
+}
+
+function registerWindowsFixtureRemovalFailureCases(): void {
+  for (const operation of ["unlinkSync", "rmdirSync"] as const) {
+    void test(`qualified Windows fixture retirement preserves ${operation} failure without retry`, () => {
+      const source = `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import { syncBuiltinESMExports } from "node:module";
+        import { tmpdir } from "node:os";
+        import { join } from "node:path";
+        const root = fs.mkdtempSync(join(tmpdir(), "windows-fixture-removal-"));
+        const operation = ${JSON.stringify(operation)}, original = fs[operation];
+        const failure = Object.assign(new Error("injected fixture removal failure"), { code: "EFAULT" });
+        let attempts = 0, rejected = false;
+        try {
+          for (const name of ${JSON.stringify(fixtureFiles)}) {
+            fs.writeFileSync(join(root, name), "owned fixture marker");
+          }
+          fs[operation] = (path) => {
+            assert.equal(path, operation === "unlinkSync" ? join(root, "normal-identity.json") : root);
+            attempts += 1;
+            throw failure;
+          };
+          syncBuiltinESMExports();
+          const { removeWindowsFixtureRoot } = await import("./tests/support/process-runtime-custody.mts");
+          try {
+            removeWindowsFixtureRoot(root);
+          } catch (error) {
+            rejected = true;
+            assert.equal(error, failure);
+          }
+          assert.equal(rejected, true);
+          assert.equal(attempts, 1);
+          assert.equal(fs.existsSync(root), true);
+          process.stdout.write(JSON.stringify({ attempts, rejected }));
+        } finally {
+          fs[operation] = original;
+          syncBuiltinESMExports();
+          fs.rmSync(root, { recursive: true, force: true });
+        }
+      `;
+      const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        timeout: 10_000,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), { attempts: 1, rejected: true });
+    });
   }
 }
 
@@ -251,6 +363,8 @@ function registerAwaitedControlRetirementCases(): void {
 }
 
 export function registerWindowsCleanupDiagnosticCases(): void {
+  registerWindowsFixtureRetirementCases();
+  registerWindowsFixtureRemovalFailureCases();
   registerAwaitedControlRetirementCases();
   registerFiniteControlRetirementCases();
   registerControlUnlinkFailureCases();

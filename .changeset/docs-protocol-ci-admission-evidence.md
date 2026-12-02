@@ -30,3 +30,9 @@ Register the separately launched Bun snapshot-owner diagnostic as an explicit de
 Register the private Windows control-retirement helper with its existing process-execution adapter owner in the source policy and feature profile, preserving governed scope, dependency permissions and public entrypoints.
 
 Regenerate quality-source topology provenance from the complete feature mapping and unchanged coverage profile, preserving every projected census, package, source, test, exclusion and tooling entry.
+
+Retire the seven fixed markers of a successfully qualified Windows custody fixture without recursive traversal, retaining unexpected entries and failed-qualification evidence. Keep POSIX and Darwin teardown unchanged. Inject launch, marker-write and confirmation-read failures at the actual filesystem operations while preserving the existing error, process-exit and no-leak assertions.
+
+Requalify the exact Foundation archive census at 2,992 members for the four compiler outputs of the private Windows retirement module. Verify the full membership and retained 2,988-member digest, preserve all historical inventory checks and reject one additional member without changing generic or byte limits.
+
+Retain bounded post-failure Bun executable, arguments, owned-root and fixed lockfile metadata alongside the original install failure evidence. Observe Windows drive-root format with a fixed bounded diagnostic command and keep this observation distinct from backing-volume capability or the lost native status; preserve the actual install command, assertions and cleanup.

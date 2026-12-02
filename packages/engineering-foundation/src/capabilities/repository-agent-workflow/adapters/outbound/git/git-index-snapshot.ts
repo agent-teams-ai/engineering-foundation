@@ -1,7 +1,28 @@
-import { constants, copyFile, lstat, mkdtemp, rm, utimes } from "node:fs/promises";
+import { constants, copyFile, lstat, mkdtemp, rmdir, unlink, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ExecuteWorkflowProcess } from "../../../application/ports/process-execution.js";
+
+async function removeGitIndexSnapshot(owned: string): Promise<void> {
+  try {
+    const metadata = await lstat(owned);
+    if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
+      throw new Error("Git index snapshot cleanup requires a physical directory.");
+    }
+    for (const name of ["index", "index.lock", "index~pid.lock"]) {
+      await unlink(join(owned, name)).catch((error: unknown) => {
+        if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+          throw error;
+        }
+      });
+    }
+    await rmdir(owned);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+      throw error;
+    }
+  }
+}
 
 /** Git diff may refresh index bytes even with --no-optional-locks. Keep that IO private. */
 export async function withGitIndexSnapshot<T>(
@@ -62,6 +83,6 @@ export async function withGitIndexSnapshot<T>(
   } finally {
     acceptingReads = false;
     await Promise.allSettled(admitted);
-    await rm(owned, { recursive: true });
+    await removeGitIndexSnapshot(owned);
   }
 }

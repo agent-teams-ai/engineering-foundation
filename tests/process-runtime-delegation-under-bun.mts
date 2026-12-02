@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmdirSync, rmSync, unlinkSync } from "node:fs";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -212,9 +212,7 @@ async function proveDescendantCleanup(mode: "normal" | "cancel"): Promise<Eviden
     ),
     runtimeContext,
   );
-  void run.catch(() => {
-    return;
-  });
+  void run.catch(() => {});
   let identity: Identity | undefined;
   let outcome: Outcome | undefined;
   try {
@@ -302,9 +300,7 @@ async function proveFailedReadinessCleanup(): Promise<FailedReadinessEvidence> {
     managedRequest(retainedFixtureSource(markers.identity, markers.childReady), controller.signal),
     runtimeContext,
   );
-  void run.catch(() => {
-    return;
-  });
+  void run.catch(() => {});
   let identity: Identity | undefined;
   let markerFailure = "";
   let outcome: FailedReadinessEvidence["outcome"] | undefined;
@@ -611,9 +607,7 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
     ),
     runtimeContext,
   );
-  void run.catch(() => {
-    return;
-  });
+  void run.catch(() => {});
   let identity: Identity | undefined;
   let custody: WindowsFixtureCustody | undefined;
   let primaryFailure: WindowsProofFailure | undefined;
@@ -811,7 +805,15 @@ try {
   );
   qualified = true;
 } finally {
-  if (qualified) {
+  if (qualified && process.platform === "win32") {
+    // Successful Windows custody leaves only these seven owned markers in this flat fixture.
+    for (const mode of ["normal", "cancel", "failure"]) {
+      unlinkSync(join(fixtureRoot, `${mode}-identity.json`));
+      unlinkSync(join(fixtureRoot, `${mode}-ready`));
+    }
+    unlinkSync(join(fixtureRoot, "normal-release"));
+    rmdirSync(fixtureRoot);
+  } else if (qualified) {
     rmSync(fixtureRoot, { recursive: true, force: true });
   } else {
     process.stderr.write(

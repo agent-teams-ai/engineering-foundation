@@ -79,7 +79,8 @@ export function registerInstalledSchemaFileObservationCases(): void {
     await assert.rejects(read("directory"), failsAs("invalid"));
     await assert.rejects(
       read("../outside"),
-      (error) => error instanceof CapabilityInputError && error.problem.code === "CONFIG_PATH_INVALID",
+      (error) =>
+        error instanceof CapabilityInputError && error.problem.code === "CONFIG_PATH_INVALID",
     );
     const outside = join(root, "outside.schema.json");
     await writeFile(outside, SCHEMA_BYTES);
@@ -165,7 +166,10 @@ export function registerInstalledSchemaFileObservationCases(): void {
         if (scenario === "stable") {
           assert.equal(await observed, SCHEMA_BYTES);
         } else {
-          await assert.rejects(observed, failsAs(scenario === "growth" ? "changed" : "unavailable"));
+          await assert.rejects(
+            observed,
+            failsAs(scenario === "growth" ? "changed" : "unavailable"),
+          );
         }
         assert.equal(openCalls, 1);
         assert.equal(closeCalls, 1);

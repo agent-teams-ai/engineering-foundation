@@ -1,4 +1,4 @@
-import type { BigIntStats } from "node:fs";
+import { realpathSync, type BigIntStats } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -56,6 +56,40 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
+async function physicalPathMismatchDiagnostic(
+  path: string,
+  nativePath: string,
+  leaf: BigIntStats | undefined,
+): Promise<string> {
+  const metadata = (value: BigIntStats | undefined) =>
+    value === undefined
+      ? null
+      : {
+          regular: value.isFile(),
+          directory: value.isDirectory(),
+          symbolicLink: value.isSymbolicLink(),
+          nlink: String(value.nlink),
+          dev: String(value.dev),
+          ino: String(value.ino),
+        };
+  const [nonNative, nativeLeaf] = await Promise.allSettled([
+    Promise.resolve().then(() => realpathSync(path)),
+    lstat(nativePath, { bigint: true }),
+  ]);
+  // Failure-only observations do not authorize the rejected path. The limit is
+  // in JavaScript code units; no file contents or environment values are read.
+  return JSON.stringify({
+    observation: "after-physical-path-refusal",
+    logicalPath: resolve(path),
+    nativePath,
+    nonNativePath: nonNative.status === "fulfilled" ? nonNative.value : null,
+    nonNativeStatus: nonNative.status,
+    retainedLogicalLeaf: metadata(leaf),
+    nativeLeaf: nativeLeaf.status === "fulfilled" ? metadata(nativeLeaf.value) : null,
+    nativeLeafStatus: nativeLeaf.status,
+  }).slice(0, 16_384);
+}
+
 export async function assertPhysicalPath(path: string, directory = false): Promise<BigIntStats> {
   let current = resolve(path);
   let leaf: BigIntStats | undefined;
@@ -78,8 +112,15 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  if ((await realpath(path)) !== resolve(path)) {
-    fail(`path is not physical: ${path}`);
+  const nativePath = await realpath(path);
+  if (nativePath !== resolve(path)) {
+    let diagnostic = "unavailable";
+    try {
+      diagnostic = await physicalPathMismatchDiagnostic(path, nativePath, leaf);
+    } catch {
+      // Preserve the original refusal if diagnostic observation fails.
+    }
+    fail(`path is not physical: ${path}; observation=${diagnostic}`);
   }
   if (leaf === undefined) {
     fail("physical path has no leaf");

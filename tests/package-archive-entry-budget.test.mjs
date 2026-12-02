@@ -151,6 +151,14 @@ const EXPECTED_NEW_MODULE_ARTIFACTS = Object.freeze([
   "dist/process-execution/windows-command-launch.js.map",
 ]);
 
+const EXPECTED_INSTALLED_SCHEMA_ARTIFACTS = Object.freeze(
+  [".js", ".js.map", ".d.ts", ".d.ts.map"].map(
+    (suffix) =>
+      "dist/features/configuration-input/adapters/outbound/filesystem/installed-schema-file-reader" +
+      suffix,
+  ),
+);
+
 const EXPECTED_SDK_GENERATION_ARTIFACTS = Object.freeze(
   [
     "dist/sdk-generation",
@@ -171,15 +179,15 @@ test("keeps the Foundation archive exception package-specific and bounded", () =
     () => inspectCompressedTarArchive(archiveWithEntries(2_501)),
     /too many entries: 2501/u,
   );
-  const atFoundationLimit = archiveWithEntries(2_988);
+  const atFoundationLimit = archiveWithEntries(2_992);
   assert.throws(() => inspectCompressedTarArchive(atFoundationLimit), /too many entries/u);
   assert.equal(
     inspectCompressedTarArchive(atFoundationLimit, FOUNDATION_PACKAGE).entryCount,
-    2_988,
+    2_992,
   );
   assert.throws(
-    () => inspectCompressedTarArchive(archiveWithEntries(2_989), FOUNDATION_PACKAGE),
-    /too many entries: 2989/u,
+    () => inspectCompressedTarArchive(archiveWithEntries(2_993), FOUNDATION_PACKAGE),
+    /too many entries: 2993/u,
   );
 });
 
@@ -215,7 +223,7 @@ test("applies the same Foundation budget to archive listings", () => {
     "package/package.json",
     "package/LICENSE",
     "package/README.md",
-    ...Array.from({ length: 2_985 }, (_, index) => `package/dist/${index}.js`),
+    ...Array.from({ length: 2_989 }, (_, index) => `package/dist/${index}.js`),
   ];
   const input = {
     archiveBytes: Buffer.from("fixture"),
@@ -233,7 +241,7 @@ test("applies the same Foundation budget to archive listings", () => {
           ...Array.from({ length: 1 }, (_, index) => `package/dist/extra-${index}.js`),
         ].join("\n"),
       }),
-    /too many entries: 2989/u,
+    /too many entries: 2993/u,
   );
 });
 
@@ -259,15 +267,24 @@ test("admits the complete built Foundation package inventory and rejects one add
   }
   assert.equal(
     paths.size,
-    2_988,
+    2_992,
     "Requalify the complete package inventory when its membership changes",
   );
+  assert.equal(EXPECTED_INSTALLED_SCHEMA_ARTIFACTS.length, 4);
+  assert.equal(new Set(EXPECTED_INSTALLED_SCHEMA_ARTIFACTS).size, 4);
+  for (const path of EXPECTED_INSTALLED_SCHEMA_ARTIFACTS) {
+    assert.ok(paths.has(path), path);
+  }
+  const beforeInstalledSchemaPaths = [...paths].filter(
+    (path) => !EXPECTED_INSTALLED_SCHEMA_ARTIFACTS.includes(path),
+  );
+  assert.equal(beforeInstalledSchemaPaths.length, 2_988);
   assert.equal(EXPECTED_SDK_GENERATION_ARTIFACTS.length, 12);
   assert.equal(new Set(EXPECTED_SDK_GENERATION_ARTIFACTS).size, 12);
   for (const path of EXPECTED_SDK_GENERATION_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
-  const beforeSdkGenerationPaths = [...paths].filter(
+  const beforeSdkGenerationPaths = beforeInstalledSchemaPaths.filter(
     (path) => !EXPECTED_SDK_GENERATION_ARTIFACTS.includes(path),
   );
   assert.equal(beforeSdkGenerationPaths.length, 2_976);
@@ -365,7 +382,7 @@ test("admits the complete built Foundation package inventory and rejects one add
         ...input,
         listing: [...listing, "package/dist/over-limit.js"].join("\n"),
       }),
-    /too many entries: 2989/u,
+    /too many entries: 2993/u,
   );
 });
 

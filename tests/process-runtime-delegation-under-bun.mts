@@ -5,6 +5,7 @@ import { lstat, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { assertWindowsFixtureRetired } from "./support/windows-cleanup-observation.ts";
 
 import {
   ProcessCancellationError,
@@ -502,6 +503,8 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
   });
   let identity: Identity | undefined;
   let custody: Awaited<ReturnType<typeof readOwnedWindowsWrapper>> | undefined;
+  let primaryFailure: { error: unknown } | undefined;
+  let phase = "readiness";
   try {
     await Promise.all([
       waitForFixtureMarker(markers.identity, run, readinessMs),
@@ -509,6 +512,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     ]);
     identity = await readOwnedIdentity(markers.identity);
     custody = await readOwnedWindowsWrapper(identity);
+    phase = "before-observation";
     const pids = [identity.parent, identity.descendant, identity.host!, custody.wrapper];
     assert.equal(new Set(pids).size, 4, "Windows custody identities must be distinct");
     const before = await Promise.all(pids.map(observeOwnedPid));
@@ -519,6 +523,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     let readinessFailed = false;
     let atMarkerFailure: Observation[] | undefined;
     let outcome: ReturnType<typeof readProcessFailureFacts>;
+    phase = "process-outcome";
     if (mode === "normal") {
       await writeFile(markers.release, "release");
       const result = await run;
@@ -555,6 +560,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
         return true;
       });
     }
+    phase = "after-observation";
     const after = await Promise.all(pids.map(observeOwnedPid));
     assert.ok(
       after.every((value) => value.signalProbe === "missing"),
@@ -564,6 +570,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
         requirement: "ESRCH; EPERM is unproven",
       }),
     );
+    phase = "control-retirement";
     await assert.rejects(readFile(join(custody.control, "request.json")), { code: "ENOENT" });
     await assert.rejects(lstat(custody.control), { code: "ENOENT" });
     assert.ok(outcome);
@@ -579,6 +586,9 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
       readinessFailed,
       qualifiesTransportSuccess: mode !== "failure",
     };
+  } catch (error) {
+    primaryFailure = { error };
+    throw error;
   } finally {
     if (!controller.signal.aborted) {
       controller.abort(new Error("finish-owned-Windows-fixture"));
@@ -588,22 +598,14 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
       (pid): pid is number => pid !== undefined,
     );
     const remaining = await Promise.all(owned.map(observeOwnedPid));
-    assert.ok(
-      settlement.settled && remaining.every((value) => value.signalProbe === "missing"),
-      JSON.stringify({
-        phase: "Windows-fixture-retirement",
-        settled: settlement.settled,
-        observations: remaining,
-        requirement: "ESRCH; EPERM is unproven",
-      }),
-    );
-    if (custody !== undefined) {
-      await assert.rejects(
-        lstat(custody.control),
-        { code: "ENOENT" },
-        "Host must retire its native control directory",
-      );
-    }
+    await assertWindowsFixtureRetired({
+      mode,
+      phase,
+      control: custody?.control,
+      primaryFailure,
+      settlement,
+      remaining,
+    });
   }
 }
 

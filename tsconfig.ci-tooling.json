@@ -185,6 +185,7 @@
     "tests/support/managed-registry-canary-fixture.ts",
     "tests/support/managed-registry-canary-workflow-cases.ts",
     "tests/support/process-runtime-cancellation-fixture.ts",
+    "tests/support/windows-cleanup-observation.ts",
     "tests/github-release-reconciliation.test.ts",
     "scripts/npm-registry-read.ts",
     "scripts/npm-registry-history.ts",

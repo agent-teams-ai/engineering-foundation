@@ -30,9 +30,13 @@ import { writeQualityLayout } from "../scripts/packed-quality-layout.ts";
 import { runCommand } from "../scripts/pack-test-support.mjs";
 import { copyPinnedToolchain } from "./features/quality-coverage/copied-toolchain.mjs";
 import { retainQualityClosureFailureEvidence } from "./support/quality-closure-failure-evidence.ts";
+import { createWindowsNtfsFixture } from "./support/windows-ntfs-fixture.ts";
 
-async function createQualityClosureFixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "quality-closure-fixture-"));
+async function createQualityClosureFixture(
+  t,
+  createRoot = () => mkdtemp(join(tmpdir(), "quality-closure-fixture-")),
+) {
+  const root = await createRoot();
   t.after(() => rm(root, { force: true, recursive: true }));
   const consumerRoot = join(root, "source-consumer");
   const source = join(consumerRoot, "node_modules");
@@ -240,7 +244,9 @@ test("quality closure rejects a manifest symlink replacement after snapshot vali
 });
 
 test("quality closure rejects a manifest path replacement after opening it", async (t) => {
-  const fixture = await createQualityClosureFixture(t);
+  const fixture = await createQualityClosureFixture(t, () =>
+    createWindowsNtfsFixture("quality-closure-fixture-"),
+  );
   const { ino } = await lstat(join(fixture.fixtureRoot, "package.json"), { bigint: true });
   if (ino === 0n) {
     t.skip("File IDs are unavailable on this filesystem");

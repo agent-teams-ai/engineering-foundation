@@ -21,6 +21,11 @@ import {
   type CheckInputLease,
 } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/application/ports/check-changed.js";
 import type { CoverageCheck } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/application/model/check-changed.js";
+import {
+  snapshotC1OwnedChildren,
+  withC1OwnedChildObservation,
+  type C1OwnedChildSnapshot,
+} from "./support/c1-owned-child-observer.ts";
 
 export const testRunnerIdentity = `node-test/${process.versions.node}`;
 export const custodyFiles = { read: readContainedRegularFile };
@@ -130,6 +135,7 @@ function retainCleanupFailure(
   failed: boolean,
   primary: unknown,
   phaseFailure: Error | undefined,
+  childrenBeforeCleanup: C1OwnedChildSnapshot,
 ): void {
   try {
     writeFileSync(
@@ -144,6 +150,7 @@ function retainCleanupFailure(
         phaseFailure: phaseFailure === undefined ? undefined : cleanupFacts(phaseFailure),
         cleanup: cleanupFacts(cleanup),
         ownedPaths: cleanupOwnedPathFacts(directory),
+        ownedChildren: { before: childrenBeforeCleanup, after: snapshotC1OwnedChildren() },
       }),
       { flag: "wx", mode: 0o600 },
     );
@@ -527,7 +534,7 @@ async function prepareFixtureToolchain(directory: string, root: string) {
   return { tool, scriptNode, scriptCompiler, assertScriptToolPaths, toolingDigest };
 }
 
-export async function fixture(
+async function fixtureBody(
   body: (subject: {
     root: string;
     output: string;
@@ -748,10 +755,11 @@ process.exitCode=failed?1:0;\n`,
     }
   }
   abaPhase?.("cleanup-start");
+  const childrenBeforeCleanup = snapshotC1OwnedChildren();
   try {
     await rm(directory, { recursive: true, force: true });
   } catch (cleanup) {
-    retainCleanupFailure(directory, cleanup, failed, primary, phaseFailure);
+    retainCleanupFailure(directory, cleanup, failed, primary, phaseFailure, childrenBeforeCleanup);
     if (phaseFailure !== undefined) {
       throw new AggregateError(
         [...(failed ? [primary] : []), cleanup, phaseFailure],
@@ -777,3 +785,6 @@ process.exitCode=failed?1:0;\n`,
     throw primary;
   }
 }
+
+export const fixture: typeof fixtureBody = (body, abaScope) =>
+  withC1OwnedChildObservation(() => fixtureBody(body, abaScope));

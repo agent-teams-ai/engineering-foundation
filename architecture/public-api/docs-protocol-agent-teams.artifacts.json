@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/docs-protocol-agent-teams",
-  "packageVersion": "0.6.0",
+  "packageVersion": "0.10.1",
   "status": "release-candidate",
   "wildcardExports": [
     {
@@ -355,7 +355,7 @@
     {
       "path": "schemas/docs-protocol-cohort-v3-qualification-receipt/v1.schema.json",
       "id": "https://agent-teams.ai/schemas/docs-protocol-cohort-v3-qualification-receipt/v1",
-      "digest": "sha256:3b113d9c51ec168e35186ac148b903b6aa8ac0317fa6c1ddafe046eaafd8e7e4",
+      "digest": "sha256:6d2c3901b119c85e39361cab8f90ff997b27172ee459ca230a47368ad32a4b3a",
       "discriminators": {
         "cohortAdmissible": {
           "const": true
@@ -536,7 +536,7 @@
     {
       "path": "schemas/managed-runtime-policy/v1.schema.json",
       "id": "https://agent-teams.ai/schemas/managed-runtime-policy/v1",
-      "digest": "sha256:3dba03181cf863f6b3c88b9bd582ad7534ce3d7d2db7381f94c7053842248a83",
+      "digest": "sha256:0e3006b59b1f958302fa08dd86e866ee2b07b7bcbb0a3772a71716cb09da47b8",
       "discriminators": {}
     },
     {
@@ -571,7 +571,7 @@
     {
       "path": "schemas/qualified-docs-cohort/v3.schema.json",
       "id": "https://agent-teams.ai/schemas/qualified-docs-cohort/v3",
-      "digest": "sha256:c075264984ec1d8012da9cb73a65e9a3c3af384c8bca403a9216e3d5027f40fc",
+      "digest": "sha256:e9673358441b08dd9742471640f9c22eca1efd7b518c5c12429ed5d06ca3657a",
       "discriminators": {}
     }
   ]

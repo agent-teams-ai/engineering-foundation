@@ -21,7 +21,7 @@ import {
   copyInstalledClosure,
   invokeInstalledTypecheck,
   qualifyExternalDeclaration,
-} from "../scripts/pack-quality-coverage-test.mjs";
+} from "../scripts/pack-quality-coverage-test.ts";
 import {
   qualifyMissingDeclaration,
   assertMissingTypeDiagnostic,
@@ -29,9 +29,14 @@ import {
 import { writeQualityLayout } from "../scripts/packed-quality-layout.ts";
 import { runCommand } from "../scripts/pack-test-support.mjs";
 import { copyPinnedToolchain } from "./features/quality-coverage/copied-toolchain.mjs";
+import { retainQualityClosureFailureEvidence } from "./support/quality-closure-failure-evidence.ts";
+import { createWindowsNtfsFixture } from "./support/windows-ntfs-fixture.ts";
 
-async function createQualityClosureFixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "quality-closure-fixture-"));
+async function createQualityClosureFixture(
+  t,
+  createRoot = () => mkdtemp(join(tmpdir(), "quality-closure-fixture-")),
+) {
+  const root = await createRoot();
   t.after(() => rm(root, { force: true, recursive: true }));
   const consumerRoot = join(root, "source-consumer");
   const source = join(consumerRoot, "node_modules");
@@ -239,21 +244,52 @@ test("quality closure rejects a manifest symlink replacement after snapshot vali
 });
 
 test("quality closure rejects a manifest path replacement after opening it", async (t) => {
-  const fixture = await createQualityClosureFixture(t);
+  const fixture = await createQualityClosureFixture(t, () =>
+    createWindowsNtfsFixture("quality-closure-fixture-"),
+  );
   const { ino } = await lstat(join(fixture.fixtureRoot, "package.json"), { bigint: true });
   if (ino === 0n) {
     t.skip("File IDs are unavailable on this filesystem");
     return;
   }
-  await assert.rejects(
-    copyInstalledClosure(fixture.source, fixture.destination, {
-      afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
-        await rm(manifestPath);
-        await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }));
-      },
-    }),
-    /Approved workspace fixture manifest identity changed/u,
-  );
+  const progress = {
+    hookEntered: false,
+    removalCompleted: false,
+    replacementWriteCompleted: false,
+  };
+  let rejectionPresent = false;
+  let rejection;
+  try {
+    await assert.rejects(
+      copyInstalledClosure(fixture.source, fixture.destination, {
+        afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
+          progress.hookEntered = true;
+          await rm(manifestPath);
+          progress.removalCompleted = true;
+          await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }));
+          progress.replacementWriteCompleted = true;
+        },
+      }).catch((error) => {
+        rejectionPresent = true;
+        rejection = error;
+        throw error;
+      }),
+      /Approved workspace fixture manifest identity changed/u,
+    );
+  } catch (assertionFailure) {
+    try {
+      retainQualityClosureFailureEvidence({
+        fixtureRoot: fixture.root,
+        rejectionPresent,
+        rejection,
+        assertionFailure,
+        progress,
+      });
+    } catch {
+      // Evidence cannot replace the original rejection assertion.
+    }
+    throw assertionFailure;
+  }
   await assert.rejects(lstat(fixture.destination), { code: "ENOENT" });
   assert.deepEqual(await readdir(join(fixture.destination, "..")), []);
 });
@@ -301,7 +337,7 @@ test("quality closure never rereads the fixture after validating its snapshot", 
 });
 
 test("packed asset extension preserves and validates the consumer profile schema", async (t) => {
-  for (const schemaVersion of [3, 4]) {
+  for (const schemaVersion of [3, 4, 5]) {
     await t.test(`v${schemaVersion}`, async (context) => {
       const root = await mkdtemp(join(tmpdir(), "quality-assets-schema-"));
       context.after(() => rm(root, { recursive: true, force: true }));
@@ -309,9 +345,11 @@ test("packed asset extension preserves and validates the consumer profile schema
         schemaVersion,
         sourcePolicyPath: "source.yaml",
         suppressionPolicyPath: "suppressions.yaml",
-        featureProfilePath: "features.json",
+        ...(schemaVersion === 5
+          ? { topologyPath: "topology.json", budgetMs: 120000 }
+          : { featureProfilePath: "features.json" }),
         lintConfigPath: "lint.json",
-        ...(schemaVersion === 4
+        ...(schemaVersion >= 4
           ? { toolchainConfigPath: "toolchain.config.json" }
           : { compilerProjects: ["tsconfig.json"] }),
         scripts: { fast: "check:fast", full: "check", scope: "quality:scope", typed: "lint:typed" },

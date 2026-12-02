@@ -63,8 +63,9 @@ function bootstrapAdmission(
   return admitted && (job === "bootstrap" || admission.operation === "bootstrap");
 }
 
-void test("all four workflows provision every native pnpm setup at exact 11.20.0", async () => {
+void test("workflows preserve the private pnpm and exact public canary selection", async () => {
   let total = 0;
+  let selectedRuntimeCount = 0;
   for (const path of workflowPaths) {
     const workflow = parseYaml(await readFile(join(repositoryRoot, path), "utf8")) as Workflow;
     const setups = allSteps(workflow).filter(
@@ -75,11 +76,22 @@ void test("all four workflows provision every native pnpm setup at exact 11.20.0
       total += 1;
       assert.equal(setup.uses, pnpmSetupRevision);
       assert.ok(setup.with !== undefined);
-      assert.equal(setup.with.version, "11.20.0");
+      const selectedRuntime =
+        path === ".github/workflows/public-managed-registry-canary.yml" &&
+        workflow.jobs?.["qualify"]?.steps?.includes(setup) === true &&
+        setup.name === "Select the exact public qualification pnpm after the private builder";
+      if (selectedRuntime) {
+        selectedRuntimeCount += 1;
+      }
+      const version = selectedRuntime
+        ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"
+        : "11.20.0";
+      assert.equal(setup.with.version, version);
       assert.equal(setup.with.install, false);
     }
   }
-  assert.equal(total, 22);
+  assert.equal(total, 23);
+  assert.equal(selectedRuntimeCount, 1);
 });
 
 void test("ordinary OIDC release does not install token interpolation before pnpm qualification", async () => {
@@ -175,7 +187,7 @@ void test("public canary keeps builder Node 26 separate from selected public coh
     join(repositoryRoot, ".github/workflows/public-managed-registry-canary.yml"),
     "utf8",
   );
-  const builderNode = source.indexOf('node-version: "26.11.1"');
+  const builderNode = source.indexOf('node-version: "26.12.1"');
   const profileInstall = source.indexOf("node tools/dev.mts --profile node install");
   const profileBuild = source.indexOf("node tools/dev.mts --profile node build");
   const selectedNode = source.indexOf(

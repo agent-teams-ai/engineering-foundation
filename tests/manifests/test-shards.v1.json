@@ -3,7 +3,7 @@
   "source": {
     "runId": 37154414643,
     "headSha": "331e97758fd83e6a0da69a3400b3bfe8aa8d0aee",
-    "strategy": "Static eight-way partition from all 281 advisory whole-file timings of successful exact-source CI. Longest-first assignment minimizes the maximum normalized Linux raw-coverage (440s) and portable Windows (450s) load; ties use Linux load then shard ID. Loader stays in shard 3, both Linux-only managed suites stay in shard 4; original relative order within each resulting shard is retained. Canonical and raw-only inventories remain separate and complete, test execution stays serial. Projections (~439s Linux; <=448s Windows apart from the isolated loader) exclude setup, queue, cache effects and unobserved runtime variance; final exact-head CI qualifies actual behavior. One new portable materialization regression suite is assigned to shard 5 without a measured timing. The unmeasured restoration lock input suite is assigned to shard 7. The private full-PR-CI request regression suite is explicitly assigned to shard 5 without a measured timing. The focused CI Input Proof successor policy suite is explicitly assigned to shard 1 without a measured timing. The focused process-runtime delegation suite is explicitly assigned to shard 1 without a measured timing. The new tests/features/feature-module-standard/node-runner.test.mts and tests/workspace-dependency-peer-link.test.mjs suites are explicitly assigned to shard 1 without measured timings in the source dataset; the historical load projections exclude both additions. The native TypeScript 7 public API extraction suite is assigned to shard 5 beside the existing SDK authority tests, including the moved curated-entrypoint control; no source timing is claimed for the new suite. The new native alias observation suite is assigned beside its observer in shard 6 without a measured timing. The private native projection differential suite is assigned to shard 5 beside production extraction; no source timing is claimed. The native package type qualification suite is assigned to shard 8 beside the package projection tests without a measured timing. The private native baseline migration suite is assigned to shard 5 beside native extraction without a measured timing. The published operation safety suite is assigned beside the published scaffolding compatibility suite without a measured timing. The private native migration driver safety suite is assigned beside its baseline migration suite without a measured timing. The portable shared native tool-transition public command suite is assigned to shard 5 beside its native extraction and private-owner delegation regressions; no historical timing is claimed. The Bun repository release and CI runtime suites are retained in shard 5 without measured source timings. The npm config manager admission observation suite is explicitly assigned to shard 1 beside the repository runtime tool suite without a measured timing. The successor command-host and coverage suites were initially unmeasured placements: command-host-successor-cli in shard 1, and agent-workflow-versioned-capability, c1-agent-workflow-cli, c1-agent-workflow-configuration, c1-agent-workflow-coverage and c1-agent-workflow-rejection in shard 4, which raises shard 4's unmeasured load above its measured ~439s Linux projection; final exact-head CI qualifies their actual placement. The seven new correctness and reuse suites (inline type module load, package export matcher, baseline replacement, SDK JSON record, documented public quickstart, Git environment and profile custody) are appended to shard 8 without measured timings; historical traversal indices and load projections are retained. The release-checks pure kernel, shared conformance and Foundation release-candidate Host suites are explicitly assigned to shard 1 without measured timings; existing scope and historical load projections are retained. A later bounded redistribution moves only c1-agent-workflow-rejection from shard 4 to shard 3. Run 39655280660 attempt 1 at 5b4740bcc845072cada7fe035c4ce3fe236c3b0c completed both inventories, but the 3-4 job exceeded its unchanged 25-minute limit. Observed file sums were 584.541s in shard 3 and 1457.257s in shard 4, including 346.855s for rejection; the one-file move projects 931.396s and 1110.402s before setup and variance. This failed run is diagnostic input, not successful partition qualification. Loader and managed-runtime placements, complete inventory multiplicities, Windows lanes and timeouts are unchanged; the new shard 3 mandatory execution route requires fresh exact-head qualification. The Bun registry inspection suite is assigned beside local-mode in shard 4 without a measured timing. Stack Toolchain suites are explicitly assigned to canonical shard 8 without measured timings; existing assignments and historical source evidence are retained. The focused unscoped GitHub release reconciliation suite is assigned to shard 5 beside bootstrap workflow regressions without a measured historical timing. The focused npm provider-placeholder and existing-artifact recovery suite is assigned to shard 1 beside bootstrap policy regressions without a measured historical timing. Subsequent bounded rebalance: successful run 39996997613 shard 4 advisory whole-file timings measured C1 coverage at 211.04s and C1 rejection at 310.91s. After two later shard 3-4 jobs reached the unchanged 25-minute deadline, move only those two portable suites from canonical shard 4 to shard 3. The complete test union, raw-only coverage additions, loader/managed platform pins, serial per-shard execution and Windows lane manifest stay unchanged. These historical timings motivate placement; they do not qualify the new head or predict its exact duration. The bounded managed generation3 upgrade/CAS regression suite is appended to canonical shard 8 without a historical measured timing; all existing placements and inventories remain unchanged."
+    "strategy": "Static eight-way partition from all 281 advisory whole-file timings of successful exact-source CI. Longest-first assignment minimizes the maximum normalized Linux raw-coverage (440s) and portable Windows (450s) load; ties use Linux load then shard ID. Loader stays in shard 3, both Linux-only managed suites stay in shard 4; original relative order within each resulting shard is retained. Canonical and raw-only inventories remain separate and complete, test execution stays serial. Projections (~439s Linux; <=448s Windows apart from the isolated loader) exclude setup, queue, cache effects and unobserved runtime variance; final exact-head CI qualifies actual behavior. One new portable materialization regression suite is assigned to shard 5 without a measured timing. The unmeasured restoration lock input suite is assigned to shard 7. The private full-PR-CI request regression suite is explicitly assigned to shard 5 without a measured timing. The focused CI Input Proof successor policy suite is explicitly assigned to shard 1 without a measured timing. The focused process-runtime delegation suite is explicitly assigned to shard 1 without a measured timing. The new tests/features/feature-module-standard/node-runner.test.mts and tests/workspace-dependency-peer-link.test.mjs suites are explicitly assigned to shard 1 without measured timings in the source dataset; the historical load projections exclude both additions. The native TypeScript 7 public API extraction suite is assigned to shard 5 beside the existing SDK authority tests, including the moved curated-entrypoint control; no source timing is claimed for the new suite. The new native alias observation suite is assigned beside its observer in shard 6 without a measured timing. The private native projection differential suite is assigned to shard 5 beside production extraction; no source timing is claimed. The native package type qualification suite is assigned to shard 8 beside the package projection tests without a measured timing. The private native baseline migration suite is assigned to shard 5 beside native extraction without a measured timing. The published operation safety suite is assigned beside the published scaffolding compatibility suite without a measured timing. The private native migration driver safety suite is assigned beside its baseline migration suite without a measured timing. The portable shared native tool-transition public command suite is assigned to shard 5 beside its native extraction and private-owner delegation regressions; no historical timing is claimed. The Bun repository release and CI runtime suites are retained in shard 5 without measured source timings. The npm config manager admission observation suite is explicitly assigned to shard 1 beside the repository runtime tool suite without a measured timing. The successor command-host and coverage suites were initially unmeasured placements: command-host-successor-cli in shard 1, and agent-workflow-versioned-capability, c1-agent-workflow-cli, c1-agent-workflow-configuration, c1-agent-workflow-coverage and c1-agent-workflow-rejection in shard 4, which raises shard 4's unmeasured load above its measured ~439s Linux projection; final exact-head CI qualifies their actual placement. The seven new correctness and reuse suites (inline type module load, package export matcher, baseline replacement, SDK JSON record, documented public quickstart, Git environment and profile custody) are appended to shard 8 without measured timings; historical traversal indices and load projections are retained. The release-checks pure kernel, shared conformance and Foundation release-candidate Host suites are explicitly assigned to shard 1 without measured timings; existing scope and historical load projections are retained. A later bounded redistribution moves only c1-agent-workflow-rejection from shard 4 to shard 3. Run 39655280660 attempt 1 at 5b4740bcc845072cada7fe035c4ce3fe236c3b0c completed both inventories, but the 3-4 job exceeded its unchanged 25-minute limit. Observed file sums were 584.541s in shard 3 and 1457.257s in shard 4, including 346.855s for rejection; the one-file move projects 931.396s and 1110.402s before setup and variance. This failed run is diagnostic input, not successful partition qualification. Loader and managed-runtime placements, complete inventory multiplicities, Windows lanes and timeouts are unchanged; the new shard 3 mandatory execution route requires fresh exact-head qualification. The Bun registry inspection suite is assigned beside local-mode in shard 4 without a measured timing. Stack Toolchain suites are explicitly assigned to canonical shard 8 without measured timings; existing assignments and historical source evidence are retained. The focused unscoped GitHub release reconciliation suite is assigned to shard 5 beside bootstrap workflow regressions without a measured historical timing. The focused npm provider-placeholder and existing-artifact recovery suite is assigned to shard 1 beside bootstrap policy regressions without a measured historical timing. Subsequent bounded rebalance: successful run 39996997613 shard 4 advisory whole-file timings measured C1 coverage at 211.04s and C1 rejection at 310.91s. After two later shard 3-4 jobs reached the unchanged 25-minute deadline, move only those two portable suites from canonical shard 4 to shard 3. The complete test union, raw-only coverage additions, loader/managed platform pins, serial per-shard execution and Windows lane manifest stay unchanged. These historical timings motivate placement; they do not qualify the new head or predict its exact duration. The bounded managed generation3 upgrade/CAS regression suite is appended to canonical shard 8 without a historical measured timing; all existing placements and inventories remain unchanged. The quality-input witness suite is assigned beside the quality toolchain suite, the pure topology projection beside Feature Module Standard conformance, and the owned known-file Plan suite beside existing known-file Plan tests. These new suites have no historical measured timing. Existing quality suite renames preserve their assignments; final exact-head native CI qualifies the resulting inventories. The fresh JSON lint-resolution regression suite is assigned beside the quality-input witness suite without historical measured timing. The six compiler-free ESLint syntax suites are explicitly assigned to canonical shard 8 beside Stack Toolchain without historical measured timings; the complete existing inventory and placements are retained. The three portable Effect contract suites and fixture payload qualification suite are assigned to shard 8 beside Stack Toolchain without measured historical timing; existing scope and platform policy remain unchanged. The private frozen-client admission suite is assigned to shard 8 beside the Effect fixture suites without a measured timing. Historical Markdown v2 qualification is assigned beside the existing documentation suite in shard 4 without a measured timing. The current policy 3.2 pnpm offline metadata regression is explicitly assigned to Linux shard 4 with its separately provisioned pnpm 11.24.0; no historical timing is claimed."
   },
   "shards": [
     {
@@ -36,6 +36,8 @@
         "tests/quality-gate-runner-lifecycle.test.mjs",
         "tests/windows-managed-process.test.mjs",
         "tests/cli.test.mjs",
+        "tests/command-admission.test.ts",
+        "tests/command-results.test.ts",
         "tests/coverage-evidence.test.mjs",
         "tests/windows-test-partitions.test.mts",
         "tests/package-qualification-groups.test.mts",
@@ -45,6 +47,7 @@
         "tests/features/input-comparison/ci-input-proof.test.mts",
         "tests/features/input-comparison/ci-input-proof-process.test.mts",
         "tests/features/feature-module-standard/conformance.test.mts",
+        "tests/feature-module-quality-topology.test.ts",
         "tests/features/feature-module-standard/dependencies.test.mts",
         "tests/features/feature-module-standard/layout.test.mts",
         "tests/features/feature-module-standard/module-check.test.mts",
@@ -56,7 +59,8 @@
         "tests/command-host-successor-cli.test.mts",
         "tests/features/release-checks/candidate-checking.test.ts",
         "tests/features/release-checks/conformance.test.ts",
-        "tests/release-candidate-host.test.ts"
+        "tests/release-candidate-host.test.ts",
+        "tests/repository-compiler-admission.test.ts"
       ]
     },
     {
@@ -117,6 +121,7 @@
         "tests/public-api-promotion.test.mjs",
         "tests/quality-gate-runner.test.mjs",
         "tests/registry-docs-protocol-mcp-e2e.test.mjs",
+        "tests/registry-docs-query-qualification.test.ts",
         "tests/registry-install-policy.test.mjs",
         "tests/repository-mutation-owned-temporary-cleanup.test.mjs",
         "tests/test-manifests.test.mjs",
@@ -129,7 +134,9 @@
       "tests": [
         "tests/json-schema-releases-dogfood.test.mjs",
         "tests/document-command-node-composition.test.mjs",
-        "tests/local-mode.test.mjs",
+        "tests/local-mode.test.ts",
+        "tests/local-mode-custody.test.ts",
+        "tests/local-mode-settlement.test.ts",
         "tests/local-mode-bun.test.ts",
         "tests/pack-quality-coverage-fixture.test.mjs",
         "tests/release-pr-freshness.test.mjs",
@@ -140,6 +147,7 @@
         "tests/document-authoring-public-writer.test.mjs",
         "tests/document-command-shell.test.mjs",
         "tests/documentation-local-references.test.mjs",
+        "packages/engineering-foundation/tests/documentation-historical-references.test.ts",
         "tests/public-api-growth-context.test.mjs",
         "tests/agent-workflow-configuration.test.mjs",
         "tests/repository-security-hardening.test.mjs",
@@ -169,9 +177,11 @@
         "packages/docs-protocol-agent-teams/tests/consumer-upgrade-archive.test.mjs",
         "tests/capability-public-api.test.mjs",
         "tests/findings-baseline-capability.test.mjs",
+        "tests/findings-baseline-write-safety.test.ts",
         "tests/agent-workflow-versioned-capability.test.mts",
         "tests/c1-agent-workflow-cli.test.mts",
-        "tests/c1-agent-workflow-configuration.test.mts"
+        "tests/c1-agent-workflow-configuration.test.mts",
+        "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts"
       ]
     },
     {
@@ -193,7 +203,7 @@
         "packages/engineering-foundation/tests/workspace-dependency-declarations.test.mjs",
         "packages/engineering-foundation/tests/source-dependency-aliases.test.mjs",
         "tests/production-quality-scope.test.mjs",
-        "tests/features/quality-coverage/source-targets.test.mjs",
+        "tests/features/quality-coverage/source-targets.test.ts",
         "tests/suppression-scanner.test.mjs",
         "tests/public-api-growth-authority.test.mjs",
         "tests/scaffolding-owner-composition.test.mjs",
@@ -217,7 +227,9 @@
         "tests/public-api-native-migration-cli.test.ts",
         "packages/engineering-foundation/tests/public-api-native-transition.test.ts",
         "tests/repository-release-runtime.test.mts",
-        "tests/repository-ci-runtime.test.mts"
+        "tests/repository-ci-runtime.test.mts",
+        "packages/docs-protocol/tests/bounded-adoption-input.test.ts",
+        "packages/docs-protocol/tests/query-evidence.test.ts"
       ]
     },
     {
@@ -236,7 +248,7 @@
         "tests/document-authoring-contract-policy-security.test.mjs",
         "tests/document-authoring-qualification.test.mjs",
         "tests/legacy-document-transaction-envelope.test.mjs",
-        "tests/local-mode-recovery.test.mjs",
+        "tests/local-mode-recovery.test.ts",
         "tests/published-scaffolding-compatibility.test.mjs",
         "tests/published-foundation-operations.test.ts",
         "tests/repository-mutation-publication.test.mjs",
@@ -273,8 +285,8 @@
         "tests/feature-module-conformance.test.mjs",
         "packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs",
         "packages/engineering-foundation/tests/public-api-audit-policy.test.mjs",
-        "tests/features/quality-coverage/policy.test.mjs",
-        "tests/features/quality-coverage/cast-public-cli.test.mjs",
+        "tests/features/quality-coverage/policy.test.ts",
+        "tests/features/quality-coverage/cast-public-cli.test.ts",
         "tests/sdk-growth-c0-contract.test.mjs",
         "tests/documentation-architecture-decisions.test.mjs",
         "tests/published-compatibility-install-policy.test.mjs",
@@ -296,7 +308,8 @@
         "packages/docs-protocol-agent-teams/tests/qualification-application.test.mjs",
         "packages/docs-protocol-agent-teams/tests/restoration-lock-inputs.test.mts",
         "packages/docs-protocol-agent-teams/tests/restoration-lock.test.mts",
-        "packages/engineering-foundation/tests/public-api-audit-command.test.mjs"
+        "packages/engineering-foundation/tests/public-api-audit-command.test.mjs",
+        "tests/source-inventory-observation.test.ts"
       ]
     },
     {
@@ -313,13 +326,16 @@
         "tests/pack-publishable-artifacts.test.mjs",
         "tests/package-artifact-reuse.test.mts",
         "packages/docs-protocol/tests/portable-dx.test.mjs",
-        "tests/features/quality-coverage/source-observations.test.mjs",
+        "tests/features/quality-coverage/source-observations.test.ts",
         "tests/features/quality-coverage/toolchain-resolution.test.mjs",
-        "tests/features/quality-coverage/toolchain-profile.test.mjs",
+        "tests/features/quality-coverage/toolchain-profile.test.ts",
+        "tests/features/quality-coverage/quality-input-witness.test.ts",
+        "tests/features/quality-coverage/quality-config-resolution.test.ts",
         "tests/agent-workflow.test.mjs",
         "tests/document-authoring-planning-adapters.test.mjs",
         "tests/document-find.test.mjs",
         "tests/known-file-transaction-plan.test.mjs",
+        "tests/known-file-transaction-admission.test.ts",
         "tests/repository-mutation-directory-materialization.test.mjs",
         "tests/governance-configuration.test.mjs",
         "tests/public-api-evidence-ports.test.mjs",
@@ -346,6 +362,7 @@
         "tests/source-inline-types.test.ts",
         "tests/package-export-matcher.test.ts",
         "tests/public-docs-documented.test.ts",
+        "tests/docs-search-benchmark.test.ts",
         "tests/sdk-json-record.test.ts",
         "tests/architecture-baseline-replacement.test.ts",
         "tests/repository-profile-git.test.ts",
@@ -357,12 +374,27 @@
         "packages/stack-toolchain/tests/configuration.test.ts",
         "packages/stack-toolchain/tests/doctor.test.ts",
         "packages/stack-toolchain/tests/executables.test.ts",
+        "packages/stack-toolchain/tests/format-files.test.ts",
         "packages/stack-toolchain/tests/lint-presets.test.ts",
         "packages/stack-toolchain/tests/process.test.ts",
         "packages/stack-toolchain/tests/typecheck.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-admission.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-load.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-parser.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-rules.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-semantics.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-types.test.ts",
         "packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3.test.ts",
+        "packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts",
         "packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts",
-        "packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts"
+        "packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts",
+        "packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts",
+        "packages/docs-protocol-agent-teams/tests/consumer-input-observation.test.ts",
+        "packages/stack-toolchain/tests/effect-policy.test.ts",
+        "packages/stack-toolchain/tests/effect-files.test.ts",
+        "packages/stack-toolchain/tests/effect-check.test.ts",
+        "tests/effect-fixture-dependencies.test.ts",
+        "tests/effect-registry-frozen-client.test.ts"
       ]
     }
   ]

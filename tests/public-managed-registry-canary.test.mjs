@@ -21,10 +21,13 @@ import * as workflowCases from "./support/managed-registry-canary-workflow-cases
 void workflowCases;
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import {
+  createManagedPnpmFixture,
+  isCurrentManagedTestRuntime,
+  observeAtManagedPnpmFixture,
+} from "../packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { stringify } from "yaml";
@@ -764,7 +767,7 @@ test("policy createCanaryAuthority accepts packed policy26 and support receipt i
   }
   assert.deepEqual(authority3.cohort.runtime.policy, {
     id: "agent-teams.docs-protocol-current-policy",
-    version: "3.0.0",
+    version: "3.2.0",
     digest: successor.runtimePolicy.sourceDigest,
   });
 
@@ -775,39 +778,19 @@ test("policy createCanaryAuthority accepts packed policy26 and support receipt i
     /Cohort v3 runtime authority is invalid/u,
   );
 
-  // Physical qualification observes pnpm from an owned declared pnpm consumer,
-  // never from the repository's separate Bun installation context.
-  const qualificationRoot = await mkdtemp(join(tmpdir(), "TEST-canary-pnpm-observation-"));
-  t.after(() => rm(qualificationRoot, { recursive: true, force: true }));
-  await writeFile(
-    join(qualificationRoot, "package.json"),
-    JSON.stringify({
-      name: "TEST-canary-pnpm-observation",
-      private: true,
-      packageManager: "pnpm@11.20.0",
-    }),
-  );
-  await writeFile(join(qualificationRoot, "pnpm-workspace.yaml"), "packages: []\n");
-  const supportQualification = () => {
-    const originalDirectory = process.cwd();
-    try {
-      process.chdir(qualificationRoot);
-      return runDocsProtocolQualificationV3({
+  const fixture = await createManagedPnpmFixture(t, "TEST-canary-pnpm-observation", "pnpm@11.24.0");
+  const supportQualification = () =>
+    observeAtManagedPnpmFixture(fixture, () =>
+      runDocsProtocolQualificationV3({
         profile: successor.profile,
         evidence: successor.evidence,
         lockfileBytes: successor.lockfileBytes,
-      });
-    } finally {
-      process.chdir(originalDirectory);
-    }
-  };
-  if (
-    process.versions.node === "26.11.1" &&
-    process.platform === "linux" &&
-    process.arch === "x64"
-  ) {
+      }),
+    );
+  if (isCurrentManagedTestRuntime) {
     const receipt = supportQualification();
     assert.equal(receipt.cohortAdmissible, true);
+    assert.equal(receipt.runtime.qualificationRuntime.pnpmVersion, "11.24.0");
     for (const field of ["state", "canaryState", "canaryRepositoryIds", "canaryEligible"]) {
       assert.equal(field in receipt, false);
       assert.equal(field in receipt.cohort, false);

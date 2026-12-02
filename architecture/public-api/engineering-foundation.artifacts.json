@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/engineering-foundation",
-  "packageVersion": "3.0.1",
+  "packageVersion": "4.2.2",
   "status": "release-candidate",
   "wildcardExports": [
     {
@@ -17,10 +17,12 @@
         "schemas/contract-protobuf-evolution-baseline/v1.schema.json",
         "schemas/contract-protobuf-evolution/v1.schema.json",
         "schemas/documentation-local-references/v1.schema.json",
+        "schemas/documentation-local-references/v2.schema.json",
         "schemas/foundation-check-report/v1.schema.json",
         "schemas/foundation-command-error/v1.schema.json",
         "schemas/foundation-config/v1.schema.json",
         "schemas/foundation-config/v2.schema.json",
+        "schemas/foundation-config/v3.schema.json",
         "schemas/foundation-transaction-envelope/v2.schema.json",
         "schemas/governance-architecture-decision-baseline/v1.schema.json",
         "schemas/governance-architecture-decisions/v1.schema.json",
@@ -33,6 +35,7 @@
         "schemas/quality-executable-specification-catalog/v1.schema.json",
         "schemas/quality-executable-specifications/v1.schema.json",
         "schemas/quality-findings-baseline/v1.schema.json",
+        "schemas/quality-format-coverage/v1.schema.json",
         "schemas/quality-gate-run-report/v1.schema.json",
         "schemas/quality-gate-runner/v1.schema.json",
         "schemas/quality-gate-runner/v2.schema.json",
@@ -40,6 +43,8 @@
         "schemas/quality-source-coverage/v2.schema.json",
         "schemas/quality-source-coverage/v3.schema.json",
         "schemas/quality-source-coverage/v4.schema.json",
+        "schemas/quality-source-coverage/v5.schema.json",
+        "schemas/quality-source-topology/v1.schema.json",
         "schemas/quality-suppression-governance/v1.schema.json",
         "schemas/repository-agent-workflow/v1.schema.json",
         "schemas/repository-agent-workflow/v2.schema.json",
@@ -166,6 +171,22 @@
       }
     },
     {
+      "path": "schemas/documentation-local-references/v2.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/documentation-local-references/v2",
+      "digest": "sha256:a97235e1ffd69d129ab054aa30b2bc98bc6928b3d4c55c846ca730e4a6b6a47b",
+      "discriminators": {
+        "anchorProfile": {
+          "enum": [
+            "github",
+            "none"
+          ]
+        },
+        "schemaVersion": {
+          "const": 2
+        }
+      }
+    },
+    {
       "path": "schemas/foundation-check-report/v1.schema.json",
       "id": "https://schemas.agent-teams.ai/engineering-foundation/foundation-check-report/v1",
       "digest": "sha256:f1eff43083096b03ad028568f1c5aa0cbe6f0724da86e67a4098a1c264f62364",
@@ -215,6 +236,16 @@
       "discriminators": {
         "schemaVersion": {
           "const": 2
+        }
+      }
+    },
+    {
+      "path": "schemas/foundation-config/v3.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/foundation-config/v3",
+      "digest": "sha256:acb8dcb2bdf2ca5673f77e1f5b7c8e6e6f3e19a8dc060f0223c0e6bbe0a5d7e8",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 3
         }
       }
     },
@@ -366,6 +397,19 @@
       }
     },
     {
+      "path": "schemas/quality-format-coverage/v1.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-format-coverage/v1",
+      "digest": "sha256:7d0e18c49ba09ac7df685f6b5bda486b6eb65aa70ca4cb39476f0bc9778797d8",
+      "discriminators": {
+        "rootFiles": {
+          "const": "format-or-reject"
+        },
+        "schemaVersion": {
+          "const": 1
+        }
+      }
+    },
+    {
       "path": "schemas/quality-gate-run-report/v1.schema.json",
       "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-gate-run-report/v1",
       "digest": "sha256:e25f458f1ab6a39712648cfbf90941831776d7efe81e655c8ae9d498d88bcc2a",
@@ -442,6 +486,26 @@
       "discriminators": {
         "schemaVersion": {
           "const": 4
+        }
+      }
+    },
+    {
+      "path": "schemas/quality-source-coverage/v5.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-source-coverage/v5",
+      "digest": "sha256:f95162698b2d476423230dd79878025a3c664c7202a1596ebf9ca52ca14ab400",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 5
+        }
+      }
+    },
+    {
+      "path": "schemas/quality-source-topology/v1.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-source-topology/v1",
+      "digest": "sha256:debb6e02ae23a1d315dc49f7d73de2098ed5821ffbdbf8cedbe54284b81a80dd",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 1
         }
       }
     },

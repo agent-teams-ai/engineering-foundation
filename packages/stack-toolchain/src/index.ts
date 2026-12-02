@@ -1,7 +1,11 @@
-export { runCommand } from "./features/toolchain-execution/adapters/commands.js";
+export {
+  runCommand,
+  formatFilesContractVersion,
+} from "./features/toolchain-execution/adapters/commands.js";
 export type {
   CommandInput,
   CommandReport,
+  FormatFilesDetails,
 } from "./features/toolchain-execution/adapters/commands.js";
 export { loadConfiguration } from "./features/toolchain-execution/adapters/configuration.js";
 export type {
@@ -18,3 +22,9 @@ export type {
   AttemptRecord,
   TypecheckDependencies,
 } from "./features/toolchain-execution/application/typecheck.js";
+export { fixFiles } from "./features/toolchain-execution/adapters/cleanup-files.js";
+export type {
+  CleanupInput,
+  CleanupReport,
+  CleanupStep,
+} from "./features/toolchain-execution/adapters/cleanup-files.js";

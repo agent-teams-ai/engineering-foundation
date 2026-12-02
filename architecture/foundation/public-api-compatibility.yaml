@@ -29,6 +29,9 @@ packages:
     tsconfigPath: packages/repository-mutation/tsconfig.json
     releasedBaselinePath: architecture/public-api/repository-mutation.json
     approvedBreakingChanges:
+      # ADR-0074 adds bounded optional read accounting to the existing ./node observer.
+      - fingerprint: sha256:e5e9917d9ec26bbee64bd39b3c58bb3bef94d2698de24a7f2aee0823c9d814ad
+        decisionId: ADR-0074
       - fingerprint: sha256:d9e941c4b83743f5785dc879e6e0161dd0e8e42dd31237c19c2805bdfff37be8
         decisionId: ADR-0054
   - packageName: "@agent-teams/engineering-foundation"
@@ -47,6 +50,8 @@ packages:
         declarationEntryPoint: packages/engineering-foundation/dist/ratchet.d.ts
       - exportPath: "./source-graph"
         declarationEntryPoint: packages/engineering-foundation/dist/source-graph.d.ts
+      - exportPath: "./sdk-generation"
+        declarationEntryPoint: packages/engineering-foundation/dist/sdk-generation.d.ts
       - exportPath: "./sdk-growth-authority"
         declarationEntryPoint: packages/engineering-foundation/dist/sdk-growth-authority.d.ts
     nonTypeExports:
@@ -119,6 +124,9 @@ packages:
     tsconfigPath: packages/docs-protocol/tsconfig.json
     releasedBaselinePath: architecture/public-api/docs-protocol.json
     approvedBreakingChanges:
+      # ADR-0077 exposes the existing empty V2 find failure result to typed callers.
+      - fingerprint: sha256:513d8555ac0a9268208c11b74b4ae19b99a8144d5b912513a3ba867085dfe1c5
+        decisionId: ADR-0077
       - fingerprint: sha256:827cd050444ab05940f024a174d78af44c902a7950c117fba68a900c83587def
         decisionId: ADR-0054
       - fingerprint: sha256:096e0026367471de807d7e73e7e1575f08f30a60eb94c497e557951d0fbd91fb
@@ -169,6 +177,18 @@ packages:
       # upgradeConsumerIntegration; this approval covers that public signature.
       - fingerprint: sha256:b0f0471b217fc07ea3a927aebf6d4df542928227c8d5b56d1445e4f1295ceede
         decisionId: ADR-0070
+      # ADR-0076 updates the current runtime policy, Cohort v3, and receipt schema artifacts.
+      - fingerprint: sha256:ee676005b5cae772bb6b1d995d9ee74a4659292c5beb6410b937427dae189ad2
+        decisionId: ADR-0076
+      # ADR-0076 updates the current policy and runtime literals in both typed entrypoints.
+      - fingerprint: sha256:4801d0cfab99299ac947cbb01032c1151f20e0c1e9d4b2e31fb639c797b9c88c
+        decisionId: ADR-0076
+      # ADR-0079 selects policy 3.2 and exact pnpm 11.24 in current artifact contracts.
+      - fingerprint: sha256:4e8621d437f2a05be345c7e09af58f5a4fb713c76b384ae84afb64fb9dbdb0d1
+        decisionId: ADR-0079
+      # The same accepted decision covers the current typed policy and pnpm literals.
+      - fingerprint: sha256:9fe93510faa751890dfde4abc6fccca76317cea0c9ea796cf8187a4f1546af8c
+        decisionId: ADR-0079
   - packageName: "@agent-teams/ci-input-proof"
     packageRoot: packages/ci-input-proof
     manifestPath: packages/ci-input-proof/package.json
@@ -193,6 +213,8 @@ packages:
         declarationEntryPoint: packages/feature-module-standard/dist/fixtures.d.ts
       - exportPath: "./node"
         declarationEntryPoint: packages/feature-module-standard/dist/node.d.ts
+      - exportPath: "./quality-topology"
+        declarationEntryPoint: packages/feature-module-standard/dist/quality-topology.d.ts
     nonTypeExports:
       - exportPath: "./package.json"
         kind: data
@@ -205,6 +227,10 @@ packages:
     entrypoints:
       - exportPath: "."
         declarationEntryPoint: packages/stack-toolchain/dist/index.d.ts
+      - exportPath: "./eslint-syntax"
+        declarationEntryPoint: packages/stack-toolchain/dist/eslint-syntax.d.ts
+      - exportPath: "./effect"
+        declarationEntryPoint: packages/stack-toolchain/dist/effect.d.ts
     nonTypeExports:
       - exportPath: "./package.json"
         kind: data
@@ -215,6 +241,10 @@ packages:
       - exportPath: "./presets/typescript/bun.json"
         kind: data
       - exportPath: "./presets/oxlint/base.json"
+        kind: data
+      - exportPath: "./presets/oxlint/cleanup.json"
+        kind: data
+      - exportPath: "./presets/oxlint/cleanup-fix.json"
         kind: data
       - exportPath: "./presets/typescript/base.json"
         kind: data
@@ -231,6 +261,8 @@ packages:
     approvedBreakingChanges:
       - fingerprint: sha256:7543fdd6717ebff41d39fae71faaa2cb9ce2811d7deaad99243cfa351294df36
         decisionId: ADR-0065
+      - fingerprint: sha256:cbdefc1eae68189e5ebdf74059dac771e08263deb73bf2e0c5bf56056d3bc7c0
+        decisionId: ADR-0072
   - packageName: "@agent-teams/release-checks"
     packageRoot: packages/release-checks
     manifestPath: packages/release-checks/package.json

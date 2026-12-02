@@ -363,8 +363,20 @@
         {
           "path": "packages/repository-mutation/src/strict-json.ts",
           "role": "domain",
-          "decision": "docs/decisions/0053-restoration-strict-json-consumer-admission.md",
+          "decision": "docs/decisions/0071-quality-coverage-strict-json-consumer-admission.md",
           "consumers": [
+            {
+              "path": "packages/engineering-foundation/src/features/quality-coverage/adapters/consumer-toolchain.ts",
+              "owner": "engineering-foundation/quality-coverage"
+            },
+            {
+              "path": "packages/engineering-foundation/src/features/quality-coverage/adapters/format-observations.ts",
+              "owner": "engineering-foundation/quality-coverage"
+            },
+            {
+              "path": "packages/engineering-foundation/src/features/quality-coverage/adapters/format-toolchain.ts",
+              "owner": "engineering-foundation/quality-coverage"
+            },
             {
               "path": "packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-current-selection.ts",
               "owner": "docs-protocol-agent-teams/consumer-integration"
@@ -786,7 +798,8 @@
           ],
           "testRoots": [
             "packages/docs-protocol/tests/cli-contract.test.mjs",
-            "packages/docs-protocol/tests/envelope-schema.test.mjs"
+            "packages/docs-protocol/tests/envelope-schema.test.mjs",
+            "packages/docs-protocol/tests/query-evidence.test.ts"
           ]
         },
         {
@@ -876,7 +889,10 @@
           "testRoots": [
             "packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts",
             "packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts",
+            "packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts",
             "packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3.test.ts",
+            "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts",
+            "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts",
             "packages/docs-protocol-agent-teams/tests/canonical-managed-state-v2.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-integration-authority-response-streaming.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-integration-characterization.test.mjs",
@@ -925,6 +941,7 @@
             "packages/docs-protocol-agent-teams/tests/qualification-cli-v3.test.mjs",
             "packages/docs-protocol-agent-teams/tests/qualification-v3.test.mjs",
             "packages/docs-protocol-agent-teams/tests/qualification-cohort-v3-fixtures.mts",
+            "packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts",
             "packages/docs-protocol-agent-teams/tests/qualification-cohort-v3.test.mts",
             "packages/docs-protocol-agent-teams/tests/restoration-lock-inputs.test.mts",
             "packages/docs-protocol-agent-teams/tests/restoration-lock.test.mts",
@@ -992,6 +1009,7 @@
         "packages/engineering-foundation/src/scaffolding/index.ts",
         "packages/engineering-foundation/src/scaffolding/qualification.ts",
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
+        "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
         "packages/engineering-foundation/src/source-graph.ts"
       ],
@@ -1008,6 +1026,7 @@
         "packages/engineering-foundation/src/foundation-state-contract.ts",
         "packages/engineering-foundation/src/scaffolding/qualification.ts",
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
+        "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
         "packages/engineering-foundation/src/source-graph.ts"
       ],
@@ -1024,6 +1043,10 @@
             },
             {
               "path": "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/application/model/buf-breaking-qualification.ts",
+              "owner": "engineering-foundation/contract-protobuf-evolution"
+            },
+            {
+              "path": "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/compare-generated-sdk.ts",
               "owner": "engineering-foundation/contract-protobuf-evolution"
             },
             {
@@ -1264,7 +1287,13 @@
               ]
             }
           ],
-          "testRoots": ["tests/local-mode.test.mjs", "tests/local-mode-bun.test.ts"]
+          "testRoots": [
+            "tests/local-mode.test.ts",
+            "tests/local-mode-recovery.test.ts",
+            "tests/local-mode-custody.test.ts",
+            "tests/local-mode-settlement.test.ts",
+            "tests/local-mode-bun.test.ts"
+          ]
         },
         {
           "id": "process-execution",
@@ -1285,6 +1314,7 @@
                 "packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process.ts",
+                "packages/engineering-foundation/src/process-execution/windows-control-retirement.ts",
                 "packages/engineering-foundation/src/process-execution/windows-process-host.ts"
               ]
             },
@@ -1358,7 +1388,10 @@
               ]
             }
           ],
-          "testRoots": ["tests/source-dependency-graph.test.mjs"]
+          "testRoots": [
+            "tests/source-dependency-graph.test.mjs",
+            "tests/source-inventory-observation.test.ts"
+          ]
         },
         {
           "id": "transaction-coordination",
@@ -1499,7 +1532,11 @@
               ]
             }
           ],
-          "testRoots": ["tests/documentation-local-references.test.mjs"]
+          "testRoots": [
+            "tests/documentation-local-references.test.mjs",
+            "packages/engineering-foundation/tests/documentation-historical-references.test.ts",
+            "packages/engineering-foundation/tests/documentation-historical-references-fixture.ts"
+          ]
         },
         {
           "id": "executable-specifications",
@@ -1883,6 +1920,8 @@
           ],
           "testRoots": [
             "tests/cli.test.mjs",
+            "tests/command-admission.test.ts",
+            "tests/command-results.test.ts",
             "tests/reporting-rest.test.mjs",
             "tests/command-host-successor-cli.test.mts"
           ]
@@ -2024,16 +2063,31 @@
       "publicEntrypoints": [
         "packages/feature-module-standard/src/index.ts",
         "packages/feature-module-standard/src/fixtures.ts",
-        "packages/feature-module-standard/src/node.ts"
+        "packages/feature-module-standard/src/node.ts",
+        "packages/feature-module-standard/src/quality-topology.ts"
       ],
       "moduleAssembly": [
         "packages/feature-module-standard/src/index.ts",
         "packages/feature-module-standard/src/fixtures.ts",
-        "packages/feature-module-standard/src/node.ts"
+        "packages/feature-module-standard/src/node.ts",
+        "packages/feature-module-standard/src/quality-topology.ts"
       ],
       "generatedRoots": [],
       "exceptions": [],
       "features": [
+        {
+          "id": "quality-topology",
+          "role": "platform",
+          "layers": [
+            {
+              "role": "application",
+              "roots": [
+                "packages/feature-module-standard/src/features/quality-topology/application"
+              ]
+            }
+          ],
+          "testRoots": ["tests/feature-module-quality-topology.test.ts"]
+        },
         {
           "id": "feature-model",
           "role": "platform",
@@ -2114,7 +2168,8 @@
         "tests/features/feature-module-standard/dependencies.test.mts",
         "tests/features/feature-module-standard/layout.test.mts",
         "tests/features/feature-module-standard/module-check.test.mts",
-        "tests/features/feature-module-standard/node-runner.test.mts"
+        "tests/features/feature-module-standard/node-runner.test.mts",
+        "tests/feature-module-quality-topology.test.ts"
       ]
     },
     {
@@ -2124,10 +2179,16 @@
       "sourceRoot": "packages/stack-toolchain/src",
       "role": "platform",
       "preferredFeatureRoot": "packages/stack-toolchain/src/features",
-      "publicEntrypoints": ["packages/stack-toolchain/src/index.ts"],
+      "publicEntrypoints": [
+        "packages/stack-toolchain/src/index.ts",
+        "packages/stack-toolchain/src/eslint-syntax.ts",
+        "packages/stack-toolchain/src/effect.ts"
+      ],
       "moduleAssembly": [
         "packages/stack-toolchain/src/index.ts",
-        "packages/stack-toolchain/src/cli.ts"
+        "packages/stack-toolchain/src/cli.ts",
+        "packages/stack-toolchain/src/eslint-syntax.ts",
+        "packages/stack-toolchain/src/effect.ts"
       ],
       "generatedRoots": [],
       "exceptions": [],
@@ -2139,16 +2200,23 @@
             {
               "role": "application",
               "roots": [
+                "packages/stack-toolchain/src/features/toolchain-execution/application/effect-policy.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/application/typecheck.ts"
               ]
             },
             {
               "role": "adapters",
               "roots": [
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-files.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/commands.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/configuration.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/doctor.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-check.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-cli.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-files.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/executables.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/format-files.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/process.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/run-cli.ts"
               ]
@@ -2159,9 +2227,34 @@
             "packages/stack-toolchain/tests/configuration.test.ts",
             "packages/stack-toolchain/tests/doctor.test.ts",
             "packages/stack-toolchain/tests/executables.test.ts",
+            "packages/stack-toolchain/tests/format-files.test.ts",
             "packages/stack-toolchain/tests/lint-presets.test.ts",
             "packages/stack-toolchain/tests/process.test.ts",
-            "packages/stack-toolchain/tests/typecheck.test.ts"
+            "packages/stack-toolchain/tests/typecheck.test.ts",
+            "packages/stack-toolchain/tests/effect-policy.test.ts",
+            "packages/stack-toolchain/tests/effect-files.test.ts",
+            "packages/stack-toolchain/tests/effect-check.test.ts"
+          ]
+        },
+        {
+          "id": "eslint-syntax",
+          "role": "platform",
+          "layers": [
+            {
+              "role": "adapters",
+              "roots": [
+                "packages/stack-toolchain/src/features/eslint-syntax/adapters"
+              ]
+            }
+          ],
+          "testRoots": [
+            "packages/stack-toolchain/tests/eslint-syntax-admission.test.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-load.test.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-parser.test.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-rules.test.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-semantics.test.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-support.ts",
+            "packages/stack-toolchain/tests/eslint-syntax-types.test.ts"
           ]
         }
       ],
@@ -2170,9 +2263,20 @@
         "packages/stack-toolchain/tests/configuration.test.ts",
         "packages/stack-toolchain/tests/doctor.test.ts",
         "packages/stack-toolchain/tests/executables.test.ts",
+        "packages/stack-toolchain/tests/format-files.test.ts",
         "packages/stack-toolchain/tests/lint-presets.test.ts",
         "packages/stack-toolchain/tests/process.test.ts",
-        "packages/stack-toolchain/tests/typecheck.test.ts"
+        "packages/stack-toolchain/tests/typecheck.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-admission.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-load.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-parser.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-rules.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-semantics.test.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-support.ts",
+        "packages/stack-toolchain/tests/eslint-syntax-types.test.ts",
+        "packages/stack-toolchain/tests/effect-policy.test.ts",
+        "packages/stack-toolchain/tests/effect-files.test.ts",
+        "packages/stack-toolchain/tests/effect-check.test.ts"
       ]
     },
     {
@@ -2186,9 +2290,7 @@
         "packages/release-checks/src/index.ts",
         "packages/release-checks/src/features/candidate-checking/conformance.ts"
       ],
-      "moduleAssembly": [
-        "packages/release-checks/src/index.ts"
-      ],
+      "moduleAssembly": ["packages/release-checks/src/index.ts"],
       "generatedRoots": [],
       "exceptions": [],
       "features": [

@@ -221,7 +221,7 @@ test("validates the release-owned public API baseline and freezes the package ex
     },
   );
   // ADR-0067 removes only the relocated preset wildcard; the frozen vector stays unchanged.
-  const { ["./presets/*"]: relocatedPresets, ...retainedExports } = vector.publicApi.exports;
+  const { "./presets/*": relocatedPresets, ...retainedExports } = vector.publicApi.exports;
   assert.equal(relocatedPresets, "./presets/*");
   assert.deepEqual(packageManifest.exports, {
     ...retainedExports,
@@ -232,6 +232,10 @@ test("validates the release-owned public API baseline and freezes the package ex
     "./ratchet": {
       types: "./dist/ratchet.d.ts",
       import: "./dist/ratchet.js",
+    },
+    "./sdk-generation": {
+      types: "./dist/sdk-generation.d.ts",
+      import: "./dist/sdk-generation.js",
     },
     "./sdk-growth-authority": {
       types: "./dist/sdk-growth-authority.d.ts",
@@ -255,11 +259,13 @@ test("freezes the runtime, filesystem, and published schema allowlists", async (
   const expectedSchemaFiles = [
     ...vector.schemaFiles,
     "schemas/architecture-source-dependencies/v3.schema.json",
+    "schemas/documentation-local-references/v2.schema.json",
     "schemas/foundation-command-error/v1.schema.json",
     "schemas/package-public-api-audit-report/v1.schema.json",
     "schemas/package-public-api-audit-request/v1.schema.json",
     "schemas/package-public-api-native-transition/v1.schema.json",
     "schemas/foundation-config/v2.schema.json",
+    "schemas/foundation-config/v3.schema.json",
     "schemas/package-public-api-compatibility/v2.schema.json",
     "schemas/quality-findings-baseline/v1.schema.json",
     "schemas/quality-gate-run-report/v1.schema.json",
@@ -269,6 +275,9 @@ test("freezes the runtime, filesystem, and published schema allowlists", async (
     "schemas/quality-source-coverage/v2.schema.json",
     "schemas/quality-source-coverage/v3.schema.json",
     "schemas/quality-source-coverage/v4.schema.json",
+    "schemas/quality-source-coverage/v5.schema.json",
+    "schemas/quality-source-topology/v1.schema.json",
+    "schemas/quality-format-coverage/v1.schema.json",
     "schemas/repository-agent-workflow/v2.schema.json",
     "schemas/workspace-dependency-declarations/v2.schema.json",
   ].toSorted();

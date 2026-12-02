@@ -12,6 +12,10 @@ import {
   MAXIMUM_MANIFEST_BYTES,
 } from "./node-consumer-repository-files.js";
 import { execute } from "./consumer-upgrade-sandbox-support.js";
+import {
+  MANAGED_CONTROLLER_NODE_VERSION,
+  MANAGED_TARGET_NODE_VERSION,
+} from "./managed-upgrade-runtime-profile.js";
 
 type ManagedCohort =
   | ConsumerIntegrationDesiredStateV3["cohort"]
@@ -44,11 +48,12 @@ function assertRuntimeObservation(observation: unknown, major: number): void {
     observation.platform !== "linux" ||
     !("architecture" in observation) ||
     observation.architecture !== "x64" ||
-    observation.node !== (major === 26 ? "26.11.1" : "24.21.0")
+    observation.node !==
+      (major === 26 ? MANAGED_TARGET_NODE_VERSION : MANAGED_CONTROLLER_NODE_VERSION)
   ) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
-      "Managed migration requires physical Node24.21.0 or Node26.11.1 on Linux/x64.",
+      `Managed migration requires physical Node${MANAGED_CONTROLLER_NODE_VERSION} or Node${MANAGED_TARGET_NODE_VERSION} on Linux/x64.`,
     );
   }
 }
@@ -109,19 +114,20 @@ export async function managedUpgradeRuntime(
     typeof manager === "string"
       ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
       : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.20.0")) {
+  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.24.0")) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
     );
   }
-  const managerProbe = await run(
-    "corepack",
-    ["pnpm", "--version"],
-    root,
-    [0],
-    offline ? { ...childEnvironment, COREPACK_ENABLE_NETWORK: "0" } : childEnvironment,
-  );
+  const managerProbe = await run("corepack", ["pnpm", "--version"], root, [0], {
+    ...childEnvironment,
+    // pnpm's version fast path drops CLI ignore flags. Both supported env
+    // spellings must forbid local/global hooks despite ambient false values.
+    pnpm_config_ignore_pnpmfile: "true",
+    PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+    ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
+  });
   if (managerProbe.stdout.trim() !== pin[1]) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",

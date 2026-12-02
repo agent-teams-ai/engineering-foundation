@@ -336,6 +336,51 @@
       "id": "ADR-0070",
       "path": "docs/decisions/0070-bounded-managed-generation3-execution.md",
       "immutableDigest": "sha256:9fbfd43fb0b11bdf74f40c9cb3d7fce45bdbefc55e3975fbf389c8db1363a973"
+    },
+    {
+      "id": "ADR-0071",
+      "path": "docs/decisions/0071-quality-coverage-strict-json-consumer-admission.md",
+      "immutableDigest": "sha256:c1a80a2600bae0c1a11ef79ea1a8a8f53e378b08d2bae42d4361ca6b86451194"
+    },
+    {
+      "id": "ADR-0072",
+      "path": "docs/decisions/0072-explicit-toolchain-literal-format-api.md",
+      "immutableDigest": "sha256:be8d3a51016d96c1bede7e071340ca5d8d637eb951d5c0178db160456312ac97"
+    },
+    {
+      "id": "ADR-0073",
+      "path": "docs/decisions/0073-coherent-managed-pnpm-engine-projection.md",
+      "immutableDigest": "sha256:73343325b3005327bfa1b54969c31d842cd9a294b5171775d96ce141d112248e"
+    },
+    {
+      "id": "ADR-0074",
+      "path": "docs/decisions/0074-neutral-quality-inputs.md",
+      "immutableDigest": "sha256:3b8ad8ab8bcd0d10684834682808dbb357b33b54aa8c7ffe2014cfd2327b1499"
+    },
+    {
+      "id": "ADR-0075",
+      "path": "docs/decisions/0075-retained-upgrade-preserving-source-node26-pin.md",
+      "immutableDigest": "sha256:b0e1aa02869087b973637cd7ffffcf9dcd3bc97150668d04c184a06090a26544"
+    },
+    {
+      "id": "ADR-0076",
+      "path": "docs/decisions/0076-patched-managed-runtime-and-selected-generation3-lock.md",
+      "immutableDigest": "sha256:ef0d3555c28a916e6df9b99192acfa70f4e130251e2237ef2795b6d9f2f7b9f2"
+    },
+    {
+      "id": "ADR-0077",
+      "path": "docs/decisions/0077-truthful-portable-find-failure-results.md",
+      "immutableDigest": "sha256:9a3d4525a49becee38c918e2ec022a60ca0c5567137625361a6b80956c3156fd"
+    },
+    {
+      "id": "ADR-0078",
+      "path": "docs/decisions/0078-preserve-declared-managed-consumer-node-compatibility.md",
+      "immutableDigest": "sha256:60fe18f6ac209a642c0a2ad9627cd1b809f1e4f060284b270aaf6b0602059fc5"
+    },
+    {
+      "id": "ADR-0079",
+      "path": "docs/decisions/0079-offline-capable-managed-pnpm-policy.md",
+      "immutableDigest": "sha256:ca9207183586dc551f046c46bf81327d5a78873594647e140511fd7ddabd67a3"
     }
   ]
 }

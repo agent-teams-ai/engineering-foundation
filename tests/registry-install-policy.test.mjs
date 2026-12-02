@@ -9,6 +9,8 @@ import YAML from "yaml";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
 import { assertPnpmProfileQualificationRoot } from "../tools/dev.mts";
+import { createWindowsNtfsFixture } from "./support/windows-ntfs-fixture.ts";
+import { retainRegistryInstallFailureEvidence } from "./support/registry-install-failure-evidence.ts";
 
 import {
   exactPublicCoordinateDecision,
@@ -34,6 +36,13 @@ function runPnpm(cli, root, args) {
 
 function runBun(cli, root, args) {
   const result = spawnSync(cli, args, { cwd: root, encoding: "utf8" });
+  if (result.error !== undefined || result.status !== 0) {
+    try {
+      retainRegistryInstallFailureEvidence({ cli, root, args, result });
+    } catch {
+      // Failure evidence must not replace the original command assertion.
+    }
+  }
   assert.equal(
     result.error,
     undefined,
@@ -355,7 +364,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
     "string",
     "Real install fixtures require an admitted physical Bun executable.",
   );
-  const root = await mkdtemp(join(tmpdir(), "foundation-bun-strict-"));
+  const root = await createWindowsNtfsFixture("foundation-bun-strict-");
   try {
     const engineRoot = join(root, "engine");
     await mkdir(join(engineRoot, "packages", "engine-dep"), { recursive: true });

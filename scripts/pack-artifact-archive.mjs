@@ -62,8 +62,31 @@ const PACKAGE_MAX_ARCHIVE_ENTRIES = Object.freeze({
   // F3 reviewed production-module migration: exact archive census 2,783 ->
   // 2,871 (+88 = 22 ordinary production TS modules x four compiler outputs).
   // Full tuples are retained in tests/fixtures/package-archive-budget/f3-production-modules.json.
-  // No tests/cache members were added; default and decompression bounds stay fixed.
-  "@agent-teams/engineering-foundation": 2_871,
+  // No tests/cache members were added; default limits and decompression formula stay fixed.
+  // Literal-format coverage: +34 = eight production TS compiler tuples + two schemas.
+  // Observation boundaries: +12 = three SDK application modules (report destination,
+  // workspace observation key and execution lifecycle) x four compiler artifacts.
+  // Quality inputs: +18 = four production adapter compiler tuples plus the
+  // quality-source-coverage/v5 and quality-source-topology/v1 schemas. Exact
+  // current census is 2,935; removing those additions restores the qualified
+  // 2,917-member digest. The full inventory digest and +1 rejection stay enforced.
+  // Local custody and command admission: +32 = eight production TS modules
+  // (five command handlers and three private local-mode modules) x four compiler
+  // artifacts. Exact census is 2,967; removing only these named tuples restores
+  // the qualified 2,935-member digest. Full membership and +1 rejection remain
+  // enforced, with no additional headroom or change to the default/byte limits.
+  // Historical Markdown v2: +9 = two private production compiler tuples
+  // (source digest and historical admission) plus the version 2 schema.
+  // Exact census is 2,976; removing these named additions restores all 2,967
+  // previously qualified members. The complete inventory and +1 rejection
+  // remain enforced with no spare headroom or change to other/byte limits.
+  // SDK generation: +12 = three named production TS compiler tuples, retaining
+  // the complete 2,976-member historical digest and rejecting entry 2,989.
+  // Private Windows control retirement: +4 = one production TS compiler tuple.
+  // Exact census is 2,992; subtracting only these four outputs restores the
+  // complete 2,988-member digest. Full membership and rejection of entry 2,993
+  // remain enforced without headroom or changes to default and byte limits.
+  "@agent-teams/engineering-foundation": 2_992,
 });
 
 export function maximumArchiveEntries(packageName) {

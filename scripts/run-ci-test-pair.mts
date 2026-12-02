@@ -133,6 +133,9 @@ export async function runCiTestPair(args: readonly string[]): Promise<void> {
         delete env.MANAGED_TEST_NODE24_SOURCE;
         delete env.MANAGED_TEST_NODE26_SOURCE;
       }
+      if (shard !== "4" && shard !== "6" && shard !== "8") {
+        delete env.CURRENT_MANAGED_TEST_PNPM_ROOT;
+      }
       const commands: ReadonlyArray<readonly [string, readonly string[]]> =
         phase === "build"
           ? [

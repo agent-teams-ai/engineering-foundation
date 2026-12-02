@@ -1,4 +1,3 @@
-import { projectProducerSourceDependencies } from "./producer-source-dependencies.ts";
 import {
   prepareProfileProjection,
   projectPackageManager,
@@ -26,6 +25,7 @@ import { resolveQualificationExecutables, verifySupportedNode } from "./executab
 import { assertOwnedProfileRoot, assertExplicitSourceGitAuthority } from "./profile-root.mts";
 import { withoutGitRepositorySelectors } from "./git-environment.ts";
 import { copySourceTree, sourceTreeDigest } from "./profile-source.ts";
+import { admitRepositoryTypeScript } from "./typescript-admission.ts";
 export { copySourceTree, sourceTreeDigest } from "./profile-source.ts";
 export { assertExplicitSourceGitAuthority } from "./profile-root.mts";
 
@@ -234,7 +234,15 @@ async function install(profile: Profile): Promise<number> {
     return status;
   }
   if (profile === "bun") {
-    await projectProducerSourceDependencies(profileRoot);
+    // The installer changed the graph; resolve its metadata in a fresh admitted runtime.
+    const projectionStatus = await run(
+      command,
+      [resolve(profileRoot, "tools/producer-source-dependencies.ts"), profileRoot],
+      profileRoot,
+    );
+    if (projectionStatus !== 0) {
+      return projectionStatus;
+    }
   }
   if (profile === "bun") {
     const initialization = [
@@ -423,7 +431,7 @@ async function build(profile: Profile, sourceOwned = false): Promise<number> {
   return run(
     tools.node,
     [
-      resolve(root, "node_modules/typescript/bin/tsc"),
+      (await admitRepositoryTypeScript(root)).entry,
       "--build",
       "tsconfig.json",
       "--pretty",

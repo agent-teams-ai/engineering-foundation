@@ -34,21 +34,21 @@ These terms describe different facts and must not be used interchangeably:
 - **consumer-enabled** means a consuming repository declares the capability in
   its own `foundation.config.yaml` with consumer-owned policy and evidence.
 
-| Capability | Implemented | Released | Dogfooded here | Consumer activation |
-| --- | --- | --- | --- | --- |
-| `workspace.dependency-declarations` | Yes | Yes | Yes | Only by explicit declaration |
-| `architecture.source-dependencies` | Yes | Yes | Yes | Only by explicit declaration |
-| `quality.suppression-governance` | Yes | Yes | Yes | Only by explicit declaration |
-| `quality.findings-baseline` | Yes, through the `baseline` commands | No | No | Only by explicit configuration file; not yet declarable in `foundation.config.yaml` |
-| `quality.executable-specifications` | Yes | Yes, since 0.10.0 | No donor catalog owned here | Only by explicit declaration after consumer qualification |
-| `package.public-api-compatibility` | Yes | Yes | Yes | Only by explicit declaration and release-owned baselines |
-| `repository.security-baseline` | Yes | Yes | Yes | Only for an applicable publishing repository |
-| `documentation.local-references` | Yes | Yes | Yes | Only by explicit declaration |
-| `governance.architecture-decisions` | Yes | Yes | Yes | Only by explicit declaration and baseline promotion |
-| `contract.protobuf-evolution` | Yes | Yes | No contract owned here | Only by explicit declaration and capability-qualification evidence |
-| `contract.json-schema-releases` | Yes | Yes | Yes, `docs-protocol-profile` v3 only | Only by explicit declaration and consumer evidence |
-| `repository.agent-workflow` | Yes | Yes | Yes | Only by explicit declaration |
-| `quality.gate-runner` | Yes | Yes, since 0.17.0 | Yes, after build | Only by explicit declaration |
+| Capability                          | Implemented                          | Released          | Dogfooded here                       | Consumer activation                                                                 |
+| ----------------------------------- | ------------------------------------ | ----------------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `workspace.dependency-declarations` | Yes                                  | Yes               | Yes                                  | Only by explicit declaration                                                        |
+| `architecture.source-dependencies`  | Yes                                  | Yes               | Yes                                  | Only by explicit declaration                                                        |
+| `quality.suppression-governance`    | Yes                                  | Yes               | Yes                                  | Only by explicit declaration                                                        |
+| `quality.findings-baseline`         | Yes, through the `baseline` commands | No                | No                                   | Only by explicit configuration file; not yet declarable in `foundation.config.yaml` |
+| `quality.executable-specifications` | Yes                                  | Yes, since 0.10.0 | No donor catalog owned here          | Only by explicit declaration after consumer qualification                           |
+| `package.public-api-compatibility`  | Yes                                  | Yes               | Yes                                  | Only by explicit declaration and release-owned baselines                            |
+| `repository.security-baseline`      | Yes                                  | Yes               | Yes                                  | Only for an applicable publishing repository                                        |
+| `documentation.local-references`    | Yes                                  | Yes               | Yes                                  | Only by explicit declaration                                                        |
+| `governance.architecture-decisions` | Yes                                  | Yes               | Yes                                  | Only by explicit declaration and baseline promotion                                 |
+| `contract.protobuf-evolution`       | Yes                                  | Yes               | No contract owned here               | Only by explicit declaration and capability-qualification evidence                  |
+| `contract.json-schema-releases`     | Yes                                  | Yes               | Yes, `docs-protocol-profile` v3 only | Only by explicit declaration and consumer evidence                                  |
+| `repository.agent-workflow`         | Yes                                  | Yes               | Yes                                  | Only by explicit declaration                                                        |
+| `quality.gate-runner`               | Yes                                  | Yes, since 0.17.0 | Yes, after build                     | Only by explicit declaration                                                        |
 
 Installing or upgrading the package changes none of the consumer activation
 cells. Each consumer records its own activation status in its repository.
@@ -94,14 +94,13 @@ packages.
 - A new or changed core capability never encodes the layout, vocabulary or
   visibility rules of one architecture, for example what a feature, a
   sub-feature, a layer or a contract surface is.
-- Known exception: `quality.source-coverage` reads its production topology only
-  from a Feature Module Standard v1 or v1.1 profile (`featureProfilePath`) and
-  rejects other profiles. It is not architecture-neutral until a neutral consumer-owned
-  topology input replaces that profile and the Feature Module Standard mapping
-  moves to the standard's opt-in package. That migration is a breaking change
-  of a released capability. Until then, changes to it may keep that dependency
-  and accept later versions of the same standard, but must not extend it to
-  another standard or capability.
+- `quality.source-coverage` v5 closes the former FMS exception: core consumes
+  neutral technical topology, while the opt-in Feature Module Standard package
+  owns its pure projection. Neither runtime nor type-only core imports depend
+  on that package. This deliberately replaces the released v1–v4 runtime
+  contracts in the next Foundation major; historical schema artifacts remain
+  byte-identical. See [ADR-0074](../decisions/0074-neutral-quality-inputs.md) and
+  the [consumer migration](../development/quality-v5-migration.md).
 - Checks for a standard that defines one architecture's layout or vocabulary,
   such as the organization Feature Module Standard, ship only as a separate
   opt-in package named after that standard. The normative text stays with the
@@ -221,8 +220,10 @@ cancellable, symlink-free and snapshot-revalidated before evidence is returned.
 The released version 1 schema and loader remain available to external consumers;
 adopting version 2 is still an explicit consumer policy change.
 
-The additive schema v3 contract is pending combined implementation validation
-and package qualification; it is not a release or consumer-adoption claim.
+The additive schema v3 contract is recorded in the
+[Foundation 1.2.0 changelog](../../packages/engineering-foundation/CHANGELOG.md).
+Availability in a chosen registry artifact and consumer adoption still require
+their own evidence; this repository continues to select v2.
 It adds optional `rootPackage: true` to select the named root `package.json` as
 dependency authority only for declared governed roots that it owns. Root-only
 configuration uses `packageRoots: []`; empty selectors otherwise remain invalid.
@@ -409,6 +410,14 @@ The Markdown AST and slugger live only in an outbound adapter. Product-specific
 headings, terminology, code anchors, catalogs, and diagrams remain in the
 consumer repository. A documentation website or visual search surface is not a
 foundation concern and requires explicit product-owner approval.
+
+### Documentation.local-references
+
+The additive [v2 historical-artifact contract](../reference/documentation-local-references.md)
+binds an explicit source path, raw SHA-256 and complete absolute-reference
+occurrence set. Full roots and all ordinary reference checks remain active.
+Only fully matched historical occurrences become visible information; stale
+declarations and changed bytes reject. The v1 schema remains unchanged.
 
 ### Contract evolution
 
@@ -754,6 +763,34 @@ The JSON report keeps future SARIF conversion possible: SARIF requires stable
 rule identifiers and recommends versioned partial fingerprints that avoid
 absolute line numbers. The native foundation report remains smaller and
 agent-oriented until a real SARIF consumer exists.
+
+### Proposed lifecycle and recovery conformance
+
+The [owner-routed research](https://github.com/agent-teams-ai/engineering-research/blob/e2a5f6c47e008f93094dc88ed39ea9618722f28d/docs/lessons/preimplementation-decisions.md#priorities-before-the-affected-implementation)
+identifies reusable development-time test laws for future plugin and fleet
+profiles. This is an extraction candidate, not an implemented capability,
+consumer activation, production dependency or additional release gate.
+
+Use the existing extraction invariant and executable-specification mechanism
+when named consumers demonstrate the same semantics. Keep deterministic
+fixtures and report adapters shared from the start; owners supply their real
+ports, policy, durable stores and expected observations. Do not extract similar
+syntax with different authority, custody or recovery guarantees.
+
+Candidate cases include stale receiver authority, a committed effect with lost
+acknowledgement, expiry while work remains physically alive, duplicate delivery,
+late old-generation cleanup, incompatible state and rollback with fresh
+authority. A shared last-allowance race applies only when the selected quota
+scope spans independently admitted partitions. Observe physical release and
+useful successor work separately from logical completion or readiness.
+
+Reuse existing consumer cases before adding uncovered traces. Each adopted
+fixture records the selected profile, original identity, fault point, actual
+receiver observation and retained obligation; a fake store alone cannot qualify
+a production-store or provider guarantee. Architecture-specific laws remain
+opt-in. Product lifecycle, placement, policy and custody decisions stay with
+their existing owners; Foundation does not implement a runtime scheduler,
+update engine or recovery coordinator.
 
 ## External standards
 

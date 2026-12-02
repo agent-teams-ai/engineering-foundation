@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [[`437b482`](https://github.com/agent-teams-ai/engineering-foundation/commit/437b4820bd0f27e3c2e110adf4dc80cc56f01f78)]:
+  - @agent-teams/docs-protocol@0.7.1
+
+## 0.2.13
+
+### Patch Changes
+
+- Updated dependencies [[`a529023`](https://github.com/agent-teams-ai/engineering-foundation/commit/a529023b50c7714e249056bb1b518c5143c788c1)]:
+  - @agent-teams/docs-protocol@0.7.0
+
+## 0.2.12
+
+### Patch Changes
+
+- [#479](https://github.com/agent-teams-ai/engineering-foundation/pull/479) [`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191) Thanks [@777genius](https://github.com/777genius)! - Request fresh coordinated package versions after the previous Node 26 managed-upgrade release could not complete verification of npm's publish attestation. This forward publication recovery preserves public APIs and runtime behavior. The ordinary publisher must verify the exact package bytes, registry signatures, and both provenance and publish attestations before the delivery can be accepted.
+
+- Updated dependencies [[`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191)]:
+  - @agent-teams/docs-protocol@0.6.9
+
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [[`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1)]:
+  - @agent-teams/docs-protocol@0.6.8
+
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [[`1fb1656`](https://github.com/agent-teams-ai/engineering-foundation/commit/1fb16560e6972909e68fb36b9b005bf16273cbea)]:
+  - @agent-teams/docs-protocol@0.6.7
+
 ## 0.2.9
 
 ### Patch Changes

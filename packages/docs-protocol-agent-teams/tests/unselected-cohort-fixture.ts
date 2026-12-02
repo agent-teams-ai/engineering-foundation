@@ -34,15 +34,15 @@ export const validCohortV3 = (policyDigest: string) => ({
   runtime: {
     policy: {
       id: "agent-teams.docs-protocol-current-policy",
-      version: "3.0.0",
+      version: "3.2.0",
       digest: policyDigest,
     },
     selectedLane: "node-26-managed-qualified",
-    node: ">=26.0.0 <27",
+    node: ">=26.12.1 <27",
     pnpm: ">=11.17.0 <12",
     qualificationRuntime: {
-      nodeVersion: "26.11.1",
-      pnpmVersion: "11.20.0",
+      nodeVersion: "26.12.1",
+      pnpmVersion: "11.24.0",
       platform: "linux",
       architecture: "x64",
     },
@@ -72,4 +72,30 @@ export async function assertPreservedPolicyDocuments(
     hash(await read("../../architecture/contracts/docs-protocol-current-policy/v2.schema.json")),
     "sha256:2c764ddd8065ca06ee55b1e7a09947d4fe8ab70125c1533bc5d9213e79842733",
   );
+  assert.equal(
+    hash(await read("../../architecture/contracts/docs-protocol-current-policy/v3.1.schema.json")),
+    "sha256:eb9c29a214accd1f7b07b3fb04bac26613ace2a751593ad35411fe968f17f1b0",
+  );
 }
+
+export const insertDuplicateKey = (
+  sourceText: string,
+  marker: string,
+  insertion: string,
+  atRoot = false,
+): string => {
+  const position = sourceText.indexOf(marker);
+  if (atRoot) {
+    assert.equal(position, 0, "root object marker must be at the start");
+    assert.ok(sourceText.startsWith("{\n"), "root object must start with a newline");
+  } else {
+    assert.ok(position > 0, `expected nested marker ${marker}`);
+    assert.equal(
+      sourceText.lastIndexOf(marker),
+      position,
+      `nested marker ${marker} must be unique`,
+    );
+  }
+  const end = position + marker.length;
+  return sourceText.slice(0, end) + insertion + sourceText.slice(end);
+};

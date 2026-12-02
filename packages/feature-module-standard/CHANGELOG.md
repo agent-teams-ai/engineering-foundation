@@ -1,5 +1,139 @@
 # Changelog
 
+## 0.4.8
+
+### Patch Changes
+
+- [#512](https://github.com/agent-teams-ai/engineering-foundation/pull/512) [`acb6c06`](https://github.com/agent-teams-ai/engineering-foundation/commit/acb6c06a1a072603c035a8e0972c8b2e0e07ebca) Thanks [@777genius](https://github.com/777genius)! - Drain already-started asset and native gate mapping reads before returning the first input failure. Preserve existing error precedence, parallel execution and mapping order so rejected batches finish before callers clean up their resources.
+
+  Release Feature Module Standard with the updated exact Foundation development dependency in its canonical packed manifest.
+
+  Keep private Git index snapshots alive until admitted read processes settle, and refuse new reads once their owner starts cleanup. Preserve callback results and errors, including the existing precedence of removal failures.
+
+  Keep package-local path names when resolving contained regular files through Node's callback realpath API. Preserve all containment, symlink, descriptor stability, byte-limit and cleanup checks.
+
+  Use a private promise bridge for callback realpath within the existing filesystem adapter boundary, preserving string and Buffer results and original filesystem errors.
+
+  Reject awaited Windows process containment when its private control directory cannot be retired. Preserve bounded cleanup attempts, original startup failures and safe deferred cleanup; report the retirement phase and bounded filesystem code while retaining the original cause.
+
+  Retire only the five files owned by the Windows control protocol, then remove its empty directory without recursive traversal. Refuse unexpected root kinds and retain unexpected entries, preserving bounded retries and operation-specific filesystem errors.
+
+  Retire only the private Git index snapshot and its two recognized lock artifacts after admitted reads settle. Preserve unexpected entries, original cleanup failures and existing failure precedence without recursive traversal or additional retries.
+
+## 0.4.7
+
+### Patch Changes
+
+- [#503](https://github.com/agent-teams-ai/engineering-foundation/pull/503) [`6ecec42`](https://github.com/agent-teams-ai/engineering-foundation/commit/6ecec422011bd2254d0d092a08617c2dfa6f2147) Thanks [@777genius](https://github.com/777genius)! - Keep Foundation's existing exact Node types provider in its required dependencies
+  so its API model's optional peer resolves identically in isolated and consuming
+  repositories. Preserve the consumer's own Node types selection. Refresh the FMS
+  package for its changed exact development dependency on Foundation; its public API
+  and compatible peer window are unchanged.
+
+  Allow package self-checks to inspect required packages that contain only type
+  declarations. Keep rejection of missing packages, missing declaration files, and
+  broken JavaScript entries.
+
+## 0.4.6
+
+### Patch Changes
+
+- [#491](https://github.com/agent-teams-ai/engineering-foundation/pull/491) [`2cb1f29`](https://github.com/agent-teams-ai/engineering-foundation/commit/2cb1f2905d68a71bcc198e362a3a204e36bf7a70) Thanks [@777genius](https://github.com/777genius)! - Expose a development-only generated SDK output observation entrypoint. Reuse existing contract evidence without changing the normal capability configuration or introducing a generator.
+
+  Release Feature Module Standard with the updated exact Foundation development dependency in its packed manifest while retaining its compatible optional peer range.
+
+## 0.4.5
+
+### Patch Changes
+
+- [#487](https://github.com/agent-teams-ai/engineering-foundation/pull/487) [`072ad02`](https://github.com/agent-teams-ai/engineering-foundation/commit/072ad02d76071e46e1232fc0b9ec354764413acb) Thanks [@777genius](https://github.com/777genius)! - Add opt-in local Markdown reference configuration v2 for exact historical artifact
+  declarations. Bind the source path, raw SHA-256 and complete absolute-reference
+  occurrence set; retain visible historical diagnostics and ordinary validation of
+  the complete configured roots. Changed bytes, missing sources, stale declarations
+  and undeclared occurrences reject. Preserve v1 schema bytes and behavior.
+
+  Republish the exact Foundation development dependency in the Feature Module
+  Standard packed manifest through the normal release plan; its runtime behavior
+  does not change. Registry publication and explicit consumer adoption remain
+  separate qualifications.
+
+## 0.4.4
+
+### Patch Changes
+
+- [#481](https://github.com/agent-teams-ai/engineering-foundation/pull/481) [`8432a97`](https://github.com/agent-teams-ai/engineering-foundation/commit/8432a9737486384f894436bfd9242500e422fa5a) Thanks [@777genius](https://github.com/777genius)! - Serialize findings-baseline pruning through the repository mutation lease and
+  reuse owned atomic replacement. Concurrent supported writers can no longer
+  overwrite a completed prune with stale counts, and cleanup preserves foreign
+  temporary files. Preserve failure evidence and report an uncertain result if
+  replacement completes but resource finalization fails.
+
+  Refresh the FMS package version because its canonical packed manifest retains
+  the exact Foundation development dependency, whose bytes change with this patch.
+
+## 0.4.3
+
+### Patch Changes
+
+- [#479](https://github.com/agent-teams-ai/engineering-foundation/pull/479) [`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191) Thanks [@777genius](https://github.com/777genius)! - Request fresh coordinated package versions after the previous Node 26 managed-upgrade release could not complete verification of npm's publish attestation. This forward publication recovery preserves public APIs and runtime behavior. The ordinary publisher must verify the exact package bytes, registry signatures, and both provenance and publish attestations before the delivery can be accepted.
+
+## 0.4.2
+
+### Patch Changes
+
+- [#477](https://github.com/agent-teams-ai/engineering-foundation/pull/477) [`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1) Thanks [@777genius](https://github.com/777genius)! - Support the retained generation2-to3 upgrade for a consumer whose Node 26 host pin
+  already matches its target, preserving exact source and restoration evidence and
+  rejecting committed pin drift before rollback effects.
+
+  Publish a coherent current managed package family with fresh successful source-bound
+  release evidence after the earlier partial family publication. The explicit FMS
+  patch retains the changed packed Foundation development coordinate; the ordinary
+  version planner derives downstream dependency versions.
+
+## 0.4.1
+
+### Patch Changes
+
+- [#471](https://github.com/agent-teams-ai/engineering-foundation/pull/471) [`3e85941`](https://github.com/agent-teams-ai/engineering-foundation/commit/3e859413fcdcbf8a159fd4bad89a8b35b1ce83d5) Thanks [@777genius](https://github.com/777genius)! - Issue a new patch artifact for source provenance qualification after the 0.4.0
+  registry attestation exposed the npm publish statement without the required SLSA
+  statement. The public API and runtime behavior are unchanged. The earlier
+  immutable version remains unqualified; the new artifact must pass the ordinary
+  protected release and cryptographic provenance checks before admission.
+
+## 0.4.0
+
+### Minor Changes
+
+- [#465](https://github.com/agent-teams-ai/engineering-foundation/pull/465) [`942b616`](https://github.com/agent-teams-ai/engineering-foundation/commit/942b616a4b79b9509a6a89d36205d7b1788d0928) Thanks [@777genius](https://github.com/777genius)! - Replace quality source-coverage profiles v1–v4 with v5's architecture-neutral
+  topology and one captured invocation. Execution no longer rereads a profile to
+  select different lint/project inputs; bounded consumer-file verification rejects
+  persistent changes before success and preserves the admitted report version.
+
+  Move FMS topology projection to the opt-in package's pure `./quality-topology`
+  export, preserve historical schema artifacts and provide the v5 migration guide.
+  Existing consumers may retain their previous pinned major until they migrate.
+
+### Patch Changes
+
+- [#463](https://github.com/agent-teams-ai/engineering-foundation/pull/463) [`1fb1656`](https://github.com/agent-teams-ai/engineering-foundation/commit/1fb16560e6972909e68fb36b9b005bf16273cbea) Thanks [@777genius](https://github.com/777genius)! - Reobserve SDK growth workspace inputs before publishing a report, including ordered export conditions, and preserve the prior report when inputs change or become unavailable. Validate discovered source path identities, honor cancellation after asynchronous reads, and avoid repeated traversal of overlapping roots. Preserve the selected workspace declaration configuration version in success and failure reports.
+
+  Republish Feature Module Standard with the corresponding exact Foundation development dependency in its canonical package manifest.
+
+## 0.3.2
+
+### Patch Changes
+
+- [#457](https://github.com/agent-teams-ai/engineering-foundation/pull/457) [`4e98a9a`](https://github.com/agent-teams-ai/engineering-foundation/commit/4e98a9a674f6dcdc1c4d9b4485a44f45b534d3ff) Thanks [@777genius](https://github.com/777genius)! - Add opt-in complete formatting input coverage with a new root configuration
+  schema3 and format profile schema1. Preserve existing configuration/source
+  profiles and native Stack formatting scopes. Full execution requires a
+  consumer-owned physical Stack installation supporting public literal contract1
+  and real admitted readonly authorities; older Stack packages fail admission.
+
+  Republish Feature Module Standard with its updated exact Foundation development
+  dependency in the canonical packed manifest; no FMS runtime API or peer window changes.
+
+  Pin node-or-bun 0.2.5 for bounded capture allocation and a monotonic EOF grace
+  period in process execution.
+
 ## 0.3.1
 
 ### Patch Changes

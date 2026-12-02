@@ -3,13 +3,14 @@
 This repository owns reusable engineering tooling. It does not own any consuming
 repository's business architecture.
 
+For cross-product planning, read the [Foundation-first ecosystem vision](https://github.com/agent-teams-ai/.github/blob/main/docs/architecture/ecosystem-vision.md) as owner direction and navigation. It does not change this repository's exact adopted standards or make Foundation a product runtime dependency.
+
 Hard rules:
 
 - never import this package from production runtime code;
 - keep consumer-specific catalogs, bounded contexts, classifications, and ADRs in
   the consumer repository;
-- keep core capabilities architecture-neutral and do not extend the recorded
-  `quality.source-coverage` exception beyond the Feature Module Standard; checks
+- keep core capabilities architecture-neutral; checks
   for a standard that defines one architecture's layout or vocabulary ship only
   as an opt-in package named after it (see
   [Architecture neutrality](docs/architecture/executable-capabilities.md#architecture-neutrality));
@@ -36,6 +37,11 @@ Hard rules:
   route and preserve the complete test inventories; Node type stripping is not
   type checking;
 - use conventional commits and short feature branches;
+- after a source build, use `node packages/stack-toolchain/dist/cli.js fix -- <file...>`
+  for mechanical cleanup of explicitly selected JS/TS files owned by the current
+  task; follow [cleanup scope and failure handling](packages/stack-toolchain/CLEANUP.md).
+  Never select another agent's files or protected/generated artifacts merely
+  because they appear in `git diff`. Cleanup does not replace the checks below;
 - run `bun tools/dev.mts check:changed` while editing and `bun tools/dev.mts check:fast` before handoff;
 - before opening a pull request, run `bun tools/dev.mts check:changed`, `bun tools/dev.mts check:fast`,
   `bun tools/dev.mts security:workflows`, and focused checks for the changed behavior;
@@ -83,6 +89,11 @@ Hard rules:
 - greening CI by shrinking governed scope, pending a root, or adding an
   unbounded suppression is forbidden.
 
+Optional documentation tooling (not a default product capability):
+- For a changed **user-executable documentation procedure** not already checked by document-origin E2E, read [optional procedure verification](docs/reference/optional-documentation-verification.md) and use its explicitly approved Doc Detective input on an isolated runner. Its AGPL CLI is external; do not install it in the portable package, execute untrusted Markdown, or turn on automatic discovery.
+- For conceptual docs/ADRs, links or the already tested portable CLI quickstart, reuse existing Docs Protocol checks and E2E. A passing CLI test is not proof a separate tutorial was executed; a Doc Detective test is not proof of all product behavior.
+- Semantic index providers remain research-only until the [approved comparison plan](docs/development/docs-optional-capabilities-pilot-2026-11-29.md) and measured resource gates permit explicit adoption. Never start a permanent watcher or download local models automatically.
+
 Start with:
 
 - [README.md](README.md)
@@ -94,6 +105,7 @@ Start with:
 - [Release](docs/release.md)
 
 <!-- agent-teams:quality-standard:start -->
+
 Before planning, implementing, or reviewing changes, read and follow the
 [organization Engineering Quality Standard](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md).
 Apply it with this repository's instructions, accepted decisions and local
@@ -107,3 +119,5 @@ canonical repository revision recorded in provenance. Report offline use; before
 updating this pin, review upstream delta instead of silently following main.
 `bun run standards:check` enforces this pin in repository checks; missing or drifted retained input rejects.
 <!-- agent-teams:quality-standard:end -->
+
+- If a portable consumer has explicitly installed the [optional hybrid search companion](docs/reference/optional-hybrid-docs-search.md), use its default hybrid `find` for natural-language discovery and `find --fast` for constrained sessions. Do not automatically install models or refresh on every edit; honor fallback reasons and verify current source and status. Existing Docs Protocol commands remain authoritative.

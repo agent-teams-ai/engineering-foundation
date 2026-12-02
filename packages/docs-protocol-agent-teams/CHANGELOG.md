@@ -1,5 +1,116 @@
 # Changelog
 
+## 0.10.1
+
+### Patch Changes
+
+- [#507](https://github.com/agent-teams-ai/engineering-foundation/pull/507) [`95f314d`](https://github.com/agent-teams-ai/engineering-foundation/commit/95f314df65f58a318c770283191809b8cfffbc58) Thanks [@777genius](https://github.com/777genius)! - Retain bounded rate-limit observations for HTTP 403 and 429 authority refusals without retrying, logging arbitrary header values or weakening the existing protected revision check.
+
+- [#507](https://github.com/agent-teams-ai/engineering-foundation/pull/507) [`95f314d`](https://github.com/agent-teams-ai/engineering-foundation/commit/95f314df65f58a318c770283191809b8cfffbc58) Thanks [@777genius](https://github.com/777genius)! - Bound recovery of the read-only protected Central authority branch read to one retry only after an explicit finite GitHub rate-limit signal, preserving fail-closed denial and exact protected revision checks.
+
+## 0.10.0
+
+### Minor Changes
+
+- [#499](https://github.com/agent-teams-ai/engineering-foundation/pull/499) [`da9c98e`](https://github.com/agent-teams-ai/engineering-foundation/commit/da9c98e9852614c16534e81132eb1386ce2db562) Thanks [@777genius](https://github.com/777genius)! - Select the offline-capable pnpm 11.24.0 runtime through current managed policy
+  3.2.0. Preserve the exact source manager for strict preparation and original
+  restoration, the historical generation2 projection and closure-v2 protocol,
+  and declared Node 24/26 consumer compatibility.
+
+  The current policy and its Cohort3 qualification literals change intentionally.
+  Consumers must adopt a newly qualified published cohort through a fresh retained
+  preparation. Existing preparations require their original exact controller and
+  kernel builds. See ADR-0079 and the managed adapter migration instructions;
+  ordinary installation alone does not grant Central admission or prove offline
+  or recovery qualification.
+
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [[`437b482`](https://github.com/agent-teams-ai/engineering-foundation/commit/437b4820bd0f27e3c2e110adf4dc80cc56f01f78)]:
+  - @agent-teams/docs-protocol@0.7.1
+
+## 0.9.0
+
+### Minor Changes
+
+- [#496](https://github.com/agent-teams-ai/engineering-foundation/pull/496) [`d45d860`](https://github.com/agent-teams-ai/engineering-foundation/commit/d45d860e9faf854f7d611439807976da6b51f0a3) Thanks [@777genius](https://github.com/777genius)! - Preserve declared consumer Node compatibility during retained generation2-to3
+  upgrades. Strict frozen source preparation now proves the original Node24
+  installation before publication, and strict target installation validates the
+  preserved declaration under the selected Node26 runtime. Incompatible declared
+  ranges refuse before consumer mutation instead of being silently replaced.
+
+### Patch Changes
+
+- Updated dependencies [[`a529023`](https://github.com/agent-teams-ai/engineering-foundation/commit/a529023b50c7714e249056bb1b518c5143c788c1)]:
+  - @agent-teams/docs-protocol@0.7.0
+
+## 0.8.0
+
+### Minor Changes
+
+- [#484](https://github.com/agent-teams-ai/engineering-foundation/pull/484) [`e67bc07`](https://github.com/agent-teams-ai/engineering-foundation/commit/e67bc07f7c208a2537b3a7115388bbf646b6bd66) Thanks [@777genius](https://github.com/777genius)! - Publish current managed policy 3.1.0 for physical Node 24.22.3 retained controllers
+  and Node 26.12.1 targets with pnpm 11.20.0. Preserve exact historical source pins
+  and phase-appropriate mutation/read-guard ownership during cold recovery.
+
+  Allow an explicitly selected, hash-bound target lock in retained generation 2
+  to 3 preparation. Require the independently qualified managed closure, preserve
+  all foreign lock graph and policy, and verify captured bytes through frozen
+  installation and restoration preparation. Other transition pairs retain their
+  existing restrictions. Adoption requires a separately qualified Central cohort.
+
+## 0.7.1
+
+### Patch Changes
+
+- [#479](https://github.com/agent-teams-ai/engineering-foundation/pull/479) [`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191) Thanks [@777genius](https://github.com/777genius)! - Request fresh coordinated package versions after the previous Node 26 managed-upgrade release could not complete verification of npm's publish attestation. This forward publication recovery preserves public APIs and runtime behavior. The ordinary publisher must verify the exact package bytes, registry signatures, and both provenance and publish attestations before the delivery can be accepted.
+
+- Updated dependencies [[`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191)]:
+  - @agent-teams/repository-mutation@0.5.2
+  - @agent-teams/docs-protocol@0.6.9
+
+## 0.7.0
+
+### Minor Changes
+
+- [#477](https://github.com/agent-teams-ai/engineering-foundation/pull/477) [`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1) Thanks [@777genius](https://github.com/777genius)! - Support the retained generation2-to3 upgrade for a consumer whose Node 26 host pin
+  already matches its target, preserving exact source and restoration evidence and
+  rejecting committed pin drift before rollback effects.
+
+  Publish a coherent current managed package family with fresh successful source-bound
+  release evidence after the earlier partial family publication. The explicit FMS
+  patch retains the changed packed Foundation development coordinate; the ordinary
+  version planner derives downstream dependency versions.
+
+### Patch Changes
+
+- Updated dependencies [[`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1)]:
+  - @agent-teams/repository-mutation@0.5.1
+  - @agent-teams/docs-protocol@0.6.8
+
+## 0.6.2
+
+### Patch Changes
+
+- [#463](https://github.com/agent-teams-ai/engineering-foundation/pull/463) [`1fb1656`](https://github.com/agent-teams-ai/engineering-foundation/commit/1fb16560e6972909e68fb36b9b005bf16273cbea) Thanks [@777genius](https://github.com/777genius)! - Bound documentation input reads by the bytes actually consumed and reject nonregular inputs without blocking on POSIX FIFOs. Recheck the final named file against the observed file identity and retain required, optional, containment, encoding, and single-link policies.
+
+- [#470](https://github.com/agent-teams-ai/engineering-foundation/pull/470) [`9f7f091`](https://github.com/agent-teams-ai/engineering-foundation/commit/9f7f091121da4486301d1cb7444373d9fa67cfac) Thanks [@777genius](https://github.com/777genius)! - Preserve the exact bounded consumer JSON and prior-Cohort trust checks while
+  splitting their complexity into explicit scalar, container, catalog and durable
+  witness guards. Retire the two expired waiver directives without reducing
+  input limits or accepting unauthenticated evidence.
+- Updated dependencies [[`1fb1656`](https://github.com/agent-teams-ai/engineering-foundation/commit/1fb16560e6972909e68fb36b9b005bf16273cbea), [`942b616`](https://github.com/agent-teams-ai/engineering-foundation/commit/942b616a4b79b9509a6a89d36205d7b1788d0928)]:
+  - @agent-teams/docs-protocol@0.6.7
+  - @agent-teams/repository-mutation@0.5.0
+
+## 0.6.1
+
+### Patch Changes
+
+- [#459](https://github.com/agent-teams-ai/engineering-foundation/pull/459) [`14ffe12`](https://github.com/agent-teams-ai/engineering-foundation/commit/14ffe120995cd4ec8daa2d349280262163f9f72a) Thanks [@777genius](https://github.com/777genius)! - Project the exact pnpm engine together with the managed generation package manager,
+  so strict target installation accepts consumers migrating from an older pnpm pin.
+  Preserve the selected Node runtime and all unrelated manifest bytes.
+
 ## 0.6.0
 
 ### Minor Changes

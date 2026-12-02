@@ -1,3 +1,5 @@
+import { registerGitIndexSnapshotLifecycleCases } from "./support/git-index-snapshot-lifecycle.ts";
+registerGitIndexSnapshotLifecycleCases();
 import { createWorkflowProcess } from "./support/capability-adapters.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";

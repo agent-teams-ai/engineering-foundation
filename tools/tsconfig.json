@@ -11,6 +11,8 @@
     "repository-tool-catalog.ts",
     "producer-source-dependencies.ts",
     "profile-projection.ts",
-    "check-changed-repository.ts"
+    "check-changed-repository.ts",
+    "typescript-admission.ts",
+    "quality-topology.ts"
   ]
 }

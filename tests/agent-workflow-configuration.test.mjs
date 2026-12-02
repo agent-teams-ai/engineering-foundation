@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
@@ -21,6 +22,7 @@ import { CapabilityInputError } from "../packages/engineering-foundation/dist/fe
 import { assertSchema as assertFoundationSchema } from "../packages/engineering-foundation/dist/schema-catalog.js";
 import { BunPackageScriptRunner } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/bun/bun-package-script-runner.js";
 import { repositorySourceRoot } from "./support/repository-source.ts";
+import { retainBunIndexOwnerObservation } from "./support/git-index-snapshot-bun-evidence.ts";
 
 function configuration() {
   return {
@@ -369,6 +371,40 @@ capabilities:
         ],
         { cwd: root, encoding: "utf8", env: environment },
       );
+      if (result.status !== 0) {
+        try {
+          const stdout = result.stdout ?? "";
+          const stderr = result.stderr ?? "";
+          await writeFile(
+            join(
+              tmpdir(),
+              `agent-workflow-configuration-${basename(parent)}-${profile}-failure.json`,
+            ),
+            JSON.stringify({
+              schemaVersion: 1,
+              profile,
+              status: result.status,
+              signal: result.signal,
+              stdout: stdout.slice(0, 4096),
+              stderr: stderr.slice(0, 4096),
+              stdoutLength: stdout.length,
+              stderrLength: stderr.length,
+            }),
+            { flag: "wx", mode: 0o600 },
+          );
+        } catch {
+          // Diagnostic retention must not replace the original status assertion.
+        }
+        if (profile === "bun" && process.platform === "win32") {
+          await retainBunIndexOwnerObservation({
+            executable,
+            root,
+            environment,
+            parent,
+            repositoryRoot,
+          });
+        }
+      }
       assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
     }
     const records = (await readFile(observation, "utf8"))
@@ -382,7 +418,7 @@ capabilities:
     assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.20\.0/u);
     assert.equal(records[1]?.profile, "node");
     assert.equal(records[1]?.leafBunVersion, null);
-    assert.equal(records[1]?.leafNodeVersion, "26.11.1");
+    assert.equal(records[1]?.leafNodeVersion, "26.12.1");
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

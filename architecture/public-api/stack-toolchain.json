@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "stack-toolchain",
-  "packageVersion": "0.1.1",
+  "packageVersion": "0.4.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -113,6 +113,118 @@
           "signature": "export interface AttemptResult"
         },
         {
+          "canonicalReference": "stack-toolchain!CleanupInput#budgetMs:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly budgetMs?: number;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupInput#cwd:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly cwd: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupInput#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupInput#lintConfigPath:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly lintConfigPath?: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupInput#signal:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signal: AbortSignal;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupInput:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CleanupInput"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupReport#command:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly command: \"fix\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupReport#details:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly details: {\n    readonly schemaVersion: 1;\n    readonly requested: readonly string[];\n    readonly attempted: readonly string[];\n    readonly changed: readonly string[];\n    readonly completed: boolean;\n    readonly sourceObservationComplete: boolean;\n    readonly steps: readonly CleanupStep[];\n    readonly failure?: string;\n    readonly retainedControlDirectory?: string;\n};"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupReport#durationMs:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly durationMs: number;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupReport#exitCode:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly exitCode: number;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupReport:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CleanupReport"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupStep#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupStep:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupStep#operation:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupStep:interface",
+          "parentKind": "Interface",
+          "signature": "readonly operation: \"write\" | \"check\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupStep#result:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupStep:interface",
+          "parentKind": "Interface",
+          "signature": "readonly result: ProcessRunResult;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupStep#tool:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CleanupStep:interface",
+          "parentKind": "Interface",
+          "signature": "readonly tool: \"oxlint\" | \"oxfmt\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CleanupStep:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CleanupStep"
+        },
+        {
           "canonicalReference": "stack-toolchain!CommandInput#budgetMs:member",
           "kind": "PropertySignature",
           "parentReference": "stack-toolchain!CommandInput:interface",
@@ -146,6 +258,13 @@
           "parentReference": "stack-toolchain!CommandInput:interface",
           "parentKind": "Interface",
           "signature": "readonly cwd: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!CommandInput#formatFiles:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!CommandInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly formatFiles?: readonly string[];"
         },
         {
           "canonicalReference": "stack-toolchain!CommandInput#signal:member",
@@ -216,6 +335,83 @@
           "parentReference": "stack-toolchain!",
           "parentKind": "EntryPoint",
           "signature": "export type Engine = \"tsrs\" | \"bun\" | \"typescript\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#attempted:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly attempted: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#batches:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly batches: readonly {\n    readonly files: readonly string[];\n    readonly completed: boolean;\n    readonly result?: unknown;\n}[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#completed:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly completed: boolean;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#digests:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digests: Readonly<Record<\"requested\" | \"validated\" | \"attempted\", string>>;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#failure:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly failure?: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#requested:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly requested: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#retainedControlDirectory:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly retainedControlDirectory?: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#schemaVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly schemaVersion: typeof formatFilesContractVersion;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#sourceBytesUnchanged:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly sourceBytesUnchanged: boolean | null;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails#validated:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!FormatFilesDetails:interface",
+          "parentKind": "Interface",
+          "signature": "readonly validated: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!FormatFilesDetails:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface FormatFilesDetails"
         },
         {
           "canonicalReference": "stack-toolchain!LintScope#config:member",
@@ -309,6 +505,20 @@
           "signature": "export type TypecheckResult = {\n    readonly status: \"passed\" | \"passed-with-fallback\";\n    readonly engine: Engine;\n    readonly attempts: readonly AttemptRecord[];\n} | {\n    readonly status: \"failed\";\n    readonly code: \"TOOLCHAIN_DIAGNOSTICS\" | \"TOOLCHAIN_CAPTURE_FAILURE\" | \"TOOLCHAIN_CLEANUP_FAILURE\" | \"TOOLCHAIN_CANCELLED\" | \"TOOLCHAIN_DEADLINE\" | \"TOOLCHAIN_UNCLASSIFIED_FAILURE\" | \"TOOLCHAIN_ALL_ENGINES_FAILED\";\n    readonly attempts: readonly AttemptRecord[];\n};"
         },
         {
+          "canonicalReference": "stack-toolchain!fixFiles:function(1)",
+          "kind": "Function",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function fixFiles(input: CleanupInput): Promise<CleanupReport>;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!formatFilesContractVersion:var",
+          "kind": "Variable",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const formatFilesContractVersion = 1;"
+        },
+        {
           "canonicalReference": "stack-toolchain!loadConfiguration:function(1)",
           "kind": "Function",
           "parentReference": "stack-toolchain!",
@@ -328,6 +538,247 @@
           "parentReference": "stack-toolchain!",
           "parentKind": "EntryPoint",
           "signature": "export declare function typecheck(input: {\n    readonly projects: readonly string[];\n    readonly signal: AbortSignal;\n    readonly budgetMs?: number;\n    readonly attemptBudgetMs?: number;\n}, dependencies: TypecheckDependencies): Promise<TypecheckResult>;"
+        }
+      ]
+    },
+    {
+      "exportPath": "./effect",
+      "items": [
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckInput#budgetMs:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly budgetMs?: number;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckInput#cwd:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly cwd: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckInput#projects:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly projects: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckInput#signal:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signal: AbortSignal;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckInput:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface EffectCheckInput"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckOutcome:type",
+          "kind": "TypeAlias",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export type EffectCheckOutcome = \"passed\" | \"diagnostics\" | \"invalid-input\" | \"tool-unavailable\" | \"tool-incompatible\" | \"execution-failed\" | \"cancelled\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#command:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly command: \"effect:check\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#details:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly details: {\n    readonly outcome: EffectCheckOutcome;\n    readonly selected: readonly string[];\n    readonly projects: readonly EffectProjectResult[];\n    readonly unattempted: readonly string[];\n    readonly reason?: string;\n    readonly stdout?: string;\n    readonly stderr?: string;\n};"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#durationMs:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly durationMs: number;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#exitCode:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly exitCode: 0 | 1 | 2 | 130;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#schemaVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly schemaVersion: 1;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#status:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly status: \"passed\" | \"failed\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport#versions:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectCheckReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly versions: EffectToolVersions | null;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectCheckReport:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface EffectCheckReport"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#diagnosticCodes:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly diagnosticCodes: readonly number[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#project:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly project: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#reason:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly reason?: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#sourceFiles:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly sourceFiles: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#status:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly status: \"passed\" | \"diagnostics\" | \"failed\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#stderr:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly stderr: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult#stdout:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectProjectResult:interface",
+          "parentKind": "Interface",
+          "signature": "readonly stdout: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectProjectResult:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface EffectProjectResult"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions#binarySha256:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectToolVersions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly binarySha256: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions#libraryCount:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectToolVersions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly libraryCount: 108;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions#package:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectToolVersions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly package: \"@effect/tsgo-linux-x64\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions#typescript:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectToolVersions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly typescript: \"7.0.2\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!EffectToolVersions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: \"0.73.4\";"
+        },
+        {
+          "canonicalReference": "stack-toolchain!EffectToolVersions:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface EffectToolVersions"
+        },
+        {
+          "canonicalReference": "stack-toolchain!checkEffectProjects:function(1)",
+          "kind": "Function",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function checkEffectProjects(input: EffectCheckInput): Promise<EffectCheckReport>;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!effectDiagnosticsContractVersion:var",
+          "kind": "Variable",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const effectDiagnosticsContractVersion = 1;"
+        }
+      ]
+    },
+    {
+      "exportPath": "./eslint-syntax",
+      "items": [
+        {
+          "canonicalReference": "stack-toolchain!configs:var",
+          "kind": "Variable",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const configs: {\n    recommended: Linter.Config[];\n};"
+        },
+        {
+          "canonicalReference": "stack-toolchain!parser:var",
+          "kind": "Variable",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const parser: Linter.Parser;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!plugin:var",
+          "kind": "Variable",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const plugin: Plugin;"
         }
       ]
     }

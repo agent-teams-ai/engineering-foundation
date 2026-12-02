@@ -47,8 +47,29 @@ export async function projectManagedGenerationProfile(input: {
   return Buffer.from(source, "utf8");
 }
 
-/** The managed transition owns these exact runtime fields; every other manifest field is retained. */
-export function projectManagedGenerationRuntime(bytes: Uint8Array, node: string): Uint8Array {
+function hasDeclaredNodeEngine(engines: unknown): boolean {
+  if (engines === undefined) {
+    return false;
+  }
+  if (typeof engines !== "object" || engines === null || Array.isArray(engines)) {
+    throw new TypeError("Managed generation transition requires an object engines declaration.");
+  }
+  if (!Object.hasOwn(engines, "node")) {
+    return false;
+  }
+  if (!("node" in engines) || typeof engines.node !== "string" || engines.node.trim() === "") {
+    throw new TypeError("Managed generation transition requires a nonempty Node engine string.");
+  }
+  return true;
+}
+
+/** Forward2-to3 retains declared Host Node compatibility; real strict installs admit both runtimes. */
+export function projectManagedGenerationRuntime(
+  bytes: Uint8Array,
+  node: string,
+  pnpmVersion: "11.20.0" | "11.24.0",
+  preserveDeclaredNodeEngine = false,
+): Uint8Array {
   let source = decode(bytes, "package.json");
   const manifest = parseJsonRecord(source);
   if (
@@ -57,9 +78,14 @@ export function projectManagedGenerationRuntime(bytes: Uint8Array, node: string)
   ) {
     throw new TypeError("Managed generation transition requires the exact existing pnpm manager.");
   }
+  const engines = manifest["engines"];
+  const preserveNode = preserveDeclaredNodeEngine && hasDeclaredNodeEngine(engines);
   for (const [path, value] of [
-    [["packageManager"], "pnpm@11.20.0"],
-    [["engines", "node"], node],
+    [["packageManager"], `pnpm@${pnpmVersion}`],
+    ...(typeof engines === "object" && engines !== null && Object.hasOwn(engines, "pnpm")
+      ? [[["engines", "pnpm"], pnpmVersion] as const]
+      : []),
+    ...(preserveNode ? [] : [[["engines", "node"], node] as const]),
   ] as const) {
     source = applyEdits(
       source,

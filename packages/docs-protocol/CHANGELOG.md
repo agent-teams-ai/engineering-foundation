@@ -1,5 +1,74 @@
 # @agent-teams/docs-protocol
 
+## 0.7.1
+
+### Patch Changes
+
+- [#497](https://github.com/agent-teams-ai/engineering-foundation/pull/497) [`437b482`](https://github.com/agent-teams-ai/engineering-foundation/commit/437b4820bd0f27e3c2e110adf4dc80cc56f01f78) Thanks [@777genius](https://github.com/777genius)! - Preserve complete Markdown link destinations for caller-supplied document paths
+  containing parentheses in the public `projectCommunityLlmsText` SDK helper.
+  Encode parentheses within the existing path segments, preserve literal percent
+  filenames and account for the encoded bytes before admitting a document to the
+  context budget. The catalog path grammar and CLI selection remain unchanged.
+
+## 0.7.0
+
+### Minor Changes
+
+- [#495](https://github.com/agent-teams-ai/engineering-foundation/pull/495) [`a529023`](https://github.com/agent-teams-ai/engineering-foundation/commit/a529023b50c7714e249056bb1b518c5143c788c1) Thanks [@777genius](https://github.com/777genius)! - Preserve catalog failures in default exact documentation search instead of
+  returning successful partial or empty results. Keep the frozen V2 wire contract:
+  an incomplete catalog produces `execution-failure`, exit 3 and an empty result
+  with the original bounded diagnostics. V3 fuzzy and MCP domain projections keep
+  their existing violation behavior. Include readable affected subjects in human
+  diagnostics, escape their terminal controls and avoid inventing a match count
+  when the search failed.
+
+  The V2 public TypeScript return type now honestly includes its existing empty
+  failure result. Callers must check outcome and narrow to `kind: "find"` before
+  reading documents or matches; see the V2 query failure compatibility section in
+  the package README. ADR-0077 records the exact public signature correction.
+  No schema, profile or persisted-data migration is required.
+
+  Clarify existing exact body search, fuzzy metadata suggestions, bounded context
+  and structural code-anchor limits in the portable guidance. Registry publication
+  and explicit consumer adoption remain separate from source qualification.
+
+## 0.6.9
+
+### Patch Changes
+
+- [#479](https://github.com/agent-teams-ai/engineering-foundation/pull/479) [`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191) Thanks [@777genius](https://github.com/777genius)! - Request fresh coordinated package versions after the previous Node 26 managed-upgrade release could not complete verification of npm's publish attestation. This forward publication recovery preserves public APIs and runtime behavior. The ordinary publisher must verify the exact package bytes, registry signatures, and both provenance and publish attestations before the delivery can be accepted.
+
+- Updated dependencies [[`8db5a6b`](https://github.com/agent-teams-ai/engineering-foundation/commit/8db5a6b9e34a54edd5a6aa8fbda70823c7005191)]:
+  - @agent-teams/repository-mutation@0.5.2
+  - @agent-teams/document-authoring@0.3.9
+
+## 0.6.8
+
+### Patch Changes
+
+- [#477](https://github.com/agent-teams-ai/engineering-foundation/pull/477) [`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1) Thanks [@777genius](https://github.com/777genius)! - Support the retained generation2-to3 upgrade for a consumer whose Node 26 host pin
+  already matches its target, preserving exact source and restoration evidence and
+  rejecting committed pin drift before rollback effects.
+
+  Publish a coherent current managed package family with fresh successful source-bound
+  release evidence after the earlier partial family publication. The explicit FMS
+  patch retains the changed packed Foundation development coordinate; the ordinary
+  version planner derives downstream dependency versions.
+
+- Updated dependencies [[`8312b5f`](https://github.com/agent-teams-ai/engineering-foundation/commit/8312b5fc347f655686e0939d8781dd947afaeee1)]:
+  - @agent-teams/repository-mutation@0.5.1
+  - @agent-teams/document-authoring@0.3.8
+
+## 0.6.7
+
+### Patch Changes
+
+- [#463](https://github.com/agent-teams-ai/engineering-foundation/pull/463) [`1fb1656`](https://github.com/agent-teams-ai/engineering-foundation/commit/1fb16560e6972909e68fb36b9b005bf16273cbea) Thanks [@777genius](https://github.com/777genius)! - Bound documentation input reads by the bytes actually consumed and reject nonregular inputs without blocking on POSIX FIFOs. Recheck the final named file against the observed file identity and retain required, optional, containment, encoding, and single-link policies.
+
+- Updated dependencies [[`942b616`](https://github.com/agent-teams-ai/engineering-foundation/commit/942b616a4b79b9509a6a89d36205d7b1788d0928)]:
+  - @agent-teams/repository-mutation@0.5.0
+  - @agent-teams/document-authoring@0.3.7
+
 ## 0.6.6
 
 ### Patch Changes

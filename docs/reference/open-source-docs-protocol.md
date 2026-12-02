@@ -124,15 +124,22 @@ versions; do not hand-edit transaction evidence.
 
 ## Daily workflow
 
-Search before creating a competing source:
+Search before creating a competing source. Start with
+`docs-protocol find "tenant isolation"` for case-insensitive literal text in
+IDs, titles, summaries, headings and Markdown bodies. Use the optional fuzzy
+mode below for approximate matches in metadata:
 
 ```bash
 docs-protocol find "tenant isolation" --fuzzy
 ```
 
-MiniSearch ranking, when enabled, is advisory. Identity checks and authoring
-decisions always use a fresh canonical catalog. Zero matches are successful and
-do not prove that a concept is absent under another term.
+MiniSearch ranking, when enabled, is advisory lexical matching over IDs, titles,
+summaries, paths, owners, types, statuses and relations. It does not index document
+bodies or provide semantic search. Identity checks and authoring decisions always
+use a fresh canonical catalog. Zero matches in a valid catalog are successful
+and do not prove that a concept is absent under another term. Run `docs-protocol
+check` to validate the catalog; older artifacts may not surface all catalog
+diagnostics from default `find` itself.
 
 Build bounded context for an agent or review:
 
@@ -140,9 +147,12 @@ Build bounded context for an agent or review:
 docs-protocol context "tenant isolation" --fuzzy --max-documents 12
 ```
 
-The output records selection and truncation diagnostics. It is a rebuildable
-projection, not a source document or acceptance decision. Do not edit generated
-context or `llms.txt`-style output as authority; edit Markdown/YAML and rebuild.
+The output contains document summaries, metadata and source links, with explicit
+selection and truncation. It does not contain document bodies: read the linked
+Markdown before acting. Omit `--fuzzy` to select context using exact body search.
+It is a rebuildable projection, not a source document or acceptance decision.
+Do not edit generated context or `llms.txt`-style output as authority; edit
+Markdown/YAML and rebuild.
 
 Preview a new document, keeping all caller inputs explicit:
 
@@ -175,6 +185,26 @@ docs-protocol check
 Vale, Lychee, shell commands, package managers, or consumer plugins. If the
 repository chooses those tools, pin and run them as explicit independent CI or
 operator steps.
+
+### When a step cannot complete
+
+| Observation | Next action |
+| --- | --- |
+| No matches from a valid catalog | Broaden the literal text or try fuzzy metadata suggestions; inspect referenced sources before creating a competing document |
+| Catalog diagnostic or unexpected empty result | Run `docs-protocol check`, inspect the reported document/profile path and repair its metadata or duplicate identity before relying on the search |
+| Reviewed Plan is stale | Repeat the dry run with the intended inputs, review the new output and use its new digest |
+| Another operation is active | Let that operation finish, then retry; a live operation is not an interrupted transaction to recover |
+| Interrupted bootstrap | Preserve transaction evidence and use `docs-protocol init --recover` for the same consumer with its exact originating compatible build |
+| Interrupted document publication | Inspect `docs-protocol doctor`, then use `docs-protocol recover` with the exact compatible build; resolve the transaction before changing versions or editing reachability indexes |
+| Unsupported Windows mutation | Use the qualified POSIX mutation workflow and commit the authority; Windows retains the read-only workflow described above |
+
+Recovery is not a general repair or force command. If the installed build cannot
+recover the persisted transaction, restore the originating compatible build and
+follow the diagnostic; do not delete or hand-edit its journal.
+
+`code_anchors` verifies matching contained file paths. It does not establish
+semantic agreement between prose and implementation. Consumer-owned tests and
+semantic validators remain separate, explicit gates.
 
 ## Optional MCP transport
 

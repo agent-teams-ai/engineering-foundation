@@ -19,19 +19,88 @@ Engineering Foundation, organization credentials, a module architecture or
 organization governance. Its source repository does not restrict its users.
 
 The initial profiles are `typescript-node` and `typescript-bun`. Additional
-profiles require a real consumer. Unrelated language toolchains belong in
+technical entries require independently wired consumer qualification. Disposable
+consumers can establish the bounded technical contract before products exist;
+production activation retains the consuming project's own acceptance gates. Unrelated language toolchains belong in
 separate packages rather than mandatory dependencies of every installation.
+
+### Compiler-free ESLint syntax rules
+
+The typed ESM subpath `stack-toolchain/eslint-syntax` exports `parser`, `plugin`
+and `configs.recommended` for an explicit ESLint **10.3.0** host. It retains the
+twenty syntax-only rules from typescript-eslint **8.59.1** under their existing
+`@typescript-eslint` rule names. Parsing uses the public native
+`eslint-parser-oxc` **0.1.1** API and the actual **8.73.0** scope-manager
+constructors. These rules do not initialize a TypeScript compiler, the legacy
+TypeScript ESLint parser, its plugin, or its utilities package.
+
+```ts
+import { configs } from "stack-toolchain/eslint-syntax";
+
+export default [
+  ...configs.recommended,
+  {
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    // Keep your existing globals, ignores, overrides and severity policy here.
+  },
+];
+```
+
+The recommended preset preserves three layers: native parser plus plugin
+namespace, core-rule adjustments scoped to TS/TSX/MTS/CTS, then the twenty
+recommended rules. Projects retain ESLint's CLI, discovery, directives, unused
+disable reporting, fixes and suggestions. Projects also retain explicit
+overrides such as their own `no-explicit-any` policy. The optional entry does
+not change the existing Oxlint CLI or initialize when importing the root
+`stack-toolchain` API.
+
+Install the exact ESLint host in the consuming project. The parser itself has a
+mandatory ESLint peer, so a lazy root entry does not promise an ESLint-free
+dependency installation. Parser/scope package versions and a shared physical
+scope-manager instance are checked before the parser initializes. An invalid
+graph fails admission instead of silently substituting a parser or constructor.
+The parser declares `^8.69.0` scope-manager and visitor-key dependencies; the
+qualified installed graph resolves those dependencies, and the scope manager's
+types/visitor-key dependencies, to **8.73.0**. This release does not qualify other
+versions admitted by those transitive ranges. Fresh dependency resolution can
+select a different graph and fail admission. Keep the actual qualified graph in
+a real lockfile, use frozen installs, and requalify dependency updates. The npm
+and pnpm packed-consumer gates inspect that graph and preserve their generated
+locks through frozen reinstalls; no dependency override is embedded in the
+published package.
+
+This is syntax linting: no compiler `Program`, semantic type information or
+typed ESLint rule support is exposed. Native parsing reports malformed source as
+a fatal error. The qualified parser's documented AST differences, including
+null absent children and stricter rejection of invalid TypeScript syntax, remain
+visible; it does not claim full compiler-parser equivalence.
+
+The source implementation, independent fixture evidence and delivery gates are
+tracked in the [bounded syntax plan](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/research/compiler-free-eslint-syntax-2026-11-23.md).
+Use a released package that exports this subpath; older **0.2.0** artifacts do
+not contain it. [Third-party notices](./THIRD_PARTY_NOTICES.md) and the shipped
+provenance ledger identify all retained upstream portions and adaptations.
+
+### Optional Effect diagnostics
+
+The separate `stack-toolchain/effect` API and `effect:check` CLI enforce an
+explicit Effect policy for selected standalone projects. Consumers install the
+exact native companion only when they select this Linux x64 profile. Ordinary
+Stack commands and their dependency graph remain unchanged. See
+[Effect diagnostics](EFFECT.md) for installation, strict policy examples,
+accepted/rejected usage, scope and qualification limits.
 
 ## Commands
 
-| Command                    | Responsibility                                                  |
-| -------------------------- | --------------------------------------------------------------- |
-| `typecheck`                | Read-only checking of configured standalone TypeScript projects |
-| `lint`                     | Run the pinned linter and selected technical preset             |
-| `format:check`             | Check formatting without changing files                         |
-| `compile --project <path>` | Compile with the pinned official TypeScript compiler            |
-| `compile --build <path>`   | Build a TypeScript reference graph explicitly                   |
-| `doctor`                   | Explain profile, tool versions and executable availability      |
+| Command                         | Responsibility                                                  |
+| ------------------------------- | --------------------------------------------------------------- |
+| `typecheck`                     | Read-only checking of configured standalone TypeScript projects |
+| `lint`                          | Run the pinned linter and selected technical preset             |
+| `format:check`                  | Check formatting without changing files                         |
+| `compile --project <path>`      | Compile with the pinned official TypeScript compiler            |
+| `compile --build <path>`        | Build a TypeScript reference graph explicitly                   |
+| `doctor`                        | Explain profile, tool versions and executable availability      |
+| `effect:check --project <path>` | Check an explicitly opted-in strict Effect policy               |
 
 `doctor --json` requires no consumer configuration and never installs or repairs
 tools. Its existing outer `schemaVersion: 1` report contains doctor details with
@@ -152,6 +221,71 @@ Add `maintainability.json` for production budgets or
 `maintainability-tests.json` for test budgets. These are portable technical
 presets; product policy and organization conformance remain in their consumers.
 
+## Literal file input availability
+
+An installed package whose public root exports `formatFilesContractVersion === 1`
+supports `runCommand({ command: "format:check", cwd, signal, formatFiles })` for
+callers that already own an explicit file census. This mode does not load
+`toolchain.config.json`, TypeScript projects, or native `format.paths`.
+
+Inputs are nonempty relative literal regular files, without aliases or symbolic
+links. The whole request rejects before execution if any input is missing,
+ambiguous, or unsupported by the pinned formatter contract. It never filters an
+unsupported input into a successful subset. The existing native paths command
+keeps its current glob and ignore behavior.
+
+Literal execution uses the existing pinned formatter and process owner, an empty
+owned ignore file, and explicit `./` arguments. Batches share the original budget
+and cancellation signal. Reports distinguish requested, validated, and attempted
+paths, completed batches, and selected-source byte revalidation; partial or
+uncertain execution cannot pass. This mode does not discover maintained inputs
+or prove repository-wide coverage. Consumer policy and alternate validators
+remain outside Stack.
+
+Before invoking this optional contract, callers check the public root export
+`formatFilesContractVersion === 1`. Older releases can ignore an unknown input
+field, so package presence or an ordinary successful format report is not feature
+negotiation. Callers must refuse literal input when the marker is absent. This
+optional API adds no literal-input CLI flag.
+
+The initial literal applicability contract admits `.ts`, `.tsx`, `.mts`, `.cts`,
+`.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc`, `.yaml`, `.yml`, and `.md`.
+Other types reject the entire request, including mixed requests. This contract
+does not claim every native Oxfmt language. Consumers retain real alternate
+validators for other types; they must not copy this table to filter their census.
+
+Paths use relative POSIX separators and well-formed Unicode. Absolute paths,
+dot segments, empty segments, control characters, backslashes, colons, trailing
+dots/spaces and Windows device names reject. NFC/lowercase identity collisions, duplicate
+paths, hardlink aliases and symbolic links reject before invocation. Filenames
+must be permitted by the actual filesystem; POSIX literal `*` and `?` support
+does not claim those names can be created on Windows. Filesystem observation
+assumes cooperative source ownership, not a hostile concurrent filesystem.
+
+The envelope permits at most 100,000 inputs, 4,096 UTF-8 bytes per path, 2 MiB of
+path text, 4 MiB per file and 64 MiB of selected input bytes. Argument batches
+include fixed executable/preset/control arguments in a conservative 24 KiB
+quoting bound. Platform/environment limits can still refuse execution; no retry
+or successful subset is substituted. Validation, revalidation, invocation and
+final acceptance share the original budget. Physical cleanup can outlast that
+budget to preserve custody, but expiry cannot return success.
+
+Literal details contain schema version 1; sorted requested, validated and
+attempted path arrays; SHA-256 digests of their UTF-8 JSON array encodings; batch
+completion; and selected-source byte revalidation. A complete check with format
+differences exits 1. Invalid, incomplete or uncertain execution exits 2; caller
+cancellation exits 130 and never reports `passed`. A null byte status means
+revalidation was not established. Early runtime/budget/mode refusals retain the
+ordinary command failure envelope. Callers require the literal evidence for a
+successful full-scope claim.
+
+Temporary controls must be outside the consumer root. An inside-source temporary
+directory is a named refusal, without silently writing elsewhere. If process
+custody or control cleanup is uncertain, details retain the control directory;
+Stack does not delete files that may still be in use. Operators establish
+settlement before retiring that owned evidence. Source preparation tests are
+not clean-install, cross-platform, public-release or consumer qualification.
+
 ## Minimal adoption
 
 Install an exact released version as a development dependency. For version
@@ -194,3 +328,15 @@ Keep stable package scripts while upgrading the single pinned dependency:
 For Bun select `typescript-bun` and its TypeScript preset. The consumer supplies
 its own exact Node or Bun ambient types, compiler environment and build outputs;
 the toolchain does not infer or install product-specific environment types.
+
+## Opt-in cleanup
+
+Current source adds `stack-toolchain fix -- file...` and the separate
+`fixFiles` API for explicitly selected JS/TS files. It combines two native
+syntax fixes with existing formatting; ordinary checks remain read-only.
+`prefer-const` is available as an optional diagnostic, not a default write rule,
+because dynamic eval can invalidate its binding analysis.
+Neither package installation nor upgrading enables writes or changes consumer
+lint policy. See [explicit-file cleanup](CLEANUP.md) for configuration, limits,
+partial-write reporting, standalone use and the Foundation source workflow.
+This is not a claim that an older published package contains the command.

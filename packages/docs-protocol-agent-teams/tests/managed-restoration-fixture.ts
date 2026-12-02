@@ -1,10 +1,10 @@
 import { consumerIntegrationPlanningPorts } from "../dist/consumer-integration/composition/consumer-integration-planner.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { TestContext } from "node:test";
+import test, { type TestContext } from "node:test";
 import { compileKnownFileTransactionPlan } from "@agent-teams/repository-mutation";
 import type {
   ConsumerUpgradeAuthorityV2,
@@ -30,6 +30,8 @@ import {
 } from "../dist/consumer-integration/application/policies/consumer-integration-assets.js";
 
 export const revision = "a".repeat(40);
+export const retainedSourceNodePins = ["24.21.0\n", "26.11.1\n", "26.12.1\n"] as const;
+export type RetainedSourceNodePin = (typeof retainedSourceNodePins)[number];
 const names = {
   repositoryMutation: "@agent-teams/repository-mutation",
   documentAuthoring: "@agent-teams/document-authoring",
@@ -106,6 +108,7 @@ const forbidden = async (): Promise<never> => {
 function fixtureSourceImages(
   current: ReturnType<typeof desired>,
   historical: { readonly skill: Uint8Array; readonly callerWorkflow: Uint8Array },
+  sourceNodePin: RetainedSourceNodePin,
 ) {
   const manifest = Buffer.from(
     `${JSON.stringify(
@@ -113,7 +116,13 @@ function fixtureSourceImages(
         name: "TEST-retained-generation3",
         private: true,
         packageManager: "pnpm@11.20.0",
-        engines: { node: current.cohort.runtime.node },
+        engines: {
+          node: {
+            "24.21.0\n": ">=24.21.0 <25 || >=26.12.1 <27",
+            "26.11.1\n": ">=24.21.0 <25 || >=26.11.1 <27",
+            "26.12.1\n": ">=24.22.3 <25 || >=26.12.1 <27",
+          }[sourceNodePin],
+        },
         scripts: canonicalDocsScripts(current.profilePath),
         devDependencies: Object.fromEntries(
           ["docsProtocol", "docsProtocolAgentTeams", "engineeringFoundation"].map((key) => {
@@ -134,7 +143,7 @@ function fixtureSourceImages(
     ["package.json", manifest],
     ["pnpm-lock.yaml", lock(current.cohort)],
     ["AGENTS.md", Buffer.from(canonicalManagedRoute(current.skillPath))],
-    [".node-version", Buffer.from("24.21.0\n")],
+    [".node-version", Buffer.from(sourceNodePin)],
     [current.skillPath, Buffer.from(historical.skill)],
     [current.callerWorkflowPath, Buffer.from(historical.callerWorkflow)],
     [
@@ -151,7 +160,16 @@ function fixtureSourceImages(
   return { manifest, originals, routeDigest, docsScriptsDigest };
 }
 
-export async function retainedFixture(t: TestContext) {
+function manifestEngines(bytes: Uint8Array): unknown {
+  const value: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
+  assert.ok(typeof value === "object" && value !== null && "engines" in value);
+  return value.engines;
+}
+
+export async function retainedFixture(
+  t: TestContext,
+  sourceNodePin: RetainedSourceNodePin = "24.21.0\n",
+) {
   const disposable = await mkdtemp(join(tmpdir(), "TEST-managed-retained3-"));
   const root = join(disposable, "consumer");
   await mkdir(root);
@@ -188,6 +206,7 @@ export async function retainedFixture(t: TestContext) {
   const { manifest, originals, routeDigest, docsScriptsDigest } = fixtureSourceImages(
     current,
     historical,
+    sourceNodePin,
   );
   for (const [path, bytes] of originals) {
     await mkdir(dirname(join(root, path)), { recursive: true });
@@ -236,13 +255,13 @@ export async function retainedFixture(t: TestContext) {
       })),
   });
   const proofPath = join(disposable, "selected.json");
-  const prepare = () =>
+  const prepare = (selectedPlan = plan) =>
     managedRestorationRecorder(authority)({
       consumerRoot: root,
       sourceRevision,
       current,
       target: target.cohort,
-      plan,
+      plan: selectedPlan,
       proofPath,
     });
   const activation: string[] = [];
@@ -250,7 +269,7 @@ export async function retainedFixture(t: TestContext) {
     restoreCommittedAndVerifyManaged: async (options) => {
       assert.equal(
         await readFile(join(options.consumerRoot, ".node-version"), "utf8"),
-        "24.21.0\n",
+        sourceNodePin,
       );
     },
     verifyManagedRuntime: async () => {},
@@ -263,11 +282,11 @@ export async function retainedFixture(t: TestContext) {
     restoreAndVerifyV1: forbidden,
     restoreAndVerifyV2: forbidden,
     activateAndVerifyManaged: async () => {
-      assert.equal(await readFile(join(root, ".node-version"), "utf8"), "26.11.1\n");
+      assert.equal(await readFile(join(root, ".node-version"), "utf8"), "26.12.1\n");
       activation.push("target");
     },
     restoreAndVerifyManaged: async () => {
-      assert.equal(await readFile(join(root, ".node-version"), "utf8"), "24.21.0\n");
+      assert.equal(await readFile(join(root, ".node-version"), "utf8"), sourceNodePin);
       activation.push("origin");
     },
   };
@@ -285,6 +304,8 @@ export async function retainedFixture(t: TestContext) {
     root,
     current,
     target,
+    sourceNodePin,
+    plan,
     originals,
     postimages,
     authority,
@@ -296,4 +317,52 @@ export async function retainedFixture(t: TestContext) {
   };
 }
 
+type Fixture = Awaited<ReturnType<typeof retainedFixture>>;
+
+export function retainedScenario(
+  name: string,
+  run: (context: TestContext, fixture: Fixture) => Promise<void>,
+): void {
+  for (const sourceNodePin of retainedSourceNodePins) {
+    const identity =
+      sourceNodePin === "24.21.0\n" ? name : `${name} [preserved host Node${sourceNodePin.trim()}]`;
+    void test(
+      process.platform === "win32" ? `${identity} [Windows runtime refusal]` : identity,
+      async (context) => {
+        const fixture = await retainedFixture(context, sourceNodePin);
+        if (process.platform === "win32") {
+          assert.equal(process.versions.node.split(".")[0], "26");
+          await assert.rejects(fixture.prepare(), /actual Node24\.22\.3/u);
+          await assertRetainedImages(fixture, false);
+          assert.deepEqual(fixture.activation, []);
+          context.diagnostic(
+            "Windows default Node26 refusal only; no positive mutation or recovery claim.",
+          );
+          return;
+        }
+        assert.equal(
+          process.versions.node,
+          "24.22.3",
+          "Positive retained-controller cases require the selected physical Node24.22.3 test route.",
+        );
+        context.diagnostic(
+          `controller=${process.versions.node}; source-pin=${sourceNodePin.trim()}; TEST activation ports`,
+        );
+        await run(context, fixture);
+      },
+    );
+  }
+}
+export async function assertRetainedImages(f: Fixture, target: boolean) {
+  assert.deepEqual(
+    manifestEngines(await readFile(join(f.root, "package.json"))),
+    manifestEngines(f.originals.get("package.json")!),
+  );
+  for (const [path, bytes] of target ? f.postimages : f.originals) {
+    assert.deepEqual(await readFile(join(f.root, path)), bytes, path);
+  }
+  if (process.platform !== "win32") {
+    assert.equal((await lstat(join(f.root, ".node-version"))).mode & 0o777, 0o644);
+  }
+}
 export { git as fixtureGit };

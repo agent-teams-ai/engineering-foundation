@@ -21,7 +21,7 @@ catalog:
   "@modelcontextprotocol/server": 2.0.0
   "@openai/codex": 0.146.0
   "@types/node": 24.13.3
-  '@types/proper-lockfile': 4.1.4
+  "@types/proper-lockfile": 4.1.4
   ajv: 8.20.0
   ajv-formats: 3.0.1
   c8: 12.0.0
@@ -32,7 +32,7 @@ catalog:
   knip: 6.31.0
   minisearch: 7.2.0
   mdast-util-to-string: 4.0.0
-  node-or-bun: 0.2.2
+  node-or-bun: 0.2.5
   nx: 23.3.0
   oxlint: 1.83.0
   oxlint-tsgolint: 7.0.2001
@@ -50,6 +50,11 @@ catalog:
   verdaccio: 6.10.6
   vfile: 6.0.3
   yaml: 2.9.0
+  "@eslint/core": 1.2.1
+  "@typescript-eslint/scope-manager": 8.73.0
+  "@typescript-eslint/visitor-keys": 8.73.0
+  eslint: 10.3.0
+  eslint-parser-oxc: 0.1.1
 
 minimumReleaseAge: 0
 
@@ -62,5 +67,7 @@ overrides:
   brace-expansion: 5.0.12
   # Keep Knip's compatible parser patched; see docs/security/dependency-triage.md.
   smol-toml: 1.9.0
-  # Nx 23.3.0 pins the affected 7.29.0 client; qualify the patched 7.x release.
-  undici: 7.29.1
+  # Nx 23.3.0 pins an affected client; see docs/security/dependency-triage.md.
+  undici: 7.30.2
+  # Verdaccio's request/body-parser parents pin affected query parsers.
+  qs: 6.16.2

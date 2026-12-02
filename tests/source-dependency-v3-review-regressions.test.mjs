@@ -112,13 +112,13 @@ for (const seam of ["lstatSync", "openSync"]) {
   test(`v3 marker ancestor swap at ${seam} refuses before any outside descriptor read`, async (context) => {
     await withTemporaryDirectory((root) => {
       const fixture = outputFixture(root);
-      const outsideMetadata = fs.statSync(join(fixture.outside, "package.json"));
+      const outsideMetadata = fs.statSync(join(fixture.outside, "package.json"), { bigint: true });
       const original = fs[seam];
       const read = fs.readSync;
       let switched = false;
       const reads = [];
       const observeRead = (descriptor, ...args) => {
-        const metadata = fs.fstatSync(descriptor);
+        const metadata = fs.fstatSync(descriptor, { bigint: true });
         reads.push({
           outside: metadata.dev === outsideMetadata.dev && metadata.ino === outsideMetadata.ino,
           ...(process.platform === "linux"

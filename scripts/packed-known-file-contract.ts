@@ -1,9 +1,114 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { realpath as callbackRealpath, writeSync } from "node:fs";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { QualifiedArchiveRecord } from "./package-artifact-custody.mts";
+import { observePackagePath } from "./package-path-observation.ts";
 import { runCommand } from "./pack-test-support.mjs";
+
+const observationLabel = "post-failure; not an atomic compiler-resolution snapshot";
+
+function portableRealpath(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    callbackRealpath(path, (error, physical) => {
+      if (error === null) {
+        resolve(physical);
+      } else {
+        reject(error);
+      }
+    });
+  });
+}
+
+function containsPath(root: string, path: string): boolean {
+  const child = relative(root, path);
+  return child !== "" && child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child);
+}
+
+function pathError(error: unknown): Record<string, unknown> {
+  try {
+    if (error === null || typeof error !== "object") {
+      return { type: typeof error };
+    }
+    return {
+      name: "name" in error && typeof error.name === "string" ? error.name.slice(0, 80) : undefined,
+      code: "code" in error && typeof error.code === "string" ? error.code.slice(0, 80) : undefined,
+      message:
+        "message" in error && typeof error.message === "string"
+          ? error.message.slice(0, 512)
+          : undefined,
+    };
+  } catch {
+    return { unavailable: "error-formatting-failed" };
+  }
+}
+
+async function observeCompilerFailure(root: string): Promise<void> {
+  const observation: Record<string, unknown> = {
+    event: "packed-known-file-compiler-failure",
+    observation: observationLabel,
+    fixtureRoot: root.slice(0, 512),
+  };
+  try {
+    assert.ok(isAbsolute(root) && resolvePath(root) === root);
+    const nodeModules = join(root, "node_modules");
+    const requestedPackage = join(nodeModules, "@agent-teams/repository-mutation");
+    observation["requestedPackage"] = requestedPackage.slice(0, 512);
+    const physicalRoot = await portableRealpath(root);
+    observation["portableFixtureRoot"] = physicalRoot.slice(0, 512);
+    const physicalModules = await portableRealpath(nodeModules);
+    observation["portableNodeModules"] = physicalModules.slice(0, 512);
+    const physicalPackage = await portableRealpath(requestedPackage);
+    observation["portablePackage"] = physicalPackage.slice(0, 512);
+    const contained =
+      physicalRoot === root &&
+      physicalModules === nodeModules &&
+      containsPath(physicalModules, physicalPackage);
+    observation["contained"] = contained;
+    if (contained) {
+      try {
+        observation["loaderManifestPath"] = createRequire(join(root, "package.json"))
+          .resolve("@agent-teams/repository-mutation/package.json")
+          .slice(0, 512);
+      } catch (error) {
+        observation["loaderError"] = pathError(error);
+      }
+      const files: Record<string, unknown>[] = [];
+      observation["files"] = files;
+      for (const leaf of ["package.json", "dist/index.d.ts", "dist/index.js"]) {
+        const path = join(physicalPackage, leaf);
+        const file: Record<string, unknown> = { leaf };
+        files.push(file);
+        try {
+          file["nativePath"] = (await realpath(path)).slice(0, 512);
+        } catch (error) {
+          file["nativeError"] = pathError(error);
+        }
+        file["portable"] = await observePackagePath(path);
+      }
+    } else {
+      observation["skipped"] = "package-is-not-within-the-owned-node-modules";
+    }
+  } catch (error) {
+    observation["error"] = pathError(error);
+  }
+  try {
+    const output = JSON.stringify(observation);
+    const line =
+      Buffer.byteLength(output, "utf8") + 1 <= 16_384
+        ? output
+        : JSON.stringify({
+            event: "packed-known-file-compiler-failure",
+            observation: observationLabel,
+            unavailable: "diagnostic-output-limit",
+          });
+    writeSync(2, `${line}\n`);
+  } catch {
+    // Diagnostics must preserve the compiler's original failure.
+  }
+}
 
 /** Install the qualified archive as this public API consumer's direct dependency. */
 export async function verifyPackedKnownFileContract(input: {
@@ -95,11 +200,20 @@ console.log(JSON.stringify({ outcome: "passed", rejections, platform: process.pl
     );
     assert.ok(compiler !== null && typeof compiler === "object" && "version" in compiler);
     assert.equal(compiler.version, "7.0.2");
-    await runCommand(
-      process.execPath,
-      [join(compilerRoot, "bin/tsc"), "--project", "tsconfig.json"],
-      root,
-    );
+    try {
+      await runCommand(
+        process.execPath,
+        [join(compilerRoot, "bin/tsc"), "--project", "tsconfig.json"],
+        root,
+      );
+    } catch (error) {
+      try {
+        await observeCompilerFailure(root);
+      } catch {
+        // Failure observation never replaces the original compiler result.
+      }
+      throw error;
+    }
     const result: unknown = await runCommand(
       process.execPath,
       ["probe.ts", input.artifact.packageVersion, root],

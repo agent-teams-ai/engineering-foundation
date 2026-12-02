@@ -18,12 +18,14 @@ import {
   assertExplicitSourceGitAuthority,
   assertCompatibilityNodeExecutable,
   assertPnpmProfileQualificationRoot,
+  assertPnpmProfileSourceIdentity,
   prepareProfileProjection,
   projectPackageManager,
 } from "../tools/dev.mts";
 import { inspectInstalledDependencies } from "../tools/dependencies-installed-check.mts";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { projectNodeAgentWorkflowPolicy } from "../tools/runtime-policy.mts";
+import { projectNodePnpmWorkspace } from "../tools/profile-projection.ts";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const sourceSha = "a".repeat(40);
@@ -81,6 +83,33 @@ void test("a clean owned Node projection preserves source and manifest digest tr
       "utf8",
     );
     await assertPnpmProfileQualificationRoot(targetRoot, sourceRoot);
+    const workspacePath = "pnpm-workspace.yaml";
+    const sourceWorkspace = await readFile(join(sourceRoot, workspacePath), "utf8");
+    const expectedWorkspace =
+      process.platform === "win32"
+        ? `packageImportMethod: copy\n${sourceWorkspace}`
+        : sourceWorkspace;
+    assert.equal(await readFile(join(targetRoot, workspacePath), "utf8"), expectedWorkspace);
+    await assertPnpmProfileSourceIdentity(targetRoot, sourceRoot);
+    for (const invalid of [
+      // The Windows scalar is mandatory; other hosts must retain source bytes.
+      process.platform === "win32"
+        ? sourceWorkspace
+        : `packageImportMethod: copy\n${sourceWorkspace}`,
+      `packageImportMethod: hardlink\n${sourceWorkspace}`,
+      `${expectedWorkspace}saveExact: false\n`,
+    ]) {
+      await writeFile(join(targetRoot, workspacePath), invalid);
+      for (const qualify of [assertPnpmProfileQualificationRoot, assertPnpmProfileSourceIdentity]) {
+        await assert.rejects(qualify(targetRoot, sourceRoot), /stale: workspace policy/u);
+      }
+    }
+    await writeFile(join(targetRoot, workspacePath), expectedWorkspace);
+    await assertPnpmProfileSourceIdentity(targetRoot, sourceRoot);
+    assert.equal(await readFile(join(sourceRoot, workspacePath), "utf8"), sourceWorkspace);
+    const bunRoot = join(sourceRoot, ".worker-tmp/profiles/bun-profile");
+    await prepareProfileProjection({ profile: "bun", sourceRoot, targetRoot: bunRoot, sourceSha });
+    assert.equal(await readFile(join(bunRoot, workspacePath), "utf8"), sourceWorkspace);
     await writeFile(join(targetRoot, workflowPath), sourceWorkflow);
     await assert.rejects(
       assertPnpmProfileQualificationRoot(targetRoot, sourceRoot),
@@ -95,6 +124,29 @@ void test("a clean owned Node projection preserves source and manifest digest tr
     );
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+void test("Node workspace import projection preserves source bytes and rejects conflicting policy", () => {
+  for (const newline of ["\n", "\r\n"]) {
+    const source = ["packages:", '  - "packages/*"', "catalog: {}", "overrides: {}", ""].join(
+      newline,
+    );
+    assert.equal(
+      projectNodePnpmWorkspace(source, "win32"),
+      `packageImportMethod: copy${newline}${source}`,
+    );
+    for (const platform of ["linux", "darwin"] as const) {
+      assert.equal(projectNodePnpmWorkspace(source, platform), source);
+    }
+    for (const key of ["packageImportMethod", "package-import-method"]) {
+      for (const value of ["copy", "hardlink"]) {
+        assert.throws(
+          () => projectNodePnpmWorkspace(`${key}: ${value}${newline}${source}`, "win32"),
+          /source-owned import policy to be absent/u,
+        );
+      }
+    }
   }
 });
 

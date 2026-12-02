@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -34,6 +35,43 @@ function runPnpm(cli, root, args) {
 
 function runBun(cli, root, args) {
   const result = spawnSync(cli, args, { cwd: root, encoding: "utf8" });
+  const failed = result.error !== undefined || result.status !== 0;
+  if (process.platform === "win32" && process.env.RUNNER_TEMP && failed) {
+    try {
+      const directory = join(
+        process.env.RUNNER_TEMP,
+        "test-timing",
+        "windows-test-e",
+        "bun-seed-diagnostic",
+      );
+      mkdirSync(directory, { recursive: true });
+      const stdout = result.stdout ?? "";
+      const stderr = result.stderr ?? "";
+      writeFileSync(
+        join(directory, `first-failure-${process.pid}.json`),
+        JSON.stringify({
+          fixture: basename(root),
+          args: args.filter((arg) =>
+            /^(?:install|--(?:lockfile-only|ignore-scripts|frozen-lockfile|linker=isolated))$/u.test(
+              arg,
+            ),
+          ),
+          status: result.status,
+          signal: result.signal,
+          spawnErrorCode: result.error?.code ?? null,
+          stdout: stdout.slice(0, 16_384),
+          stderr: stderr.slice(0, 16_384),
+          stdoutCharacters: stdout.length,
+          stderrCharacters: stderr.length,
+          stdoutTruncated: stdout.length > 16_384,
+          stderrTruncated: stderr.length > 16_384,
+        }),
+        { encoding: "utf8", flag: "wx" },
+      );
+    } catch {
+      // Diagnostic storage must not replace the original installation failure.
+    }
+  }
   assert.equal(
     result.error,
     undefined,
@@ -384,6 +422,15 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         engines: { node: ">=27" },
       }),
     );
+    // Temporary bounded investigation: each fresh seed fails immediately, never retries.
+    if (process.platform === "win32") {
+      for (let index = 0; index < 10; index += 1) {
+        const seedRoot = join(root, `diagnostic-engine-seed-${index}`);
+        await cp(engineRoot, seedRoot, { recursive: true, errorOnExist: true, force: false });
+        const seed = runBun(bun, seedRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
+        assert.equal(seed.status, 0, bunInstallDiagnostic(seed, "diagnostic engine seed"));
+      }
+    }
     const engineSeed = runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
     assert.equal(engineSeed.status, 0, bunInstallDiagnostic(engineSeed, "engine lockfile seed"));
     const engineInstall = runBun(bun, engineRoot, [

@@ -46,7 +46,10 @@ async function installNodeConsumer({
   if (foundation.kind === "qualified-current-archive") {
     await writeFile(
       join(directory, "pnpm-workspace.yaml"),
-      `overrides:\n${["repository-mutation", "document-authoring"]
+      `${process.platform === "win32" ? "packageImportMethod: copy\n" : ""}overrides:\n${[
+        "repository-mutation",
+        "document-authoring",
+      ]
         .map(
           (localName) =>
             `  "@agent-teams/${localName}": ${JSON.stringify(artifacts[`@agent-teams/${localName}`].archiveFileSpecifier)}`,
@@ -54,7 +57,10 @@ async function installNodeConsumer({
         .join("\n")}\n`,
     );
   } else {
-    await writeFile(join(directory, "pnpm-workspace.yaml"), "packages: []\n");
+    await writeFile(
+      join(directory, "pnpm-workspace.yaml"),
+      `${process.platform === "win32" ? "packageImportMethod: copy\n" : ""}packages: []\n`,
+    );
   }
   await runPnpm(
     [

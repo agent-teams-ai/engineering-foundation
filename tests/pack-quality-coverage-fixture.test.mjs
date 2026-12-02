@@ -6,6 +6,7 @@ import {
   readFile,
   readdir,
   realpath,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -248,11 +249,31 @@ test("quality closure rejects a manifest path replacement after opening it", asy
   await assert.rejects(
     copyInstalledClosure(fixture.source, fixture.destination, {
       afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
-        await rm(manifestPath);
-        await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }));
+        const original = await lstat(manifestPath, { bigint: true });
+        const retainedPath = `${manifestPath}.retained-original`;
+        // Keep the opened file observable while replacing only its former pathname.
+        await rename(manifestPath, retainedPath);
+        await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }), {
+          flag: "wx",
+        });
+        const [retained, replacement] = await Promise.all([
+          lstat(retainedPath, { bigint: true }),
+          lstat(manifestPath, { bigint: true }),
+        ]);
+        assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
+        assert.ok(replacement.isFile());
+        assert.notEqual(original.ino, 0n);
+        assert.notEqual(replacement.ino, 0n);
+        assert.notDeepEqual([replacement.dev, replacement.ino], [original.dev, original.ino]);
       },
     }),
-    /Approved workspace fixture manifest identity changed/u,
+    (error) => {
+      if (!(error instanceof Error)) {
+        return false;
+      }
+      assert.match(error.message, /Approved workspace fixture manifest identity changed/u, error);
+      return true;
+    },
   );
   await assert.rejects(lstat(fixture.destination), { code: "ENOENT" });
   assert.deepEqual(await readdir(join(fixture.destination, "..")), []);

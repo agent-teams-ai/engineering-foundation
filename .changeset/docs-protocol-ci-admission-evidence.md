@@ -26,3 +26,5 @@ Retain bounded already-captured output when an installed native public API audit
 Resolve admitted installed payload names through callback realpath while retaining component, exact-name, archive hardlink and byte-verification checks; exercise an ordinary owned LICENSE hardlink in the existing payload case.
 
 Register the separately launched Bun snapshot-owner diagnostic as an explicit dead-code analysis entry without changing project coverage, existing entries or ignored issues.
+
+Register the private Windows control-retirement helper with its existing process-execution adapter owner in the source policy and feature profile, preserving governed scope, dependency permissions and public entrypoints.

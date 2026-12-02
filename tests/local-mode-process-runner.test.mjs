@@ -70,14 +70,19 @@ async function removeNewWindowsControlRoots(previousRoots) {
 
 async function withFailingSynchronousControlCleanup(mockTracker, callback) {
   const cleanupError = new Error("synthetic control cleanup failure");
-  const mockedRmSync = mockTracker.method(fileSystem, "rmSync", () => {
+  const mockedRmdirSync = mockTracker.method(fileSystem, "rmdirSync", () => {
     throw cleanupError;
   });
   syncBuiltinESMExports();
   try {
-    return await callback(cleanupError);
+    const result = await callback(cleanupError);
+    assert.ok(
+      mockedRmdirSync.mock.callCount() > 0,
+      "The control cleanup failure must be exercised.",
+    );
+    return result;
   } finally {
-    mockedRmSync.mock.restore();
+    mockedRmdirSync.mock.restore();
     syncBuiltinESMExports();
   }
 }

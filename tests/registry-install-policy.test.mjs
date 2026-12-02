@@ -42,6 +42,15 @@ function runBun(cli, root, args) {
   return result;
 }
 
+function bunInstallDiagnostic(result, phase) {
+  const output = result.stderr.trim() || result.stdout.trim();
+  const failure = output
+    .split(/\r?\n/u)
+    .find((line) => /^(?:error|panic|fatal):/iu.test(line.trim()));
+  // The mandatory reporter keeps the first 48 message characters.
+  return `${failure?.trim() ?? output}\nBun ${phase} failed:\n${result.stdout}\n${result.stderr}`;
+}
+
 function runInstalledGuard(root) {
   const guard = fileURLToPath(
     new URL("../tools/dependencies-installed-check.mts", import.meta.url),
@@ -376,11 +385,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
       }),
     );
     const engineSeed = runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
-    assert.equal(
-      engineSeed.status,
-      0,
-      `Bun engine lockfile seed failed:\n${engineSeed.stdout}\n${engineSeed.stderr}`,
-    );
+    assert.equal(engineSeed.status, 0, bunInstallDiagnostic(engineSeed, "engine lockfile seed"));
     const engineInstall = runBun(bun, engineRoot, [
       "install",
       "--frozen-lockfile",
@@ -390,7 +395,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
     assert.equal(
       engineInstall.status,
       0,
-      `Bun engine frozen install failed:\n${engineInstall.stdout}\n${engineInstall.stderr}`,
+      bunInstallDiagnostic(engineInstall, "engine frozen install"),
     );
     const engineGuard = runInstalledGuard(engineRoot);
     assert.equal(engineGuard.status, 1, engineGuard.stdout + engineGuard.stderr);
@@ -428,11 +433,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         }),
       );
       const peerSeed = runBun(bun, peerRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
-      assert.equal(
-        peerSeed.status,
-        0,
-        `Bun ${name} lockfile seed failed:\n${peerSeed.stdout}\n${peerSeed.stderr}`,
-      );
+      assert.equal(peerSeed.status, 0, bunInstallDiagnostic(peerSeed, `${name} lockfile seed`));
       const frozen = runBun(bun, peerRoot, [
         "install",
         "--frozen-lockfile",

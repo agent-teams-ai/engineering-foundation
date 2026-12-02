@@ -99,3 +99,9 @@ See the [Feature Module Standard adoption](architecture/feature-module-standard.
 Every target document must state whether it is implemented. A target design must
 not be presented as an available command or package API before conformance proves
 it.
+
+## Paradev implementation reference (2026-12-02; advisory)
+
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-15). Compare practical TypeScript workspace/toolchain choices and independently deployable applications against existing Engineering Foundation standards. A competitor manifest is a reference, not a reason to change pinned versions, required checks, architecture or add a new gate.
+
+Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.

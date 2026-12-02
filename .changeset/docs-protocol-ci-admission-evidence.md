@@ -18,3 +18,5 @@ Use full-width descriptor identities in the stable generated-output test control
 Pair native pathname failures with bounded callback-realpath and contained descriptor metadata observations, retaining the original refusal without reading file content or inspecting external cache aliases.
 
 Retain bounded C1 fixture cleanup failure metadata in a separate test artifact while preserving original error identity, aggregate ordering, removal behavior and existing diagnostic records.
+
+Observe one isolated snapshot owner under the admitted Bun host after a Windows Bun CLI failure. Retain bounded callback, execute-port, owner-outcome and owned-path metadata without replaying the workflow or changing its original failure, commands or cleanup.

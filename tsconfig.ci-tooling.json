@@ -8,16 +8,12 @@
     "moduleResolution": "NodeNext",
     "noEmit": true,
     "paths": {
-      "@agent-teams/ci-input-proof": [
-        "./packages/ci-input-proof/src/index.ts"
-      ]
+      "@agent-teams/ci-input-proof": ["./packages/ci-input-proof/src/index.ts"]
     },
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2024",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "verbatimModuleSyntax": true
   },
   "include": [
@@ -247,6 +243,8 @@
     "tests/effect-registry-frozen-client.test.ts",
     "scripts/packed-documentation-local-references.ts",
     "scripts/provision-current-managed-pnpm.ts",
-    "tests/support/git-index-snapshot-lifecycle.ts"
+    "tests/support/git-index-snapshot-lifecycle.ts",
+    "tests/support/git-index-snapshot-bun-observation.ts",
+    "tests/support/git-index-snapshot-bun-evidence.ts"
   ]
 }

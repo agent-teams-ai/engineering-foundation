@@ -22,6 +22,7 @@ import { CapabilityInputError } from "../packages/engineering-foundation/dist/fe
 import { assertSchema as assertFoundationSchema } from "../packages/engineering-foundation/dist/schema-catalog.js";
 import { BunPackageScriptRunner } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/bun/bun-package-script-runner.js";
 import { repositorySourceRoot } from "./support/repository-source.ts";
+import { retainBunIndexOwnerObservation } from "./support/git-index-snapshot-bun-evidence.ts";
 
 function configuration() {
   return {
@@ -393,6 +394,15 @@ capabilities:
           );
         } catch {
           // Diagnostic retention must not replace the original status assertion.
+        }
+        if (profile === "bun" && process.platform === "win32") {
+          await retainBunIndexOwnerObservation({
+            executable,
+            root,
+            environment,
+            parent,
+            repositoryRoot,
+          });
         }
       }
       assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);

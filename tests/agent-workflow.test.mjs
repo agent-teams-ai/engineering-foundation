@@ -449,7 +449,9 @@ test("default contained readers accept stable hardlinked files within their root
     assert.ok(before.isFile());
     assert.equal(before.isSymbolicLink(), false);
     assert.ok(before.nlink > 1n);
-    assert.deepEqual(await inspectContainedRegularFile({ candidate, root }), { size: bytes.length });
+    assert.deepEqual(await inspectContainedRegularFile({ candidate, root }), {
+      size: bytes.length,
+    });
     assert.deepEqual(
       await readContainedRegularFile({ candidate, root, maxBytes: bytes.length }),
       bytes,

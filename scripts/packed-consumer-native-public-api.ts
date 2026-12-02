@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { realpathSync, type BigIntStats } from "node:fs";
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { captureFailure, runCommand } from "./pack-test-support.mjs";
 import type { PublicApiAuditReport } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api-audit-report.js";
@@ -28,8 +29,112 @@ const packageFiles = [
 const entrypoints = [".", "./local-mode"] as const;
 const digest = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 const jsonBytes = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
-function auditDiagnostics(errors: readonly string[]): string {
-  return `Installed public-api-audit diagnostics: ${JSON.stringify(errors).slice(0, 16_384)}`;
+function diagnosticFailure(error: unknown) {
+  return {
+    error: String(error).slice(0, 1024),
+    code:
+      error instanceof Error && "code" in error && typeof error.code === "string"
+        ? error.code.slice(0, 64)
+        : undefined,
+  };
+}
+function diagnosticMetadata(metadata: BigIntStats) {
+  return {
+    regular: metadata.isFile(),
+    symbolicLink: metadata.isSymbolicLink(),
+    nlink: metadata.nlink.toString(),
+    dev: metadata.dev.toString(),
+    ino: metadata.ino.toString(),
+  };
+}
+async function schemaFileObservation(owner: string, path: string) {
+  try {
+    const physical = await realpath(path);
+    return {
+      logical: path,
+      physical,
+      relative: relative(owner, physical),
+      logicalMetadata: diagnosticMetadata(await lstat(path, { bigint: true })),
+      physicalMetadata: diagnosticMetadata(await stat(physical, { bigint: true })),
+      synchronousRealpath: realpathSync(path),
+      nativeSynchronousRealpath: realpathSync.native(path),
+    };
+  } catch (error: unknown) {
+    return { logical: path, ...diagnosticFailure(error) };
+  }
+}
+async function schemaCommandObservation(fixture: PackedFixture, schemaId: string) {
+  try {
+    await runCommand(
+      process.execPath,
+      [fixture.toolEntrypoints.foundationCli, "schema", schemaId],
+      fixture.consumerRoot,
+      { timeoutMs: 10_000 },
+    );
+    return { outcome: "success" };
+  } catch (error: unknown) {
+    const failure =
+      typeof error === "object" && error !== null ? (error as Record<string, unknown>) : {};
+    return {
+      outcome: "failure",
+      errorName: error instanceof Error ? error.name : undefined,
+      code: typeof failure["code"] === "number" ? failure["code"] : null,
+      signal: typeof failure["signal"] === "string" ? failure["signal"] : null,
+      timedOut: typeof failure["timedOut"] === "boolean" ? failure["timedOut"] : undefined,
+      killed: typeof failure["killed"] === "boolean" ? failure["killed"] : undefined,
+      terminationConfirmed:
+        typeof failure["terminationConfirmed"] === "boolean"
+          ? failure["terminationConfirmed"]
+          : undefined,
+      stderr: typeof failure["stderr"] === "string" ? failure["stderr"].slice(0, 1024) : undefined,
+    };
+  }
+}
+async function installedSchemaObservation(fixture: PackedFixture) {
+  try {
+    const require = createRequire(join(fixture.consumerRoot, "package.json"));
+    const logicalOwner = dirname(
+      require.resolve("@agent-teams/engineering-foundation/package.json"),
+    );
+    const owner = await realpath(logicalOwner);
+    const schemas = await Promise.allSettled(
+      [
+        "package-public-api-audit-request",
+        "package-public-api-baseline",
+        "package-public-api-audit-report",
+      ].map(async (name) => {
+        const schemaId = `${name}/v1`;
+        const path = require.resolve(
+          `@agent-teams/engineering-foundation/schemas/${schemaId}.schema.json`,
+        );
+        return {
+          schemaId,
+          file: await schemaFileObservation(owner, path),
+          command: await schemaCommandObservation(fixture, schemaId),
+        };
+      }),
+    );
+    return {
+      observedAfterRefusal: true,
+      logicalOwner,
+      owner,
+      schemas: schemas.map((result) =>
+        result.status === "fulfilled" ? result.value : diagnosticFailure(result.reason),
+      ),
+    };
+  } catch (error: unknown) {
+    return { observedAfterRefusal: true, ...diagnosticFailure(error) };
+  }
+}
+async function auditDiagnostics(
+  fixture: PackedFixture,
+  report: PublicApiAuditReport,
+): Promise<string> {
+  const schemas =
+    report.foundationVersion === fixture.packedManifest.version
+      ? undefined
+      : await installedSchemaObservation(fixture);
+  return `Installed public-api-audit diagnostics: ${JSON.stringify({ errors: report.errors, schemas }).slice(0, 16_384)}`;
 }
 function record(value: unknown): Record<string, unknown> {
   assert.ok(typeof value === "object" && value !== null && !Array.isArray(value));
@@ -245,7 +350,7 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
-    const diagnostics = auditDiagnostics(parsed.errors);
+    const diagnostics = await auditDiagnostics(fixture, parsed);
     assert.equal(parsed.foundationVersion, fixture.packedManifest.version, diagnostics);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);

@@ -83,7 +83,23 @@ void test("immutable installer caller and reusable workflow grant the same minim
   const execute = steps.findIndex(
     (step) => step["name"] === "Observe online and fresh offline target installations",
   );
-  assert(before >= 0 && before < install && install < provision && provision < execute);
+  const central = steps.findIndex(
+    (step) => step["name"] === "Install the exact accepted Central policy dependencies",
+  );
+  assert(
+    before >= 0 &&
+      before < install &&
+      install < central &&
+      central < provision &&
+      provision < execute,
+  );
+  const centralManager = steps.find((step) => step["id"] === "central-pnpm");
+  assert(centralManager !== undefined);
+  assert.equal(row(centralManager["with"], "Central manager inputs")["version"], "11.18.0");
+  assert.equal(row(centralManager["with"], "Central manager inputs")["install"], false);
+  assert.match(String(steps[central]!["run"]), /prepare-target-installation\.ts authority/u);
+  assert.match(String(steps[central]!["run"]), /^env -u NODE_PATH /u);
+  assert.match(String(steps[execute]!["run"]), /^env -u NODE_PATH /u);
   assert.match(String(steps[provision]!["run"]), /scripts\/provision-current-managed-pnpm\.ts/u);
 });
 void test("target preparation is part of the preserved shared nine-gate and H1 regression routes", () => {
@@ -286,6 +302,50 @@ void test("fresh offline argv, signals, installed census and archive bytes rejec
       "archive-4-inventory.json",
       (value) => {
         value["digest"] = "sha256:" + "9".repeat(64);
+      },
+    ],
+  ];
+  for (const [path, mutate] of cases) {
+    const f = targetEvidenceFixture();
+    f.mutateJson(path, mutate);
+    f.seal();
+    assert.throws(() => validateTargetInstallationEvidence(f.archive, f.witness));
+  }
+});
+void test("Central policy requires its own real frozen dependency phase and manager identity", () => {
+  const missing = targetEvidenceFixture();
+  missing.files.delete("central-installation.json");
+  missing.seal();
+  assert.throws(() => validateTargetInstallationEvidence(missing.archive, missing.witness));
+  const cases: readonly [string, (value: Record<string, unknown>) => void][] = [
+    [
+      "central-manager.json",
+      (value) => {
+        value["packageManager"] = "pnpm@11.24.0";
+      },
+    ],
+    [
+      "raw/authority-central-metadata-install.json",
+      (value) => {
+        value["status"] = 1;
+      },
+    ],
+    [
+      "central-installation.json",
+      (value) => {
+        value["authorityRevision"] = "e".repeat(40);
+      },
+    ],
+    [
+      "central-owner-runtime.json",
+      (value) => {
+        value["actualOwnerImportAndSchemaValidation"] = false;
+      },
+    ],
+    [
+      "central-owner-runtime.json",
+      (value) => {
+        value["ajvEntry"] = "/foreign/producer/node_modules/ajv/dist/2020.js";
       },
     ],
   ];

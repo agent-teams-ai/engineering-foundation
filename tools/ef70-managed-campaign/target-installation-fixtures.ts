@@ -264,6 +264,78 @@ function fixtureInstallations(store: FixtureStore): void {
     });
   }
 }
+function fixtureCentral(store: FixtureStore, witness: TargetInstallationWitness): void {
+  const central = "/tmp/test-central",
+    entry = "/tmp/test-central-manager/bin/pnpm.cjs",
+    node = "/tmp/test-node/bin/node",
+    cache = "/tmp/test-central-store";
+  const lock = Buffer.from("synthetic Central lock\n");
+  const images = [
+    {
+      path: "pnpm-lock.yaml",
+      bytes: lock.length,
+      mode: 0o644,
+      sha256: createHash("sha256").update(lock).digest("hex"),
+    },
+  ];
+  for (const phase of ["before", "after"]) {
+    store.retain("central-" + phase + "-images.json", images);
+  }
+  store.files.set("central-source-lock.yaml", lock);
+  store.files.set("central-installed-lock.yaml", lock);
+  store.retain("central-installation.json", {
+    authorityRevision: witness.selection.authorityRevision,
+    authorityTree: witness.selection.authorityTree,
+    packageManager: "pnpm@11.18.0",
+    exitCode: 0,
+    trackedImagesUnchanged: true,
+    actualOwnerImportAndSchemaValidation: true,
+    sourceImageCount: images.length,
+    installedLockDigest: digest(lock),
+    central,
+    store: cache,
+  });
+  store.retain("central-owner-runtime.json", {
+    actualOwnerImportAndSchemaValidation: true,
+    packageManager: "pnpm@11.18.0",
+    ajvEntry: central + "/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/2020.js",
+  });
+  store.retain("central-manager.json", {
+    packageManager: "pnpm@11.18.0",
+    nativeFormat: "ELF",
+    entry,
+    node,
+  });
+  store.files.set("raw/authority-central-manager-version.stdout", Buffer.from("11.18.0\n"));
+  const stem = "raw/authority-central-metadata-install",
+    streams: Row = {};
+  for (const stream of ["stdout", "stderr"]) {
+    const path = stem + "." + stream,
+      bytes = Buffer.from(stream === "stdout" ? "synthetic Central install\n" : "");
+    store.files.set(path, bytes);
+    streams[stream] = { path, bytes: bytes.length, digest: digest(bytes) };
+  }
+  store.retain(stem + ".json", {
+    executable: entry,
+    cwd: central,
+    status: 0,
+    signal: null,
+    error: null,
+    streams,
+    args: [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--ignore-pnpmfile",
+      "--package-import-method=copy",
+      "--verify-store-integrity",
+      "--config.engine-strict=true",
+      "--strict-peer-dependencies",
+      "--store-dir=" + cache,
+      "--reporter=append-only",
+    ],
+  });
+}
 export function targetEvidenceFixture() {
   const witness = targetWitnessFixture(),
     files = new Map<string, Buffer>();
@@ -271,6 +343,7 @@ export function targetEvidenceFixture() {
     files.set(name, Buffer.from(JSON.stringify(value)));
   };
   fixtureInstallations({ files, retain });
+  fixtureCentral({ files, retain }, witness);
   files.set("pnpm-lock.yaml", Buffer.from("synthetic selected lock\n"));
   retain("qualified-projection.json", targetProjectionFixture());
   const complete: Row = {

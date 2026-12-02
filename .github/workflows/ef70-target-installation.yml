@@ -93,6 +93,21 @@ jobs:
         run: |
           set -Eeuo pipefail
           taskset -c "$EF70_CPUSET" bun tools/dev.mts build 2>&1 | tee "$EF70_QUALITY_ROOT/producer-build.log"
+      - name: Provision the accepted Central package manager
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        id: central-pnpm
+        env: { pnpm_config_pm_on_fail: ignore }
+        with:
+          version: "11.18.0"
+          install: false
+          working-directory: target-authority
+          dest: ${{ runner.temp }}/ef70-central-pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Install the exact accepted Central policy dependencies
+        env:
+          EF70_GITHUB_READ_TOKEN: ${{ github.token }}
+          EF70_CENTRAL_PNPM_ENTRYPOINT: ${{ steps.central-pnpm.outputs.bin-dest }}/pnpm
+          EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/central-compiler-guard.jsonl
+        run: env -u NODE_PATH taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts tools/ef70-managed-campaign/prepare-target-installation.ts authority
       - name: Provision the published current managed pnpm
         run: |
           set -Eeuo pipefail
@@ -101,7 +116,7 @@ jobs:
         env:
           EF70_GITHUB_READ_TOKEN: ${{ github.token }}
           EF70_COMPILER_GUARD_LOG: ${{ runner.temp }}/ef70-quality-${{ github.run_id }}-${{ github.run_attempt }}/target-compiler-guard.jsonl
-        run: taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts tools/ef70-managed-campaign/prepare-target-installation.ts installation
+        run: env -u NODE_PATH taskset -c "$EF70_CPUSET" "$EF70_NODE26_EXECUTABLE" --import ./tools/ef70-managed-campaign/compiler-guard.ts tools/ef70-managed-campaign/prepare-target-installation.ts installation
       - name: Retain actual target preparation evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

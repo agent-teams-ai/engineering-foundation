@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { row, digest, type Row } from "./campaign-io.ts";
 import { list, inventory } from "../ef70-managed-adoption/files.ts";
@@ -16,10 +17,13 @@ import {
 } from "./target-installation-contract.ts";
 import {
   hostedPreparation,
+  requiredTargetEnvironment,
   targetJson,
   targetProducerRoot,
   unchangedCheckout,
 } from "./target-installation-io.ts";
+
+import { ownedDirectory } from "./owned-root.ts";
 
 export type HostedTargetPreparation = ReturnType<typeof hostedPreparation>;
 export async function authenticateTargetPreparation(
@@ -160,4 +164,131 @@ export async function observeQualifiedTarget(
   io.record("qualified-projection", projection);
   io.record("qualified-record", record);
   return { record, projection };
+}
+
+/** Observe the real owner graph through that checkout's own ordinary physical installation. */
+export async function inspectCentralOwnerRuntime(central: string): Promise<Row> {
+  ownedDirectory(central);
+  assert(!process.env["NODE_PATH"], "Central owner resolution must not use NODE_PATH");
+  const modules = join(central, "node_modules");
+  ownedDirectory(modules);
+  const manifest = targetJson(join(central, "package.json"));
+  assert.equal(manifest["packageManager"], "pnpm@11.18.0");
+  const ownerPath = join(central, "scripts/docs-cohort-policy.mjs");
+  const resolveDependency = createRequire(pathToFileURL(ownerPath));
+  const ajvEntry = realpathSync(resolveDependency.resolve("ajv/dist/2020.js"));
+  assert(ajvEntry.startsWith(modules + "/"), "Central policy must resolve its own installed AJV");
+  const ajvManifest = targetJson(join(dirname(dirname(ajvEntry)), "package.json"));
+  assert.equal(ajvManifest["name"], "ajv");
+  assert.equal(
+    ajvManifest["version"],
+    row(manifest["devDependencies"], "Central dependencies")["ajv"],
+  );
+  const owner = successorRow(
+    await import(pathToFileURL(ownerPath).href),
+    "Actual installed Central owner graph",
+  );
+  invokeSuccessorOwner(owner, "validateDocsQualifiedCohorts", [
+    targetJson(join(central, "governance/docs-qualified-cohorts.json")),
+    targetJson(join(central, "governance/docs-qualified-cohorts.schema.json")),
+  ]);
+  assert.equal(typeof owner["qualifiedCohortProjection"], "function");
+  return {
+    ownerPath,
+    ownerDigest: digest(readFileSync(ownerPath)),
+    runtimePolicyDigest: digest(
+      readFileSync(join(central, "scripts/docs-managed-runtime-policy.ts")),
+    ),
+    packageManager: manifest["packageManager"],
+    ajvVersion: ajvManifest["version"],
+    ajvEntry,
+    ajvEntryDigest: digest(readFileSync(ajvEntry)),
+    actualOwnerImportAndSchemaValidation: true,
+  };
+}
+export async function installQualifiedAuthorityDependencies(
+  context: HostedTargetPreparation,
+): Promise<void> {
+  const { io, central, selection, runnerTemp, runId } = context;
+  assert(
+    !existsSync(join(central, "node_modules")),
+    "Fresh Central metadata installation required",
+  );
+  const manifest = targetJson(join(central, "package.json"));
+  assert.equal(manifest["packageManager"], "pnpm@11.18.0");
+  const entry = realpathSync(requiredTargetEnvironment("EF70_CENTRAL_PNPM_ENTRYPOINT"));
+  assert.equal(dirname(entry), join(runnerTemp, "ef70-central-pnpm-" + runId + "-1"));
+  ownedDirectory(dirname(entry));
+  const entryStat = lstatSync(entry);
+  assert(
+    entryStat.isFile() &&
+      !entryStat.isSymbolicLink() &&
+      entryStat.size > 0 &&
+      entryStat.size <= 256 * 1024 * 1024,
+  );
+  assert.equal(entryStat.uid, process.geteuid?.());
+  assert.equal(entryStat.mode & 0o111, 0o111);
+  const binary = readFileSync(entry);
+  assert.equal(
+    binary.subarray(0, 4).toString("hex"),
+    "7f454c46",
+    "Pinned pnpm/setup supplies its native Linux executable",
+  );
+  assert.equal(
+    io.command("central-manager-version", entry, ["--version"], central).toString("utf8").trim(),
+    "11.18.0",
+  );
+  const images = inventory(central);
+  io.record("central-before-images", images);
+  io.retain("central-source-lock.yaml", readFileSync(join(central, "pnpm-lock.yaml")));
+  const store = join(runnerTemp, "ef70-central-store-" + runId + "-1");
+  mkdirSync(store, { mode: 0o700 });
+  ownedDirectory(store);
+  io.record("central-manager", {
+    packageManager: "pnpm@11.18.0",
+    nativeFormat: "ELF",
+    entry,
+    entryDigest: digest(binary),
+    node: process.execPath,
+    source:
+      "Explicit pinned pnpm/setup action; this is Central's own manager, independent from target pnpm11.24.0.",
+  });
+  io.command(
+    "central-metadata-install",
+    entry,
+    [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--ignore-pnpmfile",
+      "--package-import-method=copy",
+      "--verify-store-integrity",
+      "--config.engine-strict=true",
+      "--strict-peer-dependencies",
+      "--store-dir=" + store,
+      "--reporter=append-only",
+    ],
+    central,
+  );
+  const after = inventory(central);
+  assert.deepEqual(after, images, "Central metadata install changed accepted tracked source");
+  io.record("central-after-images", after);
+  const runtime = await inspectCentralOwnerRuntime(central);
+  io.record("central-owner-runtime", runtime);
+  io.retain(
+    "central-installed-lock.yaml",
+    readFileSync(join(central, "node_modules/.pnpm/lock.yaml")),
+  );
+  io.record("central-installation", {
+    authorityRevision: selection.authorityRevision,
+    authorityTree: selection.authorityTree,
+    central,
+    sourceImageCount: images.length,
+    packageManager: "pnpm@11.18.0",
+    store,
+    installedLockDigest: digest(readFileSync(join(central, "node_modules/.pnpm/lock.yaml"))),
+    exitCode: 0,
+    trackedImagesUnchanged: true,
+    actualOwnerImportAndSchemaValidation: true,
+  });
 }

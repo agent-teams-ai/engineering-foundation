@@ -29,7 +29,7 @@ type TargetReader = ReturnType<typeof targetEvidenceReader>;
 function validateCommandStreams(reader: TargetReader, files: readonly Row[]): void {
   for (const file of files) {
     const path = String(file["path"]);
-    if (!/^raw\/(preflight|installation)-.*\.json$/u.test(path)) {
+    if (!/^raw\/(preflight|authority|installation)-.*\.json$/u.test(path)) {
       continue;
     }
     const value = reader.json(path);
@@ -152,6 +152,63 @@ function validateActualArchives(reader: TargetReader): void {
     );
   }
 }
+function validateCentralInstallation(
+  reader: TargetReader,
+  witness: TargetInstallationWitness,
+): void {
+  const observed = reader.json("central-installation.json");
+  assert.equal(observed["authorityRevision"], witness.selection.authorityRevision);
+  assert.equal(observed["authorityTree"], witness.selection.authorityTree);
+  assert.equal(observed["packageManager"], "pnpm@11.18.0");
+  assert.equal(observed["exitCode"], 0);
+  assert.equal(observed["trackedImagesUnchanged"], true);
+  assert.equal(observed["actualOwnerImportAndSchemaValidation"], true);
+  const before = list(
+    JSON.parse(reader.read("central-before-images.json").toString("utf8")),
+    "Actual Central source images",
+  );
+  assert(before.length > 0 && before.length < 10000);
+  assert.equal(before.length, observed["sourceImageCount"]);
+  assert.deepEqual(JSON.parse(reader.read("central-after-images.json").toString("utf8")), before);
+  const selectedLock = before
+    .map((value) => row(value, "Source image"))
+    .filter((value) => value["path"] === "pnpm-lock.yaml");
+  assert.equal(selectedLock.length, 1);
+  assert.equal(
+    digest(reader.read("central-source-lock.yaml")),
+    "sha256:" + String(selectedLock[0]!["sha256"]),
+  );
+  assert.equal(digest(reader.read("central-installed-lock.yaml")), observed["installedLockDigest"]);
+  const manager = reader.json("central-manager.json");
+  assert.equal(manager["packageManager"], "pnpm@11.18.0");
+  assert.equal(
+    reader.read("raw/authority-central-manager-version.stdout").toString("utf8").trim(),
+    "11.18.0",
+  );
+  const command = reader.json("raw/authority-central-metadata-install.json");
+  assert.equal(command["cwd"], observed["central"]);
+  assert.equal(command["executable"], manager["entry"]);
+  assert.equal(manager["nativeFormat"], "ELF");
+  assert.equal(command["status"], 0);
+  assert.equal(command["signal"], null);
+  assert.equal(command["error"], null);
+  assert.deepEqual(command["args"], [
+    "install",
+    "--frozen-lockfile",
+    "--ignore-scripts",
+    "--ignore-pnpmfile",
+    "--package-import-method=copy",
+    "--verify-store-integrity",
+    "--config.engine-strict=true",
+    "--strict-peer-dependencies",
+    "--store-dir=" + String(observed["store"]),
+    "--reporter=append-only",
+  ]);
+  const runtime = reader.json("central-owner-runtime.json");
+  assert.equal(runtime["actualOwnerImportAndSchemaValidation"], true);
+  assert.equal(runtime["packageManager"], "pnpm@11.18.0");
+  assert(String(runtime["ajvEntry"]).startsWith(String(observed["central"]) + "/node_modules/"));
+}
 export function validateTargetInstallationEvidence(
   archive: TargetEvidenceArchive,
   witness: TargetInstallationWitness,
@@ -195,6 +252,7 @@ export function validateTargetInstallationEvidence(
     assert.equal(digest(content), file["digest"], "Retained original evidence digest mismatch");
   }
   validateCommandStreams(reader, files);
+  validateCentralInstallation(reader, witness);
   validateTargetProjection(reader.json("qualified-projection.json"), witness.selection);
   assert.equal(digest(reader.read("pnpm-lock.yaml")), witness.selection.selectedLockDigest);
   validateActualInstallations(reader, complete);

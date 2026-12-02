@@ -29,7 +29,7 @@ export function requiredTargetEnvironment(name: string): string {
   return value;
 }
 export class TargetPreparationIO {
-  readonly stage: "preflight" | "installation" | "intake";
+  readonly stage: "preflight" | "authority" | "installation" | "intake";
   readonly root: string;
   private readonly commandCounts = new Map<string, number>();
   constructor(root: string, stage: TargetPreparationIO["stage"], create = false) {
@@ -137,7 +137,7 @@ export class TargetPreparationIO {
     return row(JSON.parse(body.toString("utf8")), label);
   }
 }
-export function hostedPreparation(stage: "preflight" | "installation") {
+export function hostedPreparation(stage: "preflight" | "authority" | "installation") {
   assert.equal(process.version, "v26.12.1");
   assert.equal(process.platform, "linux");
   assert.equal(process.arch, "x64");

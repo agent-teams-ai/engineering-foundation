@@ -15,6 +15,7 @@ import { processCensus, isProcessCensusSettled } from "../ef70-managed-adoption/
 import { digest } from "./campaign-io.ts";
 import {
   authenticateTargetPreparation,
+  installQualifiedAuthorityDependencies,
   observeQualifiedTarget,
   type HostedTargetPreparation,
 } from "./target-installation-authority.ts";
@@ -214,17 +215,24 @@ async function installTarget(context: HostedTargetPreparation): Promise<void> {
   io.record("target-installation-complete", completion);
 }
 export async function prepareTargetInstallation(
-  stage: "preflight" | "installation",
+  stage: "preflight" | "authority" | "installation",
 ): Promise<void> {
   const context = hostedPreparation(stage);
   if (stage === "preflight") {
     await authenticateTargetPreparation(context, "preflight");
+  } else if (stage === "authority") {
+    await authenticateTargetPreparation(context, "before-authority-installation");
+    await installQualifiedAuthorityDependencies(context);
+    await authenticateTargetPreparation(context, "after-authority-installation");
   } else {
     await installTarget(context);
   }
 }
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const stage = process.argv[2];
-  assert(process.argv.length === 3 && (stage === "preflight" || stage === "installation"));
+  assert(
+    process.argv.length === 3 &&
+      (stage === "preflight" || stage === "authority" || stage === "installation"),
+  );
   await prepareTargetInstallation(stage);
 }

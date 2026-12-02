@@ -167,7 +167,12 @@ The job authenticates the actual caller, current producer ancestry, original
 producer run/job/check-suite/Actions App and all nine executed gates before
 installing dependencies. The explicit immutable pretransition source remains
 8c16e5db; the independently retained Host checkpoint remains 8e267427. Neither
-is presented as the caller or current PR head. It composes the real lock through
+is presented as the caller or current PR head. Central first receives its own frozen metadata-only pnpm 11.18.0 installation,
+which is required for its actual AJV owner import. The separately observed
+manager identity, raw command streams, unchanged tracked image census and
+successful actual owner/schema import are mandatory intake evidence. This
+ordinary dependency installation creates no symlink bridge or NODE_PATH.
+The job then composes the real lock through
 the existing Central owner, checks the exact public five-package archives and
 full inventories, runs pnpm 11.24.0 online, retires only the observed owned
 fixture modules, and performs a fresh offline install in the same physical

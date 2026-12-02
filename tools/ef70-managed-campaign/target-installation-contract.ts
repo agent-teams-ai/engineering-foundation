@@ -11,6 +11,7 @@ export const targetPreparationSteps = [
   "Authenticate immutable preparation inputs before installation",
   "Install the exact qualified producer profile",
   "Build the exact qualified archive inspector",
+  "Install the exact accepted Central policy dependencies",
   "Provision the published current managed pnpm",
   "Observe online and fresh offline target installations",
   "Retain actual target preparation evidence",

@@ -28,3 +28,5 @@ Resolve admitted installed payload names through callback realpath while retaini
 Register the separately launched Bun snapshot-owner diagnostic as an explicit dead-code analysis entry without changing project coverage, existing entries or ignored issues.
 
 Register the private Windows control-retirement helper with its existing process-execution adapter owner in the source policy and feature profile, preserving governed scope, dependency permissions and public entrypoints.
+
+Regenerate quality-source topology provenance from the complete feature mapping and unchanged coverage profile, preserving every projected census, package, source, test, exclusion and tooling entry.

@@ -2242,7 +2242,9 @@
           "layers": [
             {
               "role": "adapters",
-              "roots": ["packages/stack-toolchain/src/features/eslint-syntax/adapters"]
+              "roots": [
+                "packages/stack-toolchain/src/features/eslint-syntax/adapters"
+              ]
             }
           ],
           "testRoots": [

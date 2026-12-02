@@ -62,6 +62,7 @@ async function installNodeConsumer({
       "--ignore-scripts",
       "--strict-peer-dependencies",
       "--registry=https://registry.npmjs.org/",
+      ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
     ],
     directory,
   );

@@ -21,6 +21,14 @@ records both original and derived file digests, and installs the retained pnpm l
 and Node profiles never share `node_modules`; switching is an operator action,
 not an automatic fallback.
 
+On Windows, repository and packed qualifications that execute the native
+compiler request pnpm's `--package-import-method=copy` during installation.
+[TypeScript 7.0.2 resolves its executable path before locating adjacent libraries](https://github.com/microsoft/typescript-go/blob/2bd066d87f5bafd315be9f40889d0a60b9e58e0b/internal/bundled/noembed.go#L22-L40);
+private installed files keep that lookup out of the shared content store.
+The compiler and dependency pins stay fixed. Generic pnpm execution retains
+each caller's import policy, including the staged-build custody fixture's real
+hardlinks.
+
 All ordinary releases of packages in the reviewed public-package catalog use
 npm Trusted Publishing from the protected `main` workflow with GitHub OIDC and
 automatic provenance. Manual workstation publication and persistent npm secrets

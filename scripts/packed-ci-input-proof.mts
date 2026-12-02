@@ -270,12 +270,14 @@ async function installPackedCiInputProofToolchain(
   const toolchain = await packInstalledTypeScript(temporaryRoot, repositoryRoot, runPnpm);
   const typeSupport = await packInstalledTypeSupport(temporaryRoot, repositoryRoot, runPnpm);
   const installStarted = performance.now();
+  const importArguments = process.platform === "win32" ? ["--package-import-method=copy"] : [];
   await runPnpm(
     [
       "add",
       "--save-dev",
       "--save-exact",
       "--offline",
+      ...importArguments,
       "--store-dir",
       join(temporaryRoot, "pnpm-store-TEST"),
       toolchain.platformArchiveSpecifier,
@@ -294,6 +296,7 @@ async function installPackedCiInputProofToolchain(
       "--save-dev",
       "--save-exact",
       "--offline",
+      ...importArguments,
       "--store-dir",
       join(temporaryRoot, "pnpm-store-TEST"),
       toolchain.typescriptArchiveSpecifier,

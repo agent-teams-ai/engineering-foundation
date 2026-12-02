@@ -498,6 +498,65 @@ snapshots:
   }
 });
 
+void test("producer pnpm install retains closed caller arguments and owns Windows SDK copies", async (t) => {
+  const root = await ownedTemporaryRoot("pnpm-install-transport-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const runtime = await resolveQualificationExecutables("node");
+  const observations = join(root, "arguments.jsonl");
+  const manager = join(root, "pnpm.cjs");
+  await writeFile(
+    manager,
+    [
+      'const { appendFileSync } = require("node:fs");',
+      "const args = process.argv.slice(2);",
+      `appendFileSync(${JSON.stringify(observations)}, JSON.stringify(args) + "\\n");`,
+      'if (args.at(-1) === "--version") process.stdout.write("11.20.0\\n");',
+    ].join("\n"),
+  );
+  const invoke = (args: readonly string[]) =>
+    spawnSync(runtime.node, [resolve(repositoryRoot, "tools/pnpm-command.mts"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: runtime.node,
+        AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: manager,
+      },
+    });
+  const frozen = ["install", "--frozen-lockfile", "--ignore-scripts", "--engine-strict"];
+  const lockOnly = ["install", "--lockfile-only", "--ignore-scripts", "--engine-strict"];
+  for (const args of [frozen, lockOnly]) {
+    const result = invoke(args);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+  const recorded = await readFile(observations, "utf8");
+  assert.deepEqual(
+    recorded
+      .trim()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line)),
+    [
+      ["--pm-on-fail=ignore", "--version"],
+      [
+        "--pm-on-fail=ignore",
+        ...frozen,
+        ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
+      ],
+      ["--pm-on-fail=ignore", "--version"],
+      ["--pm-on-fail=ignore", ...lockOnly],
+    ],
+  );
+  for (const method of ["copy", "hardlink"]) {
+    const rejected = invoke([...frozen, `--package-import-method=${method}`]);
+    assert.ifError(rejected.error);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /closed pinned pnpm operations/u);
+  }
+  assert.equal(await readFile(observations, "utf8"), recorded);
+});
+
 void test("read-only pnpm pack port preserves Bun authority and rejects effects before manager admission", async (t) => {
   const root = await ownedTemporaryRoot("readonly-pack-");
   t.after(() => rm(root, { recursive: true, force: true }));

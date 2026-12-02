@@ -42,7 +42,7 @@ jobs:
       GIT_COMMITTER_NAME: iliya
       GIT_AUTHOR_EMAIL: iliyazelenkog@gmail.com
       GIT_COMMITTER_EMAIL: iliyazelenkog@gmail.com
-      EF70_PRODUCER_BASE: 964366fcf10fafc8e3c15d24b1d24bf6693b8b1f
+      EF70_PRODUCER_BASE: 3da9a57d6ce93af059c4c8e7bb75d9271f895381
       EF70_HOSTED_CWD_READLINK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

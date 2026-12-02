@@ -20,3 +20,7 @@ Pair native pathname failures with bounded callback-realpath and contained descr
 Retain bounded C1 fixture cleanup failure metadata in a separate test artifact while preserving original error identity, aggregate ordering, removal behavior and existing diagnostic records.
 
 Observe one isolated snapshot owner under the admitted Bun host after a Windows Bun CLI failure. Retain bounded callback, execute-port, owner-outcome and owned-path metadata without replaying the workflow or changing its original failure, commands or cleanup.
+
+Retain bounded already-captured output when an installed native public API audit exits unexpectedly, without changing its command, expected status, assertions or cleanup.
+
+Resolve admitted installed payload names through callback realpath while retaining component, exact-name, archive hardlink and byte-verification checks; exercise an ordinary owned LICENSE hardlink in the existing payload case.

@@ -5,9 +5,108 @@ import { foundationCommandFailure } from "../packages/engineering-foundation/dis
 import {
   describeManagedProcessCleanupFailure,
   managedProcessCleanupFailure,
+  windowsControlRetirementFailure,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
 
+function registerAwaitedControlRetirementCases(): void {
+  for (const [confirmation, failureCode, failures, expectedAttempts, expectedFailure] of [
+    ["contained", "EFAULT", 100, 1, true],
+    ["contained", "EBUSY", 100, 4, true],
+    ["contained", "EBUSY", 1, 2, false],
+    ["invalid", "EACCES", 100, 1, true],
+    ["missing", "EACCES", 100, 1, true],
+  ] as const) {
+    void test(`awaited Windows control retirement preserves ${confirmation} outcome after ${String(failures)} ${failureCode} failure(s)`, () => {
+      const source = `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import childProcess from "node:child_process";
+        import { EventEmitter } from "node:events";
+        import { syncBuiltinESMExports } from "node:module";
+        const remove = fs.rmSync, spawn = childProcess.spawn;
+        const removalFailure = Object.assign(new Error("injected retirement failure"), { code: ${JSON.stringify(failureCode)} });
+        let attempts = 0, controlRoot;
+        childProcess.spawn = (_command, _args, options) => {
+          controlRoot = options.cwd;
+          const child = new EventEmitter();
+          child.exitCode = 0;
+          child.signalCode = null;
+          child.pid = 123;
+          child.kill = () => { throw new Error("exited wrapper must not be signaled"); };
+          child.stdin = new EventEmitter();
+          child.stdin.end = (raw) => {
+            const control = JSON.parse(raw);
+            assert.equal(control.hostWorkingDirectory, controlRoot);
+            fs.writeFileSync(control.launchPath, "STARTED");
+            if (${JSON.stringify(confirmation)} !== "missing") {
+              fs.writeFileSync(control.confirmationPath, ${JSON.stringify(confirmation === "contained" ? "CONTAINED" : "INVALID")});
+            }
+          };
+          return child;
+        };
+        fs.rmSync = (path, options) => {
+          assert.equal(path, controlRoot);
+          attempts += 1;
+          if (attempts <= ${String(failures)}) throw removalFailure;
+          return remove(path, options);
+        };
+        syncBuiltinESMExports();
+        try {
+          const { spawnWindowsManagedProcess, waitForWindowsManagedProcessContainment } = await import(
+            "./packages/engineering-foundation/dist/process-execution/windows-managed-process.js"
+          );
+          const child = spawnWindowsManagedProcess({
+            command: process.execPath, args: [], cwd: process.cwd(),
+            launcherEnvironment: { SystemRoot: "C:\\\\Windows" }
+          });
+          let rejected = false, failure;
+          try {
+            await waitForWindowsManagedProcessContainment(child, ${confirmation === "missing" ? "1" : "30_000"});
+          } catch (error) {
+            rejected = true;
+            failure = error;
+          }
+          const rootExists = fs.existsSync(controlRoot);
+          assert.equal(rejected, ${String(expectedFailure)});
+          assert.equal(rootExists, ${String(expectedFailure)});
+          if (rejected && ${JSON.stringify(confirmation)} === "contained") {
+            assert.equal(failure.name, "WindowsControlRetirementError");
+            assert.equal(failure.cause, removalFailure);
+          } else if (rejected) {
+            assert.ok(failure instanceof AggregateError);
+            assert.equal(failure.errors.length, 2);
+            assert.match(String(failure.errors[0]), ${confirmation === "invalid" ? "/invalid containment confirmation/u" : "/exited before it confirmed process containment/u"});
+            assert.equal(failure.errors[1].name, "WindowsControlRetirementError");
+            assert.equal(failure.errors[1].cause, removalFailure);
+            assert.equal(failure.cause, failure.errors[1]);
+          }
+          process.stdout.write(JSON.stringify({ attempts, rejected, rootExists }));
+        } finally {
+          fs.rmSync = remove;
+          childProcess.spawn = spawn;
+          syncBuiltinESMExports();
+          if (controlRoot !== undefined && fs.existsSync(controlRoot)) {
+            remove(controlRoot, { force: true, recursive: true });
+          }
+        }
+      `;
+      const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        timeout: 10_000,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), {
+        attempts: expectedAttempts,
+        rejected: expectedFailure,
+        rootExists: expectedFailure,
+      });
+    });
+  }
+}
+
 export function registerWindowsCleanupDiagnosticCases(): void {
+  registerAwaitedControlRetirementCases();
   // A one-shot EBUSY or EPERM turns red with single-attempt cleanup, including
   // after a delayed wrapper exit. Persistent EBUSY turns red for unbounded
   // retries or a forgotten root. EACCES turns red if a permanent error is retried.
@@ -175,5 +274,50 @@ export function registerWindowsCleanupDiagnosticCases(): void {
       failure.envelope.error.message,
       /^could not clean up its process tree after exit\. \[windows-containment=wrapper-exited-before-confirmation;wrapper-phase=unreported\]/u,
     );
+  });
+
+  void test("distinguishes Windows control retirement codes in the command envelope", () => {
+    for (const code of ["EFAULT", "EBUSY", "ENOTEMPTY"]) {
+      const original = Object.assign(new Error("private control path"), { code });
+      const retirement = windowsControlRetirementFailure(original);
+      assert.equal(retirement.cause, original);
+      const failure = foundationCommandFailure(
+        managedProcessCleanupFailure(
+          { command: "private-command", args: [], cwd: process.cwd() },
+          retirement,
+          [Buffer.from("private output")],
+          true,
+        ),
+      );
+      assert.ok(
+        failure.envelope.error.message.includes(`windows-containment=control-retirement-${code}`),
+      );
+      assert.doesNotMatch(
+        failure.envelope.error.message,
+        /confirmation-read|private control path|private output/u,
+      );
+    }
+  });
+
+  void test("preserves unknown retirement causes without disclosing arbitrary codes", () => {
+    const hostile = Object.defineProperty(new Error("private failure"), "code", {
+      get() {
+        throw new Error("private getter failure");
+      },
+    });
+    for (const original of [
+      undefined,
+      Object.assign(new Error("private"), { code: "SECRET" }),
+      hostile,
+    ]) {
+      const retirement = windowsControlRetirementFailure(original);
+      assert.equal(Object.hasOwn(retirement, "cause"), true);
+      assert.equal(retirement.cause, original);
+      assert.equal(
+        describeManagedProcessCleanupFailure(retirement, [], true),
+        "could not clean up its process tree after exit. [windows-containment=control-retirement-unknown;wrapper-phase=unreported]",
+      );
+      assert.doesNotMatch(retirement.message, /SECRET|private/u);
+    }
   });
 }

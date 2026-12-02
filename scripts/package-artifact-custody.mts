@@ -1,4 +1,4 @@
-import type { BigIntStats } from "node:fs";
+import { realpath as callbackRealpath, type BigIntStats } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -108,7 +108,15 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  const physicalPath = await realpath(path);
+  const physicalPath = await new Promise<string>((_resolve, reject) => {
+    callbackRealpath(path, (error, canonicalPath) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      _resolve(canonicalPath);
+    });
+  });
   const expectedPath = resolve(path);
   if (physicalPath !== expectedPath) {
     const observation = await physicalPathObservation(path, expectedPath, physicalPath, leaf);

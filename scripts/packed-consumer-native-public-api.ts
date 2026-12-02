@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { writeSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -43,6 +44,51 @@ async function validator<T>(root: string, name: string) {
   );
   return new Ajv2020({ strict: true, allErrors: true }).compile<T>(record(schema));
 }
+function failureOutput(value: unknown): { type: string; length?: number; prefix?: string } {
+  return typeof value === "string"
+    ? { type: "string", length: value.length, prefix: value.slice(0, 4096) }
+    : { type: typeof value };
+}
+
+function failureScalar(value: unknown): string | number | boolean | null | undefined {
+  if (typeof value === "string") {
+    return value.slice(0, 80);
+  }
+  return value === null ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+    ? value
+    : undefined;
+}
+
+function retainUnexpectedExitEvidence(
+  result: Record<string, unknown>,
+  expectedExitCode: number,
+): void {
+  try {
+    if (result["code"] === expectedExitCode) {
+      return;
+    }
+    writeSync(
+      2,
+      `${JSON.stringify({
+        schemaVersion: 1,
+        phase: "packed-native-public-api-unexpected-exit",
+        observation: "captured child result; before original assertions",
+        expectedExitCode,
+        code: failureScalar(result["code"]),
+        signal: failureScalar(result["signal"]),
+        timedOut: failureScalar(result["timedOut"]),
+        terminationConfirmed: failureScalar(result["terminationConfirmed"]),
+        stdout: failureOutput(result["stdout"]),
+        stderr: failureOutput(result["stderr"]),
+      })}\n`,
+    );
+  } catch {
+    // Evidence must never replace the original assertion or child failure.
+  }
+}
+
 async function failedJson(
   root: string,
   cli: string,
@@ -53,6 +99,7 @@ async function failedJson(
     runCommand(process.execPath, [cli, ...args], root),
   );
   const result = record(failure);
+  retainUnexpectedExitEvidence(result, exitCode);
   assert.equal(result["code"], exitCode);
   assert.equal(result["signal"], null);
   assert.equal(result["timedOut"], false);

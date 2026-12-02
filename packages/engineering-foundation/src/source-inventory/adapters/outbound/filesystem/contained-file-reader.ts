@@ -66,15 +66,18 @@ interface ContainedFileReadOperations {
 }
 
 function containedRealpath(path: PathLike, options?: EncodingOption): Promise<string>;
-function containedRealpath(path: PathLike, options: BufferEncodingOption): Promise<NonSharedBuffer>;
+function containedRealpath(
+  path: PathLike,
+  options: BufferEncodingOption,
+): Promise<Buffer<ArrayBuffer>>;
 function containedRealpath(
   path: PathLike,
   options?: EncodingOption | BufferEncodingOption,
-): Promise<string | NonSharedBuffer> {
+): Promise<string | Buffer<ArrayBuffer>> {
   return new Promise((_resolve, reject) => {
     const complete = (
       error: NodeJS.ErrnoException | null,
-      resolvedPath: string | NonSharedBuffer,
+      resolvedPath: string | Buffer<ArrayBuffer>,
     ) => {
       if (error) {
         reject(error);

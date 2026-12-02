@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { waitForWindowsCommandLaunch } from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
+import { windowsControlRetirementFailure } from "./windows-managed-process-diagnostics.js";
 
 export {
   describeManagedProcessCleanupFailure,
@@ -99,11 +100,11 @@ function commandEnvironmentWithSystemRoot(
   return { ...environment, SystemRoot: systemRoot };
 }
 
-function removeControlRootBestEffort(root: string): boolean {
+function removeControlRoot(root: string): void {
   for (let retry = 0; retry <= CONTROL_ROOT_REMOVE_RETRIES; retry += 1) {
     try {
       rmSync(root, { force: true, recursive: true });
-      return true;
+      return;
     } catch (error) {
       if (
         retry === CONTROL_ROOT_REMOVE_RETRIES ||
@@ -112,18 +113,35 @@ function removeControlRootBestEffort(root: string): boolean {
         typeof error.code !== "string" ||
         !TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(error.code)
       ) {
-        return false;
+        throw error;
       }
       Atomics.wait(controlRootRetryWait, 0, 0, CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);
     }
   }
-  return false;
+}
+
+function removeControlRootBestEffort(root: string): boolean {
+  try {
+    removeControlRoot(root);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function disposeControl(child: ChildProcess, control: WindowsProcessControl): void {
   if (removeControlRootBestEffort(control.root)) {
     windowsProcessControls.delete(child);
   }
+}
+
+function retireControl(child: ChildProcess, control: WindowsProcessControl): void {
+  try {
+    removeControlRoot(control.root);
+  } catch (error) {
+    throw windowsControlRetirementFailure(error);
+  }
+  windowsProcessControls.delete(child);
 }
 
 function disposeControlAfterWrapperExit(child: ChildProcess, control: WindowsProcessControl): void {
@@ -368,14 +386,14 @@ async function forceAndWaitForWrapperExit(
       }
     } else {
       try {
-        disposeControl(child, control);
+        retireControl(child, control);
       } catch (error) {
         cleanupErrors.push(error);
       }
     }
   } else {
     try {
-      disposeControl(child, control);
+      retireControl(child, control);
     } catch (error) {
       cleanupErrors.push(error);
     }
@@ -467,7 +485,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (await wrapperExitedWithin(child, WRAPPER_EXIT_TIMEOUT_MS)) {
-        disposeControl(child, control);
+        retireControl(child, control);
         return;
       }
       await forceAndWaitForWrapperExit(child, control);
@@ -489,7 +507,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (confirmation === "CONTAINED") {
-        disposeControl(child, control);
+        retireControl(child, control);
         return;
       }
       if (confirmation !== undefined) {
@@ -500,8 +518,12 @@ export async function waitForWindowsManagedProcessContainment(
           "Windows containment confirmation and wrapper cleanup both failed.",
         );
       }
-      disposeControl(child, control);
-      throw new Error("Windows Job Object wrapper exited before it confirmed process containment.");
+      await failAfterForcingWrapperExit(
+        child,
+        control,
+        new Error("Windows Job Object wrapper exited before it confirmed process containment."),
+        "Windows containment confirmation and wrapper cleanup both failed.",
+      );
     }
     const remainingMs = deadline - performance.now();
     if (remainingMs <= 0) {

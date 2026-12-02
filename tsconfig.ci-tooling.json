@@ -250,6 +250,7 @@
     "tests/support/registry-install-failure-evidence.ts",
     "tests/support/quality-closure-failure-evidence.ts",
     "tests/support/windows-ntfs-fixture.ts",
-    "tests/support/c1-owned-child-observer.ts"
+    "tests/support/c1-owned-child-observer.ts",
+    "tools/prepare-policy33-locks.ts"
   ]
 }

@@ -8,16 +8,12 @@
     "moduleResolution": "NodeNext",
     "noEmit": true,
     "paths": {
-      "@agent-teams/ci-input-proof": [
-        "./packages/ci-input-proof/src/index.ts"
-      ]
+      "@agent-teams/ci-input-proof": ["./packages/ci-input-proof/src/index.ts"]
     },
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2024",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "verbatimModuleSyntax": true
   },
   "include": [
@@ -238,6 +234,7 @@
     "tests/local-mode-settlement.test.ts",
     "scripts/effect-fixture-dependencies.ts",
     "scripts/packed-consumer-installation.ts",
+    "scripts/packed-consumer-native-public-api.ts",
     "scripts/packed-effect-diagnostics-qualification.ts",
     "scripts/packed-effect-diagnostics-fixtures.ts",
     "scripts/packed-effect-diagnostics-growth.ts",
@@ -246,6 +243,13 @@
     "scripts/effect-registry-frozen-client.ts",
     "tests/effect-registry-frozen-client.test.ts",
     "scripts/packed-documentation-local-references.ts",
-    "scripts/provision-current-managed-pnpm.ts"
+    "scripts/provision-current-managed-pnpm.ts",
+    "tests/support/git-index-snapshot-lifecycle.ts",
+    "tests/support/git-index-snapshot-bun-observation.ts",
+    "tests/support/git-index-snapshot-bun-evidence.ts",
+    "tests/support/registry-install-failure-evidence.ts",
+    "tests/support/quality-closure-failure-evidence.ts",
+    "tests/support/windows-ntfs-fixture.ts",
+    "tests/support/c1-owned-child-observer.ts"
   ]
 }

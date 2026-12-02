@@ -168,12 +168,31 @@ export async function verifyPackedLocalMode(input: PackedLocalModeInput): Promis
   const installation = Object.freeze({ ...input, consumerRoot });
   const siblingRoot = await createLocalModeConsumer(installation);
   // Bind the archive's physical CLI before attach changes the public package link.
-  const foundationCli = await realpath(
-    join(consumerRoot, "node_modules", "@agent-teams", "engineering-foundation", "dist", "cli.js"),
+  // A hardlinked leaf's native realpath may select its store name instead of its installed issuer.
+  const foundationCli = join(
+    await realpath(
+      join(consumerRoot, "node_modules", "@agent-teams", "engineering-foundation", "dist"),
+    ),
+    "cli.js",
   );
   const installedModules = await realpath(join(consumerRoot, "node_modules"));
   const suffix = relative(installedModules, foundationCli);
-  assert.ok(suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix));
+  const contained = suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix);
+  assert.ok(
+    contained,
+    contained
+      ? undefined
+      : JSON.stringify({
+          phase: "packed-local-mode-cli-containment",
+          foundationCli: foundationCli.slice(0, 512),
+          installedModules: installedModules.slice(0, 512),
+          suffix: suffix.slice(0, 512),
+        }),
+  );
+  assert.ok(
+    (await lstat(foundationCli)).isFile(),
+    "Installed local-mode CLI must be a regular file.",
+  );
   const context = Object.freeze({
     ...installation,
     foundationCli,

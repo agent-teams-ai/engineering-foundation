@@ -2,6 +2,20 @@
   "schemaVersion": 1,
   "required": [
     {
+      "file": "tests/node-test-cli-isolation.test.ts",
+      "names": [
+        "public mandatory CLI isolates unrelated Foundation capabilities"
+      ],
+      "kind": "test"
+    },
+    {
+      "file": "tests/node-test-execution.test.mjs",
+      "names": [
+        "public mandatory CLI boots independently under a real Node test parent"
+      ],
+      "kind": "test"
+    },
+    {
       "file": "tests/node-test-execution.test.mjs",
       "names": [
         "contract rejects empty, ambiguous, broad and malformed authority"

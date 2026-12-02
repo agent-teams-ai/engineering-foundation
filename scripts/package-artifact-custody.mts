@@ -78,11 +78,21 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  if ((await realpath(path)) !== resolve(path)) {
+  // Native Windows realpath may select another name for a hardlinked leaf.
+  // Require physical directory ancestry while retaining the installed leaf.
+  const directoryPath = directory ? path : dirname(path);
+  if ((await realpath(directoryPath)) !== resolve(directoryPath)) {
     fail(`path is not physical: ${path}`);
   }
   if (leaf === undefined) {
     fail("physical path has no leaf");
+  }
+  if (!directory) {
+    const currentLeaf = await lstat(resolve(path), { bigint: true });
+    if (currentLeaf.isSymbolicLink() || !currentLeaf.isFile() || !sameIdentity(leaf, currentLeaf)) {
+      fail(`physical file changed during verification: ${path}`);
+    }
+    return currentLeaf;
   }
   return leaf;
 }

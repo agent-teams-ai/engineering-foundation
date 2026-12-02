@@ -13,10 +13,14 @@ const worker = fileURLToPath(
 );
 const posixTest = process.platform === "win32" ? test.skip : test;
 const residuePrefix = "foundation-transaction.cleanup-residue.";
+const checkpointTimeoutMs = 20_000;
 
 async function crashAt(root, checkpoint) {
-  const child = spawn(process.execPath, [worker, root, checkpoint], {
+  const child = spawn(process.execPath, [worker, root, checkpoint, String(checkpointTimeoutMs)], {
     stdio: ["ignore", "pipe", "pipe"],
+  });
+  const exited = new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
   });
   child.stdout.setEncoding("utf8");
   child.stderr.setEncoding("utf8");
@@ -25,36 +29,44 @@ async function crashAt(root, checkpoint) {
   child.stderr.on("data", (chunk) => {
     stderr += chunk;
   });
-  await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error(`Marker worker timed out at ${checkpoint}: ${stderr}`));
-    }, 20_000);
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-      if (stdout.includes(`CHECKPOINT:${checkpoint}\n`)) {
+  let timeout;
+  try {
+    await new Promise((resolve, reject) => {
+      timeout = setTimeout(() => {
+        reject(new Error(`Marker worker timed out at ${checkpoint}: ${stderr}`));
+      }, checkpointTimeoutMs);
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+        if (stdout.includes(`CHECKPOINT:${checkpoint}\n`)) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
+      child.once("error", (error) => {
         clearTimeout(timeout);
-        resolve();
+        reject(error);
+      });
+      child.once("exit", (code, signal) => {
+        if (!stdout.includes(`CHECKPOINT:${checkpoint}\n`)) {
+          clearTimeout(timeout);
+          reject(
+            new Error(`Marker worker exited early: code=${code} signal=${signal} stderr=${stderr}`),
+          );
+        }
+      });
+    });
+    assert.equal(child.kill("SIGKILL"), true);
+    const exit = await exited;
+    assert.deepEqual(exit, { code: null, signal: "SIGKILL" });
+  } finally {
+    clearTimeout(timeout);
+    if (child.pid !== undefined) {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
       }
-    });
-    child.once("error", (error) => {
-      clearTimeout(timeout);
-      reject(error);
-    });
-    child.once("exit", (code, signal) => {
-      if (!stdout.includes(`CHECKPOINT:${checkpoint}\n`)) {
-        clearTimeout(timeout);
-        reject(
-          new Error(`Marker worker exited early: code=${code} signal=${signal} stderr=${stderr}`),
-        );
-      }
-    });
-  });
-  assert.equal(child.kill("SIGKILL"), true);
-  const exit = await new Promise((resolve) => {
-    child.once("exit", (code, signal) => resolve({ code, signal }));
-  });
-  assert.deepEqual(exit, { code: null, signal: "SIGKILL" });
+      await exited;
+    }
+  }
 }
 
 for (const checkpoint of ["after-marker-synced", "after-marker-retirement-synced"]) {

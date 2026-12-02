@@ -18,12 +18,14 @@ import {
   assertExplicitSourceGitAuthority,
   assertCompatibilityNodeExecutable,
   assertPnpmProfileQualificationRoot,
+  assertPnpmProfileSourceIdentity,
   prepareProfileProjection,
   projectPackageManager,
 } from "../tools/dev.mts";
 import { inspectInstalledDependencies } from "../tools/dependencies-installed-check.mts";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { projectNodeAgentWorkflowPolicy } from "../tools/runtime-policy.mts";
+import { projectNodePnpmWorkspace } from "../tools/profile-projection.ts";
 
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const sourceSha = "a".repeat(40);
@@ -81,6 +83,33 @@ void test("a clean owned Node projection preserves source and manifest digest tr
       "utf8",
     );
     await assertPnpmProfileQualificationRoot(targetRoot, sourceRoot);
+    const workspacePath = "pnpm-workspace.yaml";
+    const sourceWorkspace = await readFile(join(sourceRoot, workspacePath), "utf8");
+    const expectedWorkspace =
+      process.platform === "win32"
+        ? `packageImportMethod: copy\n${sourceWorkspace}`
+        : sourceWorkspace;
+    assert.equal(await readFile(join(targetRoot, workspacePath), "utf8"), expectedWorkspace);
+    await assertPnpmProfileSourceIdentity(targetRoot, sourceRoot);
+    for (const invalid of [
+      // The Windows scalar is mandatory; other hosts must retain source bytes.
+      process.platform === "win32"
+        ? sourceWorkspace
+        : `packageImportMethod: copy\n${sourceWorkspace}`,
+      `packageImportMethod: hardlink\n${sourceWorkspace}`,
+      `${expectedWorkspace}saveExact: false\n`,
+    ]) {
+      await writeFile(join(targetRoot, workspacePath), invalid);
+      for (const qualify of [assertPnpmProfileQualificationRoot, assertPnpmProfileSourceIdentity]) {
+        await assert.rejects(qualify(targetRoot, sourceRoot), /stale: workspace policy/u);
+      }
+    }
+    await writeFile(join(targetRoot, workspacePath), expectedWorkspace);
+    await assertPnpmProfileSourceIdentity(targetRoot, sourceRoot);
+    assert.equal(await readFile(join(sourceRoot, workspacePath), "utf8"), sourceWorkspace);
+    const bunRoot = join(sourceRoot, ".worker-tmp/profiles/bun-profile");
+    await prepareProfileProjection({ profile: "bun", sourceRoot, targetRoot: bunRoot, sourceSha });
+    assert.equal(await readFile(join(bunRoot, workspacePath), "utf8"), sourceWorkspace);
     await writeFile(join(targetRoot, workflowPath), sourceWorkflow);
     await assert.rejects(
       assertPnpmProfileQualificationRoot(targetRoot, sourceRoot),
@@ -95,6 +124,29 @@ void test("a clean owned Node projection preserves source and manifest digest tr
     );
   } finally {
     await rm(parent, { recursive: true, force: true });
+  }
+});
+
+void test("Node workspace import projection preserves source bytes and rejects conflicting policy", () => {
+  for (const newline of ["\n", "\r\n"]) {
+    const source = ["packages:", '  - "packages/*"', "catalog: {}", "overrides: {}", ""].join(
+      newline,
+    );
+    assert.equal(
+      projectNodePnpmWorkspace(source, "win32"),
+      `packageImportMethod: copy${newline}${source}`,
+    );
+    for (const platform of ["linux", "darwin"] as const) {
+      assert.equal(projectNodePnpmWorkspace(source, platform), source);
+    }
+    for (const key of ["packageImportMethod", "package-import-method"]) {
+      for (const value of ["copy", "hardlink"]) {
+        assert.throws(
+          () => projectNodePnpmWorkspace(`${key}: ${value}${newline}${source}`, "win32"),
+          /source-owned import policy to be absent/u,
+        );
+      }
+    }
   }
 });
 
@@ -496,6 +548,65 @@ snapshots:
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+void test("producer pnpm install retains closed caller arguments and owns Windows SDK copies", async (t) => {
+  const root = await ownedTemporaryRoot("pnpm-install-transport-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const runtime = await resolveQualificationExecutables("node");
+  const observations = join(root, "arguments.jsonl");
+  const manager = join(root, "pnpm.cjs");
+  await writeFile(
+    manager,
+    [
+      'const { appendFileSync } = require("node:fs");',
+      "const args = process.argv.slice(2);",
+      `appendFileSync(${JSON.stringify(observations)}, JSON.stringify(args) + "\\n");`,
+      'if (args.at(-1) === "--version") process.stdout.write("11.20.0\\n");',
+    ].join("\n"),
+  );
+  const invoke = (args: readonly string[]) =>
+    spawnSync(runtime.node, [resolve(repositoryRoot, "tools/pnpm-command.mts"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+      env: {
+        ...process.env,
+        AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: runtime.node,
+        AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: manager,
+      },
+    });
+  const frozen = ["install", "--frozen-lockfile", "--ignore-scripts", "--engine-strict"];
+  const lockOnly = ["install", "--lockfile-only", "--ignore-scripts", "--engine-strict"];
+  for (const args of [frozen, lockOnly]) {
+    const result = invoke(args);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+  const recorded = await readFile(observations, "utf8");
+  assert.deepEqual(
+    recorded
+      .trim()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line)),
+    [
+      ["--pm-on-fail=ignore", "--version"],
+      [
+        "--pm-on-fail=ignore",
+        ...frozen,
+        ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
+      ],
+      ["--pm-on-fail=ignore", "--version"],
+      ["--pm-on-fail=ignore", ...lockOnly],
+    ],
+  );
+  for (const method of ["copy", "hardlink"]) {
+    const rejected = invoke([...frozen, `--package-import-method=${method}`]);
+    assert.ifError(rejected.error);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /closed pinned pnpm operations/u);
+  }
+  assert.equal(await readFile(observations, "utf8"), recorded);
 });
 
 void test("read-only pnpm pack port preserves Bun authority and rejects effects before manager admission", async (t) => {

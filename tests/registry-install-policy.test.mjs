@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { basename, isAbsolute, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -34,12 +35,58 @@ function runPnpm(cli, root, args) {
 
 function runBun(cli, root, args) {
   const result = spawnSync(cli, args, { cwd: root, encoding: "utf8" });
+  const failed = result.error !== undefined || result.status !== 0;
+  if (process.platform === "win32" && process.env.RUNNER_TEMP && failed) {
+    try {
+      const directory = join(
+        process.env.RUNNER_TEMP,
+        "test-timing",
+        "windows-test-e",
+        "bun-seed-diagnostic",
+      );
+      mkdirSync(directory, { recursive: true });
+      const stdout = result.stdout ?? "";
+      const stderr = result.stderr ?? "";
+      writeFileSync(
+        join(directory, `first-failure-${process.pid}.json`),
+        JSON.stringify({
+          fixture: basename(root),
+          args: args.filter((arg) =>
+            /^(?:install|--(?:lockfile-only|ignore-scripts|frozen-lockfile|linker=isolated))$/u.test(
+              arg,
+            ),
+          ),
+          status: result.status,
+          signal: result.signal,
+          spawnErrorCode: result.error?.code ?? null,
+          stdout: stdout.slice(0, 16_384),
+          stderr: stderr.slice(0, 16_384),
+          stdoutCharacters: stdout.length,
+          stderrCharacters: stderr.length,
+          stdoutTruncated: stdout.length > 16_384,
+          stderrTruncated: stderr.length > 16_384,
+        }),
+        { encoding: "utf8", flag: "wx" },
+      );
+    } catch {
+      // Diagnostic storage must not replace the original installation failure.
+    }
+  }
   assert.equal(
     result.error,
     undefined,
     `The admitted Bun command could not start: ${result.error?.code}`,
   );
   return result;
+}
+
+function bunInstallDiagnostic(result, phase) {
+  const output = result.stderr.trim() || result.stdout.trim();
+  const failure = output
+    .split(/\r?\n/u)
+    .find((line) => /^(?:error|panic|fatal):/iu.test(line.trim()));
+  // The mandatory reporter keeps the first 48 message characters.
+  return `${failure?.trim() ?? output}\nBun ${phase} failed:\n${result.stdout}\n${result.stderr}`;
 }
 
 function runInstalledGuard(root) {
@@ -355,7 +402,8 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
     "string",
     "Real install fixtures require an admitted physical Bun executable.",
   );
-  const root = await mkdtemp(join(tmpdir(), "foundation-bun-strict-"));
+  const parent = process.platform === "win32" ? await realpath(homedir()) : tmpdir();
+  const root = await mkdtemp(join(parent, "foundation-bun-strict-"));
   try {
     const engineRoot = join(root, "engine");
     await mkdir(join(engineRoot, "packages", "engine-dep"), { recursive: true });
@@ -375,18 +423,45 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         engines: { node: ">=27" },
       }),
     );
+    if (process.platform === "win32") {
+      // Qualify this Bun 1.4.3 lockfile fixture on its manifest's observed NTFS volume.
+      const systemRoot = process.env.SystemRoot;
+      assert.ok(systemRoot && isAbsolute(systemRoot));
+      const query = `
+$ErrorActionPreference = 'Stop'
+$reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false))
+try { $manifestPath = $reader.ReadToEnd() } finally { $reader.Dispose() }
+$volumes = @(Get-Volume -FilePath $manifestPath -ErrorAction Stop)
+if ($volumes.Count -ne 1) { throw 'Expected one fixture volume' }
+$volumes[0].FileSystem
+`;
+      const volume = spawnSync(
+        join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+        ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", query],
+        {
+          input: join(engineRoot, "package.json"),
+          encoding: "utf8",
+          timeout: 30_000,
+          maxBuffer: 16_384,
+          windowsHide: true,
+        },
+      );
+      assert.equal(volume.error, undefined, volume.error?.message);
+      assert.equal(volume.status, 0, volume.stderr);
+      assert.equal(volume.stdout.trim(), "NTFS", "Bun lockfile fixture requires NTFS");
+    }
+    const engineSeed = runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
+    assert.equal(engineSeed.status, 0, bunInstallDiagnostic(engineSeed, "engine lockfile seed"));
+    const engineInstall = runBun(bun, engineRoot, [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--linker=isolated",
+    ]);
     assert.equal(
-      runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]).status,
+      engineInstall.status,
       0,
-    );
-    assert.equal(
-      runBun(bun, engineRoot, [
-        "install",
-        "--frozen-lockfile",
-        "--ignore-scripts",
-        "--linker=isolated",
-      ]).status,
-      0,
+      bunInstallDiagnostic(engineInstall, "engine frozen install"),
     );
     const engineGuard = runInstalledGuard(engineRoot);
     assert.equal(engineGuard.status, 1, engineGuard.stdout + engineGuard.stderr);
@@ -423,10 +498,8 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
           ...(optional ? { peerDependenciesMeta: { "peer-host": { optional: true } } } : {}),
         }),
       );
-      assert.equal(
-        runBun(bun, peerRoot, ["install", "--lockfile-only", "--ignore-scripts"]).status,
-        0,
-      );
+      const peerSeed = runBun(bun, peerRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
+      assert.equal(peerSeed.status, 0, bunInstallDiagnostic(peerSeed, `${name} lockfile seed`));
       const frozen = runBun(bun, peerRoot, [
         "install",
         "--frozen-lockfile",

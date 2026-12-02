@@ -618,6 +618,13 @@ counts stay unchanged. Human message wording is not a parseable API contract.
 This diagnostic repair does not establish the cause of Get Modular's Windows
 failure or prove that failure resolved.
 
+Awaited Windows managed-process cleanup also includes retirement of its owned control
+directory after native containment and wrapper exit. Removal retains the existing
+four-attempt bound and three 50 ms intervals for transient filesystem errors;
+permanent or exhausted failures reject cleanup with the native cause retained.
+The native custody qualification preserves an initiating failure together with a
+separate retirement failure and observes only fixed owned control paths.
+
 Each rule's ID and metadata are declared once in its owning capability. The same
 registry powers diagnostics, generated reference material, and:
 

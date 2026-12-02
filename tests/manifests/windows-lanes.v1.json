@@ -278,6 +278,7 @@
       "tests/document-authoring-receipt-security.test.mjs",
       "tests/document-doctor-environment.test.mjs",
       "tests/node-test-execution.test.mjs",
+      "tests/node-test-cli-isolation.test.ts",
       "tests/root-package-projections.test.mjs",
       "tests/native-package-types.test.ts",
       "tests/unexpected-failure-diagnostics.test.mjs",

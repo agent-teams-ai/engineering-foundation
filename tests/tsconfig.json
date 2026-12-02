@@ -47,6 +47,7 @@
     "quality-gate-readiness-resolver-cases.ts",
     "capability-policy-schema-cases.ts",
     "node-test-evidence-cases.ts",
+    "node-test-cli-isolation.test.ts",
     "support/growth-authority-test-ports.ts",
     "support/growth-authority-candidate-mutations.ts",
     "support/growth-authority-custody-assertions.ts",

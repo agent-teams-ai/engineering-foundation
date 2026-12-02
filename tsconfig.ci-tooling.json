@@ -147,6 +147,8 @@
     "tests/quality-gate-readiness-resolver-cases.ts",
     "tests/capability-policy-schema-cases.ts",
     "tests/node-test-evidence-cases.ts",
+    "tests/node-test-cli-isolation.test.ts",
+    "scripts/mandatory-node-cli-isolation.ts",
     "tests/support/growth-authority-test-ports.ts",
     "tests/support/growth-authority-candidate-mutations.ts",
     "tests/support/growth-authority-custody-assertions.ts",

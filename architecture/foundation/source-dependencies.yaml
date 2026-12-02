@@ -952,7 +952,8 @@ boundaries:
       - packages/engineering-foundation/src/node-test-cli.ts
     allow:
       boundaries:
-        - capability.quality-gate-runner.composition
+        - capability.quality-gate-runner.adapters
+        - foundation.command-host.adapters
         - foundation.local-mode.adapters
         - foundation.local-mode.application
         - foundation.local-mode.composition
@@ -3612,6 +3613,7 @@ boundaries:
     entrypoints:
       - packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/foundation-cli.ts
       - packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/node-process-lifecycle.ts
+      - packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/node-process-inputs.ts
       - packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/command-error.ts
       - packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/node-command-host.ts
   - id: foundation.command-host.composition

@@ -24,6 +24,9 @@ import { createProcessExecution } from "../packages/engineering-foundation/dist/
 import type { ManagedProcessRequest } from "../packages/engineering-foundation/dist/process-execution/api.js";
 import { createWorkflowProcess } from "./support/capability-adapters.mjs";
 import { withoutGitRepositorySelectors } from "../tools/git-environment.ts";
+import { registerGitIndexSnapshotLifecycleCases } from "./support/git-index-snapshot-lifecycle-cases.ts";
+
+registerGitIndexSnapshotLifecycleCases();
 
 interface ProfileObservation {
   readonly operation: string;

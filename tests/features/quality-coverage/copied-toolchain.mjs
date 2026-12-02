@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, realpath } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -16,10 +16,12 @@ async function installedManifest(name, resolveFrom) {
     if (!contained(repositoryRoot, modules)) {
       continue;
     }
-    const candidate = join(modules, name, "package.json");
     let manifest;
     try {
-      manifest = await realpath(candidate);
+      manifest = join(await realpath(join(modules, name)), "package.json");
+      if (!(await lstat(manifest)).isFile()) {
+        throw new Error(`Fixture installed manifest must be a regular file: ${name}`);
+      }
     } catch (error) {
       if (error.code === "ENOENT" || error.code === "ENOTDIR") {
         continue;

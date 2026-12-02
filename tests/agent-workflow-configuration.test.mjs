@@ -21,6 +21,128 @@ import { CapabilityInputError } from "../packages/engineering-foundation/dist/fe
 import { assertSchema as assertFoundationSchema } from "../packages/engineering-foundation/dist/schema-catalog.js";
 import { BunPackageScriptRunner } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/bun/bun-package-script-runner.js";
 import { repositorySourceRoot } from "./support/repository-source.ts";
+import { nodeTestFailureDetail } from "../packages/engineering-foundation/dist/capabilities/quality-gate-runner/adapters/inbound/node-test-execution/failure-diagnostics.js";
+import { managedProcessCleanupFailure } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
+import { foundationCommandFailure } from "../packages/engineering-foundation/dist/features/command-host/adapters/inbound/cli/command-error.js";
+
+// The CLI serializes no native cause; use the reporter's final level for selected fields only.
+function workflowFailureDiagnostic(stdout) {
+  let metadata;
+  try {
+    metadata = JSON.parse(stdout)?.error;
+  } catch {
+    return Object.assign(new Error("CLI error JSON invalid"), { code: "CLI_INVALID_JSON" });
+  }
+  const code =
+    typeof metadata?.code === "string" ? metadata.code.slice(0, 40) || "CLI_ERROR" : "CLI_ERROR";
+  const message =
+    typeof metadata?.message === "string" ? metadata.message : "CLI message unavailable";
+  const marker = "[windows-containment=";
+  const start = message.indexOf(marker);
+  const selected = start < 0 ? message : message.slice(start + marker.length).split("]", 1)[0];
+  return Object.assign(new Error(selected.slice(0, 48)), {
+    code,
+    actual: start < 0 ? message.slice(-40) : selected.slice(48, 88),
+  });
+}
+
+function assertWorkflowSucceeded(result, profile) {
+  const diagnostic = result.status === 0 ? undefined : workflowFailureDiagnostic(result.stdout);
+  try {
+    assert.equal(
+      result.status,
+      0,
+      diagnostic ? `${diagnostic.code} (${profile})` : "workflow exit",
+    );
+  } catch (error) {
+    if (error instanceof assert.AssertionError && diagnostic !== undefined) {
+      error.cause = diagnostic;
+    }
+    throw error;
+  }
+}
+
+test("workflow failure diagnostics survive the mandatory runner without replacing exit assertions", () => {
+  const reported = (stdout) => {
+    let detail;
+    assert.throws(
+      () => assertWorkflowSucceeded({ status: 1, stdout }, "bun"),
+      (error) => {
+        assert.ok(error instanceof assert.AssertionError);
+        assert.equal(error.actual, 1);
+        assert.equal(error.expected, 0);
+        assert.equal(error.operator, "strictEqual");
+        const wrapper = Object.assign(new Error("test failed", { cause: error }), {
+          code: "ERR_TEST_FAILURE",
+        });
+        detail = JSON.parse(nodeTestFailureDetail({ details: { error: wrapper } }));
+        return true;
+      },
+    );
+    return detail.cause;
+  };
+  const cleanupFailure = managedProcessCleanupFailure(
+    {
+      command: "UNSELECTED_COMMAND".repeat(100),
+      args: ["UNSELECTED_ARGUMENT"],
+      cwd: process.cwd(),
+    },
+    new Error("Windows native control directory could not be retired.", {
+      cause: Object.assign(new Error("UNSELECTED_NATIVE_MESSAGE"), { code: "EPERM" }),
+    }),
+    [
+      Buffer.from(
+        "Windows Job Object runner failed [phase=managed-run]: UNSELECTED_WRAPPER_DETAIL",
+      ),
+    ],
+    true,
+  );
+  const { envelope, exitCode } = foundationCommandFailure(cleanupFailure);
+  assert.equal(exitCode, 1);
+  assert.equal(envelope.error.message.length, 1000);
+  const detail = reported(
+    JSON.stringify({
+      ...envelope,
+      unselected: "UNSELECTED_STREAM_METADATA",
+    }),
+  );
+  assert.ok(detail.message.startsWith("PROCESS_FAILED (bun)"));
+  assert.equal(detail.actual, 1);
+  assert.equal(detail.expected, 0);
+  assert.equal(detail.cause.code, "PROCESS_FAILED");
+  assert.equal(
+    detail.cause.message + detail.cause.actual,
+    "control-retirement;control-code=EPERM;wrapper-phase=managed-run",
+  );
+  assert.equal(Object.hasOwn(detail.cause, "cause"), false);
+  assert.doesNotMatch(JSON.stringify(detail), /UNSELECTED_/u);
+  const genericMessage = `${"generic message ".repeat(10)}generic ending`;
+  const generic = reported(
+    JSON.stringify({ error: { code: "GENERIC_ERROR", message: genericMessage } }),
+  );
+  assert.equal(generic.cause.message, genericMessage.slice(0, 48));
+  assert.equal(generic.cause.actual, genericMessage.slice(-40));
+  const invalid = reported("not JSON: UNSELECTED_RAW_OUTPUT");
+  assert.equal(invalid.cause.code, "CLI_INVALID_JSON");
+  assert.equal(invalid.cause.message, "CLI error JSON invalid");
+  for (const value of [null, { error: { code: 7, message: { secret: "UNSELECTED_VALUE" } } }]) {
+    const malformed = reported(JSON.stringify(value));
+    assert.equal(malformed.cause.code, "CLI_ERROR");
+    assert.equal(malformed.cause.message, "CLI message unavailable");
+    assert.doesNotMatch(JSON.stringify(malformed), /UNSELECTED_VALUE/u);
+  }
+  assert.doesNotThrow(() =>
+    assertWorkflowSucceeded(
+      {
+        status: 0,
+        get stdout() {
+          throw new Error("successful output must not be parsed");
+        },
+      },
+      "node",
+    ),
+  );
+});
 
 function configuration() {
   return {
@@ -369,7 +491,7 @@ capabilities:
         ],
         { cwd: root, encoding: "utf8", env: environment },
       );
-      assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
+      assertWorkflowSucceeded(result, profile);
     }
     const records = (await readFile(observation, "utf8"))
       .trim()

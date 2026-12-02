@@ -270,22 +270,12 @@ async function installPackedCiInputProofToolchain(
   const toolchain = await packInstalledTypeScript(temporaryRoot, repositoryRoot, runPnpm);
   const typeSupport = await packInstalledTypeSupport(temporaryRoot, repositoryRoot, runPnpm);
   const installStarted = performance.now();
-  await runPnpm(
-    [
-      "add",
-      "--save-dev",
-      "--save-exact",
-      "--offline",
-      "--store-dir",
-      join(temporaryRoot, "pnpm-store-TEST"),
-      toolchain.platformArchiveSpecifier,
-      typeSupport.undiciTypesArchiveSpecifier,
-    ],
-    consumerRoot,
-  );
+  const storeDir = join(temporaryRoot, "pnpm-store-TEST");
+  const importArguments = process.platform === "win32" ? ["--package-import-method=copy"] : [];
+  // pnpm exec may reinstall dependencies; retain this consumer's install policy.
   await writeFile(
     join(consumerRoot, "pnpm-workspace.yaml"),
-    `overrides:\n  ${JSON.stringify(toolchain.platformPackageName)}: ${JSON.stringify(toolchain.platformArchiveSpecifier)}\n  undici-types: ${JSON.stringify(typeSupport.undiciTypesArchiveSpecifier)}\n`,
+    `storeDir: ${JSON.stringify(storeDir)}\n${process.platform === "win32" ? "packageImportMethod: copy\n" : ""}overrides:\n  ${JSON.stringify(toolchain.platformPackageName)}: ${JSON.stringify(toolchain.platformArchiveSpecifier)}\n  undici-types: ${JSON.stringify(typeSupport.undiciTypesArchiveSpecifier)}\n`,
     "utf8",
   );
   await runPnpm(
@@ -294,8 +284,23 @@ async function installPackedCiInputProofToolchain(
       "--save-dev",
       "--save-exact",
       "--offline",
+      ...importArguments,
       "--store-dir",
-      join(temporaryRoot, "pnpm-store-TEST"),
+      storeDir,
+      toolchain.platformArchiveSpecifier,
+      typeSupport.undiciTypesArchiveSpecifier,
+    ],
+    consumerRoot,
+  );
+  await runPnpm(
+    [
+      "add",
+      "--save-dev",
+      "--save-exact",
+      "--offline",
+      ...importArguments,
+      "--store-dir",
+      storeDir,
       toolchain.typescriptArchiveSpecifier,
       typeSupport.typesNodeArchiveSpecifier,
       artifact.archiveFileSpecifier,

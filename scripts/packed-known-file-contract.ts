@@ -1,9 +1,87 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { QualifiedArchiveRecord } from "./package-artifact-custody.mts";
+import { readBoundedManifest } from "./pack-manifest-policy.ts";
 import { runCommand } from "./pack-test-support.mjs";
+
+function diagnosticText(value: unknown): string | null {
+  return typeof value === "string" ? value.slice(0, 512) : null;
+}
+
+function diagnosticCode(error: unknown): string {
+  const code = error instanceof Error && "code" in error ? error.code : undefined;
+  return typeof code === "string" && /^E[A-Z0-9_]{1,47}$/u.test(code) ? code : "UNAVAILABLE";
+}
+
+async function observeInstalledPath(path: string) {
+  const [metadata, parent, leaf] = await Promise.allSettled([
+    lstat(path, { bigint: true }),
+    realpath(dirname(path)),
+    realpath(path),
+  ]);
+  return {
+    metadata:
+      metadata.status === "fulfilled"
+        ? {
+            file: metadata.value.isFile(),
+            directory: metadata.value.isDirectory(),
+            symlink: metadata.value.isSymbolicLink(),
+            dev: String(metadata.value.dev),
+            ino: String(metadata.value.ino),
+            nlink: String(metadata.value.nlink),
+            size: String(metadata.value.size),
+          }
+        : { error: diagnosticCode(metadata.reason) },
+    parentLeaf:
+      parent.status === "fulfilled"
+        ? diagnosticText(join(parent.value, basename(path)))
+        : { error: diagnosticCode(parent.reason) },
+    nativeLeaf:
+      leaf.status === "fulfilled"
+        ? diagnosticText(leaf.value)
+        : { error: diagnosticCode(leaf.reason) },
+  };
+}
+
+async function reportKnownFileResolution(root: string, expectedVersion: string): Promise<void> {
+  const packageRoot = join(root, "node_modules/@agent-teams/repository-mutation");
+  const files = await Promise.all(
+    ["package.json", "dist/index.d.ts", "dist/index.js"].map(async (path) => ({
+      path,
+      ...(await observeInstalledPath(join(packageRoot, path))),
+    })),
+  );
+  let manifest: Record<string, unknown>;
+  try {
+    const value = await readBoundedManifest(join(packageRoot, "package.json"), "installed package");
+    const exports = value["exports"];
+    const entry =
+      exports !== null && typeof exports === "object" && "." in exports ? exports["."] : undefined;
+    manifest = {
+      name: diagnosticText(value["name"]),
+      version: diagnosticText(value["version"]),
+      type: diagnosticText(value["type"]),
+      types: diagnosticText(
+        entry !== null && typeof entry === "object" && "types" in entry ? entry.types : undefined,
+      ),
+      import: diagnosticText(
+        entry !== null && typeof entry === "object" && "import" in entry ? entry.import : undefined,
+      ),
+    };
+  } catch (error) {
+    manifest = { error: diagnosticCode(error) };
+  }
+  process.stderr.write(
+    `Packed known-file compiler resolution: ${JSON.stringify({
+      expectedVersion: diagnosticText(expectedVersion),
+      package: await observeInstalledPath(packageRoot),
+      manifest,
+      files,
+    })}\n`,
+  );
+}
 
 /** Install the qualified archive as this public API consumer's direct dependency. */
 export async function verifyPackedKnownFileContract(input: {
@@ -30,7 +108,14 @@ export async function verifyPackedKnownFileContract(input: {
     );
     await writeFile(join(root, "pnpm-workspace.yaml"), "packages: []\n");
     await input.runPnpm(
-      ["install", "--offline", "--ignore-scripts", "--strict-peer-dependencies"],
+      [
+        "install",
+        "--offline",
+        "--ignore-scripts",
+        "--strict-peer-dependencies",
+        // The producer's native compiler must retain installed declaration paths too.
+        ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
+      ],
       root,
     );
     const fixture = await readFile(
@@ -95,11 +180,20 @@ console.log(JSON.stringify({ outcome: "passed", rejections, platform: process.pl
     );
     assert.ok(compiler !== null && typeof compiler === "object" && "version" in compiler);
     assert.equal(compiler.version, "7.0.2");
-    await runCommand(
-      process.execPath,
-      [join(compilerRoot, "bin/tsc"), "--project", "tsconfig.json"],
-      root,
-    );
+    try {
+      await runCommand(
+        process.execPath,
+        [join(compilerRoot, "bin/tsc"), "--project", "tsconfig.json"],
+        root,
+      );
+    } catch (error) {
+      try {
+        await reportKnownFileResolution(root, input.artifact.packageVersion);
+      } catch {
+        // Diagnostic failure must not replace the original compiler failure.
+      }
+      throw error;
+    }
     const result: unknown = await runCommand(
       process.execPath,
       ["probe.ts", input.artifact.packageVersion, root],

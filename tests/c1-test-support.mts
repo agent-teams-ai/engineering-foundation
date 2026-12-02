@@ -57,6 +57,41 @@ function fixtureFailureEvidence(error: unknown, trace: readonly Error[]): string
     commands: trace.slice(-4).map((item) => diagnosticText(item.message, 6000)),
   });
 }
+async function rejectFixtureCleanup(
+  directory: string,
+  cleanup: unknown,
+  trace: readonly Error[],
+  previous: { failed: boolean; primary: unknown; phaseFailure: Error | undefined },
+): Promise<never> {
+  const { failed, primary, phaseFailure } = previous;
+  try {
+    await writeFile(`${directory}-cleanup-failure.json`, fixtureFailureEvidence(cleanup, trace));
+  } catch (recordFailure) {
+    throw new AggregateError(
+      [
+        ...(failed ? [primary] : []),
+        cleanup,
+        ...(phaseFailure === undefined ? [] : [phaseFailure]),
+        recordFailure,
+      ],
+      "TEST fixture cleanup and diagnostic retention failed.",
+      { cause: recordFailure },
+    );
+  }
+  if (phaseFailure !== undefined) {
+    throw new AggregateError(
+      [...(failed ? [primary] : []), cleanup, phaseFailure],
+      "TEST fixture cleanup and phase retention failed.",
+      { cause: cleanup },
+    );
+  }
+  if (failed) {
+    throw new AggregateError([primary, cleanup], "TEST fixture and cleanup failed.", {
+      cause: cleanup,
+    });
+  }
+  throw cleanup;
+}
 function observedControls(raw: string): unknown[] {
   const value: unknown = JSON.parse(raw);
   if (
@@ -643,21 +678,13 @@ process.exitCode=failed?1:0;\n`,
   }
   abaPhase?.("cleanup-start");
   try {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, {
+      recursive: true,
+      force: true,
+      ...(process.platform === "win32" ? { maxRetries: 3 } : {}),
+    });
   } catch (cleanup) {
-    if (phaseFailure !== undefined) {
-      throw new AggregateError(
-        [...(failed ? [primary] : []), cleanup, phaseFailure],
-        "TEST fixture cleanup and phase retention failed.",
-        { cause: cleanup },
-      );
-    }
-    if (failed) {
-      throw new AggregateError([primary, cleanup], "TEST fixture and cleanup failed.", {
-        cause: cleanup,
-      });
-    }
-    throw cleanup;
+    await rejectFixtureCleanup(directory, cleanup, trace, { failed, primary, phaseFailure });
   }
   abaPhase?.("cleanup-done");
   if (phaseFailure !== undefined) {

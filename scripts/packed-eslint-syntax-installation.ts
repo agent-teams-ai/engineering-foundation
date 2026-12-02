@@ -14,6 +14,11 @@ import {
 type Manager = "npm" | "pnpm";
 type RunPnpm = (args: readonly string[], cwd: string) => Promise<unknown>;
 
+interface InstallationMode {
+  readonly frozen: boolean;
+  readonly explicitHost: boolean;
+}
+
 export interface PackedEslintInstallationInput {
   readonly artifact: { readonly archiveFileSpecifier: string; readonly packageVersion: string };
   readonly packageManager: string;
@@ -26,16 +31,24 @@ async function install(
   input: PackedEslintInstallationInput,
   root: string,
   manager: Manager,
-  frozen: boolean,
+  mode: InstallationMode,
 ): Promise<void> {
   if (manager === "pnpm") {
     await input.runPnpm(
-      ["install", "--ignore-scripts", frozen ? "--frozen-lockfile" : "--no-frozen-lockfile"],
+      [
+        "install",
+        "--ignore-scripts",
+        mode.frozen ? "--frozen-lockfile" : "--no-frozen-lockfile",
+        // Only the explicit-host consumer executes its installed native compiler.
+        ...(process.platform === "win32" && mode.explicitHost
+          ? ["--package-import-method=copy"]
+          : []),
+      ],
       root,
     );
   } else {
     await runNpmCommand(
-      [frozen ? "ci" : "install", "--ignore-scripts", "--no-audit", "--fund=false"],
+      [mode.frozen ? "ci" : "install", "--ignore-scripts", "--no-audit", "--fund=false"],
       root,
     );
   }
@@ -69,12 +82,12 @@ async function qualifyInstallation(
       // An independent workspace prevents discovery of a containing repository's policy.
       await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - .\n");
     }
-    await install(input, root, manager, false);
+    await install(input, root, manager, { frozen: false, explicitHost });
     const lockPath = join(root, manager === "pnpm" ? "pnpm-lock.yaml" : "package-lock.json");
     const lock = await readFile(lockPath);
     assert.ok(lock.length > 0);
     await verifyInstalledEslintSyntaxArtifacts(root, expected);
-    await install(input, root, manager, true);
+    await install(input, root, manager, { frozen: true, explicitHost });
     assert.deepEqual(
       await readFile(lockPath),
       lock,

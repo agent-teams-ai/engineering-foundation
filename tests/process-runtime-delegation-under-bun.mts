@@ -661,11 +661,12 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     } finally {
       if (primaryFailed || retirementFailed) {
         try {
-          const runObservation = settlement?.settled
-            ? Object.hasOwn(settlement, "error")
-              ? { kind: "rejected", error: boundedFailure(settlement.error) }
-              : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
-            : { kind: settlement === undefined ? "unobserved" : "pending" };
+          const runObservation =
+            settlement?.settled
+              ? Object.hasOwn(settlement, "error")
+                ? { kind: "rejected", error: boundedFailure(settlement.error) }
+                : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
+              : { kind: settlement === undefined ? "unobserved" : "pending" };
           writeSync(
             2,
             `${JSON.stringify({

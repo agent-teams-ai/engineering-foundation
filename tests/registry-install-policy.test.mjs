@@ -375,18 +375,22 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         engines: { node: ">=27" },
       }),
     );
+    const engineSeed = runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
     assert.equal(
-      runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]).status,
+      engineSeed.status,
       0,
+      `Bun engine lockfile seed failed:\n${engineSeed.stdout}\n${engineSeed.stderr}`,
     );
+    const engineInstall = runBun(bun, engineRoot, [
+      "install",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--linker=isolated",
+    ]);
     assert.equal(
-      runBun(bun, engineRoot, [
-        "install",
-        "--frozen-lockfile",
-        "--ignore-scripts",
-        "--linker=isolated",
-      ]).status,
+      engineInstall.status,
       0,
+      `Bun engine frozen install failed:\n${engineInstall.stdout}\n${engineInstall.stderr}`,
     );
     const engineGuard = runInstalledGuard(engineRoot);
     assert.equal(engineGuard.status, 1, engineGuard.stdout + engineGuard.stderr);
@@ -423,9 +427,11 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
           ...(optional ? { peerDependenciesMeta: { "peer-host": { optional: true } } } : {}),
         }),
       );
+      const peerSeed = runBun(bun, peerRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
       assert.equal(
-        runBun(bun, peerRoot, ["install", "--lockfile-only", "--ignore-scripts"]).status,
+        peerSeed.status,
         0,
+        `Bun ${name} lockfile seed failed:\n${peerSeed.stdout}\n${peerSeed.stderr}`,
       );
       const frozen = runBun(bun, peerRoot, [
         "install",

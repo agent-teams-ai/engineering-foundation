@@ -7,11 +7,154 @@ import {
   managedProcessCleanupFailure,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
 
+function flatControlRootFixture(scenario: string): string {
+  return `
+    import assert from "node:assert/strict";
+    import fs from "node:fs";
+    import fsPromises from "node:fs/promises";
+    import childProcess from "node:child_process";
+    import { EventEmitter } from "node:events";
+    import { syncBuiltinESMExports } from "node:module";
+    import { dirname, join } from "node:path";
+    const scenario = ${JSON.stringify(scenario)};
+    const remove = fs.rmdirSync;
+    const discard = fs.rmSync;
+    const discardAsync = fsPromises.rm;
+    const spawn = childProcess.spawn;
+    let controlRoot;
+    let child;
+    let rootRemovals = 0;
+    let memberRemovals = 0;
+    let refuseRemoval = scenario === "noop-root-delete";
+    childProcess.spawn = () => {
+      child = new EventEmitter();
+      child.stdin = new EventEmitter();
+      child.stdin.end = input => { controlRoot = dirname(JSON.parse(input).requestPath); };
+      child.exitCode = 0;
+      child.signalCode = null;
+      child.pid = 123;
+      child.kill = () => true;
+      return child;
+    };
+    fs.rmSync = () => { throw new Error("Unexpected recursive control removal"); };
+    fsPromises.rm = async () => { throw new Error("Unexpected recursive control removal"); };
+    fs.rmdirSync = (path, options) => {
+      assert.equal(options?.recursive, undefined);
+      if (path === controlRoot) {
+        rootRemovals += 1;
+        if (refuseRemoval) return;
+      } else if (path === join(controlRoot, "cancel")) memberRemovals += 1;
+      return remove(path, options);
+    };
+    syncBuiltinESMExports();
+    const { spawnWindowsManagedProcess, waitForWindowsManagedProcessContainment } = await import(
+      "./packages/engineering-foundation/dist/process-execution/windows-managed-process.js"
+    );
+    try {
+      spawnWindowsManagedProcess({
+        command: process.execPath, args: [], cwd: process.cwd(),
+        launcherEnvironment: { SystemRoot: ${JSON.stringify("C:\\Windows")} }
+      });
+      if (scenario === "partial") fs.unlinkSync(join(controlRoot, "request.json"));
+      else for (const name of ["launched", "cancel", "contained.tmp"]) {
+        fs.writeFileSync(join(controlRoot, name), "owned protocol fixture");
+      }
+      fs.writeFileSync(join(controlRoot, "contained"), "CONTAINED");
+      const request = scenario === "root-link" ? fs.readFileSync(join(controlRoot, "request.json")) : null;
+      if (scenario === "unexpected") fs.writeFileSync(join(controlRoot, "unexpected"), "retained stranger");
+      if (scenario === "nonempty-member") {
+        fs.unlinkSync(join(controlRoot, "cancel"));
+        fs.mkdirSync(join(controlRoot, "cancel"));
+        fs.writeFileSync(join(controlRoot, "cancel", "kept"), "retained nested file");
+      }
+      if (scenario === "root-link") {
+        fs.renameSync(controlRoot, controlRoot + ".saved");
+        fs.symlinkSync(controlRoot + ".saved", controlRoot, process.platform === "win32" ? "junction" : "dir");
+      }
+      let failure;
+      try { await waitForWindowsManagedProcessContainment(child); }
+      catch (error) { failure = error; }
+      if (scenario === "members" || scenario === "partial") {
+        assert.equal(failure, undefined);
+        assert.equal(rootRemovals, 1);
+      } else {
+        assert.equal(failure?.message, "Windows native control directory could not be retired.");
+        assert.equal(fs.existsSync(controlRoot), true);
+        if (scenario === "unexpected") {
+          assert.equal(failure.cause.code, "ENOTEMPTY");
+          assert.equal(rootRemovals, 4);
+          assert.equal(fs.readFileSync(join(controlRoot, "unexpected"), "utf8"), "retained stranger");
+          fs.unlinkSync(join(controlRoot, "unexpected"));
+        } else if (scenario === "nonempty-member") {
+          assert.equal(failure.cause.code, "ENOTEMPTY");
+          assert.equal(rootRemovals, 0);
+          assert.equal(memberRemovals, 4);
+          assert.equal(fs.readFileSync(join(controlRoot, "cancel", "kept"), "utf8"), "retained nested file");
+          fs.unlinkSync(join(controlRoot, "cancel", "kept"));
+        } else if (scenario === "root-link") {
+          assert.match(failure.cause.message, /not a physical directory/u);
+          assert.equal(rootRemovals, 0);
+          assert.equal(fs.lstatSync(controlRoot).isSymbolicLink(), true);
+          assert.deepEqual(fs.readFileSync(join(controlRoot + ".saved", "request.json")), request);
+          fs.unlinkSync(controlRoot);
+          fs.renameSync(controlRoot + ".saved", controlRoot);
+        } else {
+          assert.match(failure.cause.message, /remains after removal/u);
+          assert.equal(rootRemovals, 1);
+          refuseRemoval = false;
+        }
+        // A failed retirement must retain ownership for this explicit recovery.
+        fs.writeFileSync(join(controlRoot, "contained"), "CONTAINED");
+        await waitForWindowsManagedProcessContainment(child);
+      }
+      assert.equal(fs.existsSync(controlRoot), false);
+      await assert.rejects(waitForWindowsManagedProcessContainment(child), /not owned/u);
+      process.stdout.write("qualified-flat");
+    } finally {
+      fs.rmdirSync = remove;
+      fs.rmSync = discard;
+      fsPromises.rm = discardAsync;
+      childProcess.spawn = spawn;
+      syncBuiltinESMExports();
+      if (controlRoot) {
+        discard(controlRoot, { force: true, recursive: true });
+        discard(controlRoot + ".saved", { force: true, recursive: true });
+      }
+    }
+  `;
+}
+
+function registerFlatControlRootCases(): void {
+  for (const scenario of [
+    "members",
+    "partial",
+    "unexpected",
+    "nonempty-member",
+    "root-link",
+    "noop-root-delete",
+  ]) {
+    void test(`retires only the flat Windows control inventory: ${scenario}`, () => {
+      const result = spawnSync(
+        process.execPath,
+        ["--input-type=module", "-e", flatControlRootFixture(scenario)],
+        {
+          cwd: process.cwd(),
+          encoding: "utf8",
+          timeout: 10_000,
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, "qualified-flat");
+    });
+  }
+}
+
 function registerAwaitedControlRetirementCases(): void {
   for (const [failureCode, failures, expectedAttempts] of [
     ["EBUSY", 1, 2],
     ["EBUSY", 100, 4],
     ["EACCES", 100, 1],
+    ["EFAULT", 100, 1],
   ] as const) {
     for (const path of ["contained", "forced", "unconfirmed"] as const) {
       void test(`awaits ${path} Windows control retirement after ${String(failures)} ${failureCode} failure(s)`, () => {
@@ -20,12 +163,12 @@ function registerAwaitedControlRetirementCases(): void {
         const source = `
         import assert from "node:assert/strict";
         import fs from "node:fs";
-        import fsPromises from "node:fs/promises";
         import childProcess from "node:child_process";
         import { EventEmitter } from "node:events";
         import { syncBuiltinESMExports } from "node:module";
         import { dirname, join } from "node:path";
-        const remove = fsPromises.rm;
+        const remove = fs.rmdirSync;
+        const discard = fs.rmSync;
         const spawn = childProcess.spawn;
         const nativeFailure = Object.assign(new Error("injected retirement failure"), {
           code: ${JSON.stringify(failureCode)}
@@ -46,7 +189,8 @@ function registerAwaitedControlRetirementCases(): void {
           child.kill = () => { child.exitCode = 0; return true; };
           return child;
         };
-        fsPromises.rm = async (root, options) => {
+        fs.rmdirSync = (root, options) => {
+          if (root !== controlRoot) return remove(root, options);
           assert.equal(root, controlRoot);
           attempts += 1;
           if (attempts <= ${String(failures)}) throw nativeFailure;
@@ -104,17 +248,18 @@ function registerAwaitedControlRetirementCases(): void {
           assert.equal(fs.existsSync(controlRoot), retained);
           if (retained) {
             // Permanent refusal must retain ownership for a later explicit cleanup.
-            fsPromises.rm = remove;
+            fs.rmdirSync = remove;
+            syncBuiltinESMExports();
             fs.writeFileSync(join(controlRoot, "contained"), "CONTAINED");
             await waitForWindowsManagedProcessContainment(child);
             assert.equal(fs.existsSync(controlRoot), false);
           }
           process.stdout.write("qualified");
         } finally {
-          fsPromises.rm = remove;
+          fs.rmdirSync = remove;
           childProcess.spawn = spawn;
           syncBuiltinESMExports();
-          if (controlRoot) await remove(controlRoot, { force: true, recursive: true });
+          if (controlRoot) discard(controlRoot, { force: true, recursive: true });
         }
       `;
         const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
@@ -130,6 +275,7 @@ function registerAwaitedControlRetirementCases(): void {
 }
 
 export function registerWindowsCleanupDiagnosticCases(): void {
+  registerFlatControlRootCases();
   registerAwaitedControlRetirementCases();
   // A one-shot EBUSY or EPERM turns red with single-attempt cleanup, including
   // after a delayed wrapper exit. Persistent EBUSY turns red for unbounded
@@ -140,6 +286,7 @@ export function registerWindowsCleanupDiagnosticCases(): void {
     ["ENOTEMPTY", 1, 2, false],
     ["EBUSY", 100, 4, true],
     ["EACCES", 100, 1, true],
+    ["EFAULT", 100, 1, true],
   ]) {
     for (const path of ["immediate", "deferred"]) {
       void test(`bounds ${path} Windows control-root cleanup after ${String(failures)} ${failureCode} failure(s)`, () => {
@@ -148,12 +295,13 @@ export function registerWindowsCleanupDiagnosticCases(): void {
         import childProcess from "node:child_process";
         import { EventEmitter } from "node:events";
         import { syncBuiltinESMExports } from "node:module";
-        const remove = fs.rmSync;
+        const remove = fs.rmdirSync;
+        const discard = fs.rmSync;
         const spawn = childProcess.spawn;
         let attempts = 0;
         let controlRoot;
         let child;
-        fs.rmSync = (path, options) => {
+        fs.rmdirSync = (path, options) => {
           controlRoot = path;
           attempts += 1;
           if (attempts <= ${String(failures)}) {
@@ -193,11 +341,11 @@ export function registerWindowsCleanupDiagnosticCases(): void {
           child.exitCode = 0;
           child.emit("exit", 0, null);
         }
-        fs.rmSync = remove;
+        fs.rmdirSync = remove;
         childProcess.spawn = spawn;
         syncBuiltinESMExports();
         const rootExists = fs.existsSync(controlRoot);
-        if (rootExists) remove(controlRoot, { force: true, recursive: true });
+        if (rootExists) discard(controlRoot, { force: true, recursive: true });
         process.stdout.write(JSON.stringify({ attempts, rootExists }));
       `;
         const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
@@ -297,6 +445,21 @@ export function registerWindowsCleanupDiagnosticCases(): void {
         "could not clean up its process tree after exit. [windows-containment=control-retirement;wrapper-phase=unreported]",
       );
     }
+  });
+
+  void test("reports EFAULT only as a bounded control-retirement diagnostic", () => {
+    const nativeFailure = Object.assign(new Error("private native failure"), { code: "EFAULT" });
+    const retirement = new Error("Windows native control directory could not be retired.", {
+      cause: nativeFailure,
+    });
+    assert.equal(
+      describeManagedProcessCleanupFailure(retirement, [], true),
+      "could not clean up its process tree after exit. [windows-containment=control-retirement;control-code=EFAULT;wrapper-phase=unreported]",
+    );
+    assert.equal(
+      describeManagedProcessCleanupFailure(nativeFailure, [], true),
+      "could not clean up its process tree after exit. [windows-containment=unknown;wrapper-phase=unreported]",
+    );
   });
 
   void test("bounds hostile cleanup diagnostics and selects the final wrapper phase", () => {

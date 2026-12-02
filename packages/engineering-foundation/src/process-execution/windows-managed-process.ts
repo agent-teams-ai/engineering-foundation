@@ -1,13 +1,18 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import fileSystemPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
-import { join, win32 } from "node:path";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { waitForWindowsCommandLaunch } from "./windows-command-launch.js";
+import {
+  assertWindowsCommandLineFits,
+  commandEnvironmentWithSystemRoot,
+  resolveWindowsPowerShellPath,
+  waitForWindowsCommandLaunch,
+} from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
 
 export {
@@ -33,13 +38,19 @@ const WINDOWS_BOOTSTRAP_PATH = fileURLToPath(
   new URL("../../assets/windows-managed-process/bootstrap.ps1", import.meta.url),
 );
 const PROCESS_HOST_PATH = fileURLToPath(new URL("./windows-process-host.js", import.meta.url));
-const MAX_WINDOWS_COMMAND_LINE_CHARACTERS = 32_766;
 const CONTROL_CONFIRMATION_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_TIMEOUT_MS = 5_000;
 const WRAPPER_EXIT_CONFIRMATION_GRACE_MS = 1_000;
 const CONTROL_POLL_INTERVAL_MS = 10;
 const CONTROL_ROOT_REMOVE_RETRIES = 3;
 const CONTROL_ROOT_REMOVE_RETRY_DELAY_MS = 50;
+const CONTROL_ROOT_MEMBERS = [
+  "request.json",
+  "launched",
+  "cancel",
+  "contained.tmp",
+  "contained",
+] as const;
 const controlRootRetryWait = new Int32Array(new SharedArrayBuffer(4));
 const TRANSIENT_CONTROL_ROOT_REMOVE_CODES = new Set([
   "EBUSY",
@@ -74,31 +85,6 @@ function createControl(): WindowsProcessControl {
   };
 }
 
-function resolveWindowsPowerShellPath(
-  environment: Readonly<NodeJS.ProcessEnv> | undefined,
-): string {
-  const systemRoot = Object.entries(environment ?? {}).find(
-    ([key]) => key.toLowerCase() === "systemroot",
-  )?.[1];
-  if (typeof systemRoot !== "string" || systemRoot.length === 0 || !win32.isAbsolute(systemRoot)) {
-    throw new Error("SystemRoot must be an absolute Windows path.");
-  }
-  return win32.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-}
-
-function commandEnvironmentWithSystemRoot(
-  environment: Readonly<NodeJS.ProcessEnv>,
-  launcherEnvironment: Readonly<NodeJS.ProcessEnv>,
-): Readonly<NodeJS.ProcessEnv> {
-  if (Object.keys(environment).some((key) => key.toLowerCase() === "systemroot")) {
-    return environment;
-  }
-  const systemRoot = Object.entries(launcherEnvironment).find(
-    ([key]) => key.toLowerCase() === "systemroot",
-  )?.[1];
-  return { ...environment, SystemRoot: systemRoot };
-}
-
 function canRetryControlRootRemoval(error: unknown, retry: number): boolean {
   return (
     retry < CONTROL_ROOT_REMOVE_RETRIES &&
@@ -109,10 +95,62 @@ function canRetryControlRootRemoval(error: unknown, retry: number): boolean {
   );
 }
 
+function isMissingControlPath(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+/** The flat protocol inventory retains native errors and rejects unexpected contents. */
+function removeControlRoot(root: string): void {
+  try {
+    const metadata = lstatSync(root);
+    if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
+      throw new Error("Windows native control root is not a physical directory.");
+    }
+  } catch (error) {
+    if (isMissingControlPath(error)) {
+      return;
+    }
+    throw error;
+  }
+  for (const member of CONTROL_ROOT_MEMBERS) {
+    const path = join(root, member);
+    try {
+      const metadata = lstatSync(path);
+      if (metadata.isFile() || metadata.isSymbolicLink()) {
+        unlinkSync(path);
+      } else if (metadata.isDirectory()) {
+        rmdirSync(path);
+      } else {
+        throw new Error("Windows native control member has an unsupported file type.");
+      }
+    } catch (error) {
+      if (!isMissingControlPath(error)) {
+        throw error;
+      }
+    }
+  }
+  try {
+    rmdirSync(root);
+  } catch (error) {
+    if (!isMissingControlPath(error)) {
+      throw error;
+    }
+  }
+  try {
+    lstatSync(root);
+  } catch (error) {
+    if (isMissingControlPath(error)) {
+      return;
+    }
+    throw error;
+  }
+  throw new Error("Windows native control directory remains after removal.");
+}
+
 function removeControlRootBestEffort(root: string): boolean {
   for (let retry = 0; retry <= CONTROL_ROOT_REMOVE_RETRIES; retry += 1) {
     try {
-      rmSync(root, { force: true, recursive: true });
+      removeControlRoot(root);
       return true;
     } catch (error) {
       if (!canRetryControlRootRemoval(error, retry)) {
@@ -134,7 +172,7 @@ function disposeControl(child: ChildProcess, control: WindowsProcessControl): vo
 async function retireControl(child: ChildProcess, control: WindowsProcessControl): Promise<void> {
   for (let retry = 0; ; retry += 1) {
     try {
-      await fileSystemPromises.rm(control.root, { force: true, recursive: true });
+      removeControlRoot(control.root);
     } catch (error) {
       if (!canRetryControlRootRemoval(error, retry)) {
         throw new Error("Windows native control directory could not be retired.", { cause: error });
@@ -155,39 +193,6 @@ function disposeControlAfterWrapperExit(child: ChildProcess, control: WindowsPro
   if (child.exitCode !== null || child.signalCode !== null) {
     child.removeListener("exit", disposeAfterExit);
     disposeAfterExit();
-  }
-}
-
-function quoteWindowsArgument(value: string): string {
-  if (value.length > 0 && !/[ \t"]/u.test(value)) {
-    return value;
-  }
-  let output = '"';
-  let slashes = 0;
-  for (const character of value) {
-    if (character === "\\") {
-      slashes += 1;
-      continue;
-    }
-    if (character === '"') {
-      output += "\\".repeat(slashes * 2 + 1) + character;
-      slashes = 0;
-      continue;
-    }
-    output += "\\".repeat(slashes) + character;
-    slashes = 0;
-  }
-  return output + "\\".repeat(slashes * 2) + '"';
-}
-
-function assertWindowsCommandLineFits(executable: string, args: readonly string[]): void {
-  const commandLine = [executable, ...args]
-    .map((argument) => quoteWindowsArgument(argument))
-    .join(" ");
-  if (commandLine.length > MAX_WINDOWS_COMMAND_LINE_CHARACTERS) {
-    throw new Error(
-      `The managed Windows process bootstrap command line exceeds ${MAX_WINDOWS_COMMAND_LINE_CHARACTERS} characters.`,
-    );
   }
 }
 

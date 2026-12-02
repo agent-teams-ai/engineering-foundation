@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2024",
+    "types": [
+      "node"
+    ],
+    "verbatimModuleSyntax": true
+  },
+  "include": [
+    "tools/historical-pnpm-artifact-claims.ts",
+    "tools/verify-historical-pnpm-artifacts.ts",
+    "tools/verify-historical-pnpm-artifacts.test.ts"
+  ]
+}

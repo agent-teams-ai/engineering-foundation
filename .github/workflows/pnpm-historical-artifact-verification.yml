@@ -1,0 +1,60 @@
+name: Historical pnpm artifact verification
+
+on:
+  push:
+    branches:
+      - prep/pnpm-historical-artifacts-20261202
+
+permissions:
+  contents: read
+
+concurrency:
+  group: historical-pnpm-artifacts-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.3"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.12.1"
+      - name: Bind the original source and create isolated tooling
+        id: prepare
+        run: node tools/verify-historical-pnpm-artifacts.ts prepare
+      - name: Install only isolated compiler tooling
+        env:
+          HISTORICAL_PNPM_TOOL_ROOT: ${{ steps.prepare.outputs.tool-root }}
+        run: |
+          bun install --cwd "$HISTORICAL_PNPM_TOOL_ROOT" --ignore-scripts --linker=isolated
+          node tools/verify-historical-pnpm-artifacts.ts tooling
+      - name: Check the dedicated strict TypeScript project
+        env:
+          HISTORICAL_PNPM_TOOL_ROOT: ${{ steps.prepare.outputs.tool-root }}
+        run: |
+          node "$HISTORICAL_PNPM_TOOL_ROOT/node_modules/typescript/bin/tsc" --project tsconfig.pnpm-artifact-verification.json --typeRoots "$HISTORICAL_PNPM_TOOL_ROOT/node_modules/@types"
+      - name: Check exact subject and source refusal contracts
+        run: node --test tools/verify-historical-pnpm-artifacts.test.ts
+      - name: Check workflow security through its existing owner
+        run: node scripts/security-toolchain.mjs
+      - name: Authenticate retained archives without invoking pnpm
+        env:
+          HISTORICAL_PNPM_TOOL_ROOT: ${{ steps.prepare.outputs.tool-root }}
+        run: node tools/verify-historical-pnpm-artifacts.ts verify
+      - name: Retain raw inputs, verified archives and explicit receipts
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: historical-pnpm-artifacts-${{ github.sha }}
+          path: ${{ steps.prepare.outputs.artifact-root }}
+          if-no-files-found: error
+          retention-days: 3

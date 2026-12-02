@@ -804,6 +804,7 @@ jobs:
             ${{ runner.temp }}/test-timing/windows-test-e
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
+            ${{ runner.temp }}/registry-install-policy-*-failure.json
           if-no-files-found: warn
           retention-days: 14
 

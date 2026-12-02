@@ -10,3 +10,9 @@ Retain bounded post-failure path observations for the installed audit request/re
 Preserve bounded changed-workflow CLI failure output in a dedicated test artifact before fixture cleanup, retaining the original exit-status assertion.
 
 Expose the native realpath mismatch and already-read leaf metadata in bounded artifact custody failure diagnostics, preserving strict artifact checks and default consumer installation.
+
+Preserve bounded primary-error, managed-settlement and retirement observations when the Bun Windows custody qualification fails, without changing cleanup or failure precedence.
+
+Use full-width descriptor identities in the stable generated-output test control and retain bounded Bun install failure output before registry fixture cleanup, without changing admission or install behavior.
+
+Pair native pathname failures with bounded callback-realpath and contained descriptor metadata observations, retaining the original refusal without reading file content or inspecting external cache aliases.

@@ -29,6 +29,8 @@ export async function withGitIndexSnapshot<T>(
     throw new Error("Changed scope requires a regular repository index.");
   }
   const owned = await mkdtemp(join(tmpdir(), "foundation-changed-index-"));
+  const admitted = new Set<ReturnType<ExecuteWorkflowProcess>>();
+  let acceptingReads = true;
   try {
     const snapshot = join(owned, "index");
     if (metadata !== null) {
@@ -38,17 +40,28 @@ export async function withGitIndexSnapshot<T>(
       await utimes(snapshot, metadata.atime, Math.floor(metadata.mtimeMs) / 1_000);
     }
     const read: ExecuteWorkflowProcess = (command, args, options) => {
+      if (!acceptingReads) {
+        return Promise.reject(new Error("Git index snapshot is closed to new reads."));
+      }
       const environment = { ...options.environment };
       // Append forced names last even when callers supplied both Windows casings.
       delete environment.GIT_OPTIONAL_LOCKS;
       delete environment.GIT_INDEX_FILE;
-      return execute(command, args, {
+      const execution = execute(command, args, {
         ...options,
         environment: { ...environment, GIT_OPTIONAL_LOCKS: "0", GIT_INDEX_FILE: snapshot },
       });
+      admitted.add(execution);
+      void execution.then(
+        () => admitted.delete(execution),
+        () => admitted.delete(execution),
+      );
+      return execution;
     };
     return await operation(read);
   } finally {
+    acceptingReads = false;
+    await Promise.allSettled(admitted);
     await rm(owned, { recursive: true });
   }
 }

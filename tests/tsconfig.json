@@ -109,6 +109,7 @@
     "command-results.test.ts",
     "support/command-host-fixture.ts",
     "local-mode-settlement.test.ts",
-    "effect-registry-frozen-client.test.ts"
+    "effect-registry-frozen-client.test.ts",
+    "support/git-index-snapshot-lifecycle.ts"
   ]
 }

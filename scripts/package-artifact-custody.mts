@@ -2,6 +2,7 @@ import type { BigIntStats } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
+import { observePackagePath } from "./package-path-observation.ts";
 
 import {
   inspectCompressedTarArchive,
@@ -56,12 +57,12 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
-function physicalPathObservation(
+async function physicalPathObservation(
   requested: string,
   expected: string,
   physical: string,
   leaf: BigIntStats | undefined,
-): string {
+): Promise<string> {
   try {
     return JSON.stringify({
       requested: requested.slice(0, 512),
@@ -78,6 +79,7 @@ function physicalPathObservation(
               nlink: leaf.nlink.toString(),
               size: leaf.size.toString(),
             },
+      portable: await observePackagePath(expected, leaf),
     });
   } catch {
     return '{"observationError":"formatting-unavailable"}';
@@ -109,7 +111,7 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
   const physicalPath = await realpath(path);
   const expectedPath = resolve(path);
   if (physicalPath !== expectedPath) {
-    const observation = physicalPathObservation(path, expectedPath, physicalPath, leaf);
+    const observation = await physicalPathObservation(path, expectedPath, physicalPath, leaf);
     fail(`path is not physical: ${path}; observation=${observation}`);
   }
   if (leaf === undefined) {

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -34,6 +35,35 @@ function runPnpm(cli, root, args) {
 
 function runBun(cli, root, args) {
   const result = spawnSync(cli, args, { cwd: root, encoding: "utf8" });
+  if (result.error !== undefined || result.status !== 0) {
+    try {
+      const phase = args.includes("--frozen-lockfile") ? "frozen" : "lockfile";
+      const stdout = typeof result.stdout === "string" ? result.stdout : "";
+      const stderr = typeof result.stderr === "string" ? result.stderr : "";
+      const evidence = {
+        schemaVersion: 1,
+        fixture: basename(root),
+        phase,
+        status: result.status,
+        signal: result.signal,
+        spawnErrorCode: result.error?.code?.slice(0, 80),
+        stdoutLength: stdout.length,
+        stderrLength: stderr.length,
+        stdout: stdout.slice(0, 4096),
+        stderr: stderr.slice(0, 4096),
+      };
+      writeFileSync(
+        join(
+          tmpdir(),
+          `registry-install-policy-${basename(dirname(root))}-${basename(root)}-${phase}-failure.json`,
+        ),
+        `${JSON.stringify(evidence)}\n`,
+        { encoding: "utf8", flag: "wx", mode: 0o600 },
+      );
+    } catch {
+      // Failure evidence must not replace the original command assertion.
+    }
+  }
   assert.equal(
     result.error,
     undefined,

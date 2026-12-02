@@ -6,3 +6,5 @@
 Drain already-started asset and native gate mapping reads before returning the first input failure. Preserve existing error precedence, parallel execution and mapping order so rejected batches finish before callers clean up their resources.
 
 Release Feature Module Standard with the updated exact Foundation development dependency in its canonical packed manifest.
+
+Keep private Git index snapshots alive until admitted read processes settle, and refuse new reads once their owner starts cleanup. Preserve callback results and errors, including the existing precedence of removal failures.

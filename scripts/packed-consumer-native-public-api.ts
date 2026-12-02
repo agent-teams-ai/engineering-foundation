@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { captureFailure, runCommand } from "./pack-test-support.mjs";
+import { observePackagePath } from "./package-path-observation.ts";
 import type { PublicApiAuditReport } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api-audit-report.js";
 import type { PublicApiAuditRequest } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/contract/public-api-audit.js";
 import type { PublicApiSnapshot } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api.js";
@@ -96,6 +97,7 @@ async function postFailureSchemaObservation(cli: string): Promise<string> {
                 relativePath !== ".." &&
                 !relativePath.startsWith(`..${sep}`) &&
                 !isAbsolute(relativePath),
+              portable: await observePackagePath(candidate),
             };
           } catch (error) {
             return { schemaId, requestedPath, candidate, error: String(error) };

@@ -533,6 +533,79 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
   let primaryPhase: string | undefined;
   let primaryError: unknown;
   let observations: readonly Observation[] = [];
+
+  async function retireWindowsFixture(): Promise<void> {
+    let settlement: Settlement | undefined;
+    let retirementFailed = false;
+    let retirementError: unknown;
+    try {
+      phase = "final-settlement";
+      if (!controller.signal.aborted) {
+        controller.abort(new Error("finish-owned-Windows-fixture"));
+      }
+      settlement = await settleWithin(run, 35_000);
+      const owned = [
+        custody?.wrapper,
+        identity?.host,
+        identity?.parent,
+        identity?.descendant,
+      ].filter((pid): pid is number => pid !== undefined);
+      phase = "final-pid-observation";
+      const remaining = await Promise.all(owned.map(observeOwnedPid));
+      observations = remaining;
+      assert.ok(
+        settlement.settled && remaining.every((value) => value.signalProbe === "missing"),
+        JSON.stringify({
+          phase: "Windows-fixture-retirement",
+          settled: settlement.settled,
+          observations: remaining,
+          requirement: "ESRCH; EPERM is unproven",
+        }),
+      );
+      if (custody !== undefined) {
+        phase = "final-control-retirement";
+        await assert.rejects(
+          lstat(custody.control),
+          { code: "ENOENT" },
+          "Host must retire its native control directory",
+        );
+      }
+    } catch (error) {
+      retirementFailed = true;
+      retirementError = error;
+      throw error;
+    } finally {
+      if (primaryFailed || retirementFailed) {
+        try {
+          const runObservation = settlement?.settled
+            ? Object.hasOwn(settlement, "error")
+              ? { kind: "rejected", error: boundedFailure(settlement.error) }
+              : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
+            : { kind: settlement === undefined ? "unobserved" : "pending" };
+          writeSync(
+            2,
+            `${JSON.stringify({
+              phase: "Windows-cleanup-failure",
+              mode,
+              primaryFailed,
+              primaryPhase,
+              primaryError: primaryFailed ? boundedFailure(primaryError) : undefined,
+              retirementFailed,
+              retirementPhase: phase,
+              retirementError: retirementFailed ? boundedFailure(retirementError) : undefined,
+              settlement: runObservation,
+              priorPidObservations: observations
+                .slice(0, 4)
+                .map(({ pid, signalProbe }) => ({ pid, signalProbe })),
+            })}\n`,
+          );
+        } catch {
+          // Diagnostic formatting or output must never replace the escaping failure.
+        }
+      }
+    }
+  }
+
   try {
     await Promise.all([
       waitForFixtureMarker(markers.identity, run, readinessMs),
@@ -622,75 +695,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     primaryError = error;
     throw error;
   } finally {
-    let settlement: Settlement | undefined;
-    let retirementFailed = false;
-    let retirementError: unknown;
-    try {
-      phase = "final-settlement";
-      if (!controller.signal.aborted) {
-        controller.abort(new Error("finish-owned-Windows-fixture"));
-      }
-      settlement = await settleWithin(run, 35_000);
-      const owned = [
-        custody?.wrapper,
-        identity?.host,
-        identity?.parent,
-        identity?.descendant,
-      ].filter((pid): pid is number => pid !== undefined);
-      phase = "final-pid-observation";
-      const remaining = await Promise.all(owned.map(observeOwnedPid));
-      observations = remaining;
-      assert.ok(
-        settlement.settled && remaining.every((value) => value.signalProbe === "missing"),
-        JSON.stringify({
-          phase: "Windows-fixture-retirement",
-          settled: settlement.settled,
-          observations: remaining,
-          requirement: "ESRCH; EPERM is unproven",
-        }),
-      );
-      if (custody !== undefined) {
-        phase = "final-control-retirement";
-        await assert.rejects(
-          lstat(custody.control),
-          { code: "ENOENT" },
-          "Host must retire its native control directory",
-        );
-      }
-    } catch (error) {
-      retirementFailed = true;
-      retirementError = error;
-      throw error;
-    } finally {
-      if (primaryFailed || retirementFailed) {
-        try {
-          const runObservation = settlement?.settled
-            ? Object.hasOwn(settlement, "error")
-              ? { kind: "rejected", error: boundedFailure(settlement.error) }
-              : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
-            : { kind: settlement === undefined ? "unobserved" : "pending" };
-          writeSync(
-            2,
-            `${JSON.stringify({
-              phase: "Windows-cleanup-failure",
-              mode,
-              primaryFailed,
-              primaryPhase,
-              primaryError: primaryFailed ? boundedFailure(primaryError) : undefined,
-              retirementFailed,
-              retirementPhase: phase,
-              retirementError: retirementFailed ? boundedFailure(retirementError) : undefined,
-              settlement: runObservation,
-              priorPidObservations: observations
-                .slice(0, 4)
-                .map(({ pid, signalProbe }) => ({ pid, signalProbe })),
-            })}\n`,
-          );
-        } catch {
-          // Diagnostic formatting or output must never replace the escaping failure.
-        }
-      }
-    }
+    await retireWindowsFixture();
   }
 }
 

@@ -62,6 +62,7 @@ export function registerGitIndexSnapshotLifecycleCases(): void {
       let ownerSettled = false;
       void owner.then(() => {
         ownerSettled = true;
+        return;
       });
       let pendingBeforeRelease = false;
       let indexBeforeRelease = false;

@@ -1,6 +1,6 @@
 import { constants, realpath as callbackRealpath, type BigIntStats } from "node:fs";
 import { lstat, open, type FileHandle } from "node:fs/promises";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, resolve as resolvePath } from "node:path";
 
 const MAX_COMPONENTS = 64;
 const bounded = (value: string, limit = 512): string => value.slice(0, limit);
@@ -70,12 +70,12 @@ function components(path: string): readonly string[] | undefined {
 }
 
 function portableRealpath(path: string): Promise<string> {
-  return new Promise((fulfilled, rejected) => {
+  return new Promise((resolve, reject) => {
     callbackRealpath(path, (error, physical) => {
       if (error === null) {
-        fulfilled(physical);
+        resolve(physical);
       } else {
-        rejected(error);
+        reject(error);
       }
     });
   });
@@ -92,7 +92,7 @@ export async function observePackagePath(
   let handle: FileHandle | undefined;
   try {
     observation["expectedPath"] = bounded(expectedPath);
-    if (!isAbsolute(expectedPath) || resolve(expectedPath) !== expectedPath) {
+    if (!isAbsolute(expectedPath) || resolvePath(expectedPath) !== expectedPath) {
       observation["skipped"] = "expected-path-is-not-absolute-and-resolved";
       return observation;
     }
@@ -109,7 +109,7 @@ export async function observePackagePath(
       observation["skipped"] = "portable-path-differs";
       return observation;
     }
-    for (const path of paths.slice(1).reverse()) {
+    for (const path of paths.slice(1).toReversed()) {
       const metadata = await lstat(path, { bigint: true });
       if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
         observation["skipped"] = "ancestor-is-not-a-physical-directory";

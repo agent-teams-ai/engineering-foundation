@@ -1,12 +1,157 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { foundationCommandFailure } from "../packages/engineering-foundation/dist/features/command-host/adapters/inbound/cli/command-error.js";
+import { removeWindowsControlRoot } from "../packages/engineering-foundation/dist/process-execution/windows-control-retirement.js";
 import {
   describeManagedProcessCleanupFailure,
   managedProcessCleanupFailure,
   windowsControlRetirementFailure,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
+
+const controlFiles = ["request.json", "cancel", "launched", "contained", "contained.tmp"];
+
+function withControlFixture(run: (root: string, parent: string) => void): void {
+  const parent = mkdtempSync(join(tmpdir(), "windows-control-retirement-"));
+  try {
+    run(join(parent, "control"), parent);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+}
+
+function createControlFiles(root: string, names: readonly string[] = controlFiles): void {
+  mkdirSync(root);
+  for (const name of names) {
+    writeFileSync(join(root, name), "owned control fixture");
+  }
+}
+
+function registerFiniteControlRetirementCases(): void {
+  for (const state of ["complete", "empty", "partial", "missing"]) {
+    void test(`finite Windows control retirement removes ${state} owned controls`, () => {
+      withControlFixture((root) => {
+        if (state !== "missing") {
+          createControlFiles(
+            root,
+            state === "complete" ? controlFiles : state === "partial" ? ["contained.tmp"] : [],
+          );
+        }
+        removeWindowsControlRoot(root);
+        assert.equal(existsSync(root), false);
+      });
+    });
+  }
+  for (const kind of ["file", "directory"]) {
+    void test(`finite Windows control retirement retains an unexpected ${kind}`, () => {
+      withControlFixture((root) => {
+        createControlFiles(root);
+        const unexpected = join(root, "unrelated");
+        if (kind === "directory") {
+          mkdirSync(unexpected);
+        }
+        const sentinel = kind === "directory" ? join(unexpected, "sentinel") : unexpected;
+        writeFileSync(sentinel, "unrelated owned fixture");
+        assert.throws(() => removeWindowsControlRoot(root), { code: "ENOTEMPTY" });
+        assert.equal(readFileSync(sentinel, "utf8"), "unrelated owned fixture");
+        assert.equal(existsSync(root), true);
+      });
+    });
+  }
+  void test("finite Windows control retirement refuses a file root", () => {
+    withControlFixture((root) => {
+      writeFileSync(root, "unrelated root fixture");
+      assert.throws(() => removeWindowsControlRoot(root), /physical directory/u);
+      assert.equal(readFileSync(root, "utf8"), "unrelated root fixture");
+    });
+  });
+  void test("finite Windows control retirement refuses a symlink root", () => {
+    withControlFixture((root, parent) => {
+      const target = join(parent, "owned-target");
+      createControlFiles(target);
+      symlinkSync(target, root, process.platform === "win32" ? "junction" : "dir");
+      assert.throws(() => removeWindowsControlRoot(root), /physical directory/u);
+      for (const name of controlFiles) {
+        assert.equal(readFileSync(join(target, name), "utf8"), "owned control fixture");
+      }
+    });
+  });
+}
+
+function registerControlUnlinkFailureCases(): void {
+  for (const [leaf, failureCode, failures, expectedAttempts, expectedFailure] of [
+    ["request.json", "EBUSY", 1, 2, false],
+    ["contained.tmp", "EBUSY", 100, 4, true],
+    ["launched", "EACCES", 100, 1, true],
+    ["cancel", "EFAULT", 100, 1, true],
+  ] as const) {
+    void test(`finite Windows control retirement preserves unlink ${failureCode} after ${String(failures)} failure(s) at ${leaf}`, () => {
+      const source = `
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        import { syncBuiltinESMExports } from "node:module";
+        import { tmpdir } from "node:os";
+        import { join } from "node:path";
+        const root = fs.mkdtempSync(join(tmpdir(), "windows-control-unlink-"));
+        const unlink = fs.unlinkSync;
+        const failure = Object.assign(new Error("injected unlink failure"), { code: ${JSON.stringify(failureCode)} });
+        let attempts = 0, rejected = false;
+        try {
+          for (const name of ${JSON.stringify(controlFiles)}) {
+            fs.writeFileSync(join(root, name), "owned control fixture");
+          }
+          const failingPath = join(root, ${JSON.stringify(leaf)});
+          fs.unlinkSync = (path) => {
+            if (path === failingPath) {
+              attempts += 1;
+              if (attempts <= ${String(failures)}) throw failure;
+            }
+            return unlink(path);
+          };
+          syncBuiltinESMExports();
+          const { removeWindowsControlRoot } = await import(
+            "./packages/engineering-foundation/dist/process-execution/windows-control-retirement.js"
+          );
+          try {
+            removeWindowsControlRoot(root);
+          } catch (error) {
+            rejected = true;
+            assert.equal(error, failure);
+          }
+          assert.equal(rejected, ${String(expectedFailure)});
+          assert.equal(fs.existsSync(root), ${String(expectedFailure)});
+          if (rejected) assert.equal(fs.existsSync(failingPath), true);
+          process.stdout.write(JSON.stringify({ attempts, rejected }));
+        } finally {
+          fs.unlinkSync = unlink;
+          syncBuiltinESMExports();
+          fs.rmSync(root, { recursive: true, force: true });
+        }
+      `;
+      const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        timeout: 10_000,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), {
+        attempts: expectedAttempts,
+        rejected: expectedFailure,
+      });
+    });
+  }
+}
 
 function registerAwaitedControlRetirementCases(): void {
   for (const [confirmation, failureCode, failures, expectedAttempts, expectedFailure] of [
@@ -23,7 +168,7 @@ function registerAwaitedControlRetirementCases(): void {
         import childProcess from "node:child_process";
         import { EventEmitter } from "node:events";
         import { syncBuiltinESMExports } from "node:module";
-        const remove = fs.rmSync, spawn = childProcess.spawn;
+        const remove = fs.rmSync, removeDirectory = fs.rmdirSync, spawn = childProcess.spawn;
         const removalFailure = Object.assign(new Error("injected retirement failure"), { code: ${JSON.stringify(failureCode)} });
         let attempts = 0, controlRoot;
         childProcess.spawn = (_command, _args, options) => {
@@ -44,11 +189,11 @@ function registerAwaitedControlRetirementCases(): void {
           };
           return child;
         };
-        fs.rmSync = (path, options) => {
+        fs.rmdirSync = (path, options) => {
           assert.equal(path, controlRoot);
           attempts += 1;
           if (attempts <= ${String(failures)}) throw removalFailure;
-          return remove(path, options);
+          return removeDirectory(path, options);
         };
         syncBuiltinESMExports();
         try {
@@ -82,7 +227,7 @@ function registerAwaitedControlRetirementCases(): void {
           }
           process.stdout.write(JSON.stringify({ attempts, rejected, rootExists }));
         } finally {
-          fs.rmSync = remove;
+          fs.rmdirSync = removeDirectory;
           childProcess.spawn = spawn;
           syncBuiltinESMExports();
           if (controlRoot !== undefined && fs.existsSync(controlRoot)) {
@@ -107,6 +252,8 @@ function registerAwaitedControlRetirementCases(): void {
 
 export function registerWindowsCleanupDiagnosticCases(): void {
   registerAwaitedControlRetirementCases();
+  registerFiniteControlRetirementCases();
+  registerControlUnlinkFailureCases();
   // A one-shot EBUSY or EPERM turns red with single-attempt cleanup, including
   // after a delayed wrapper exit. Persistent EBUSY turns red for unbounded
   // retries or a forgotten root. EACCES turns red if a permanent error is retried.
@@ -125,17 +272,18 @@ export function registerWindowsCleanupDiagnosticCases(): void {
         import { EventEmitter } from "node:events";
         import { syncBuiltinESMExports } from "node:module";
         const remove = fs.rmSync;
+        const removeDirectory = fs.rmdirSync;
         const spawn = childProcess.spawn;
         let attempts = 0;
         let controlRoot;
         let child;
-        fs.rmSync = (path, options) => {
+        fs.rmdirSync = (path, options) => {
           controlRoot = path;
           attempts += 1;
           if (attempts <= ${String(failures)}) {
             throw Object.assign(new Error("injected cleanup failure"), { code: ${JSON.stringify(failureCode)} });
           }
-          return remove(path, options);
+          return removeDirectory(path, options);
         };
         if (${JSON.stringify(path)} === "deferred") {
           childProcess.spawn = () => {
@@ -169,7 +317,7 @@ export function registerWindowsCleanupDiagnosticCases(): void {
           child.exitCode = 0;
           child.emit("exit", 0, null);
         }
-        fs.rmSync = remove;
+        fs.rmdirSync = removeDirectory;
         childProcess.spawn = spawn;
         syncBuiltinESMExports();
         const rootExists = fs.existsSync(controlRoot);

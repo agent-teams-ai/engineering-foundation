@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import fileSystemPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { waitForWindowsCommandLaunch } from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
 import { windowsControlRetirementFailure } from "./windows-managed-process-diagnostics.js";
+import { removeWindowsControlRoot } from "./windows-control-retirement.js";
 
 export {
   describeManagedProcessCleanupFailure,
@@ -39,16 +40,6 @@ const CONTROL_CONFIRMATION_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_TIMEOUT_MS = 5_000;
 const WRAPPER_EXIT_CONFIRMATION_GRACE_MS = 1_000;
 const CONTROL_POLL_INTERVAL_MS = 10;
-const CONTROL_ROOT_REMOVE_RETRIES = 3;
-const CONTROL_ROOT_REMOVE_RETRY_DELAY_MS = 50;
-const controlRootRetryWait = new Int32Array(new SharedArrayBuffer(4));
-const TRANSIENT_CONTROL_ROOT_REMOVE_CODES = new Set([
-  "EBUSY",
-  "EMFILE",
-  "ENFILE",
-  "ENOTEMPTY",
-  "EPERM",
-]);
 
 // The packaged native helper owns the JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
 // contract. Its TerminateRemainingProcessesAndWait(job) path confirms that
@@ -100,29 +91,9 @@ function commandEnvironmentWithSystemRoot(
   return { ...environment, SystemRoot: systemRoot };
 }
 
-function removeControlRoot(root: string): void {
-  for (let retry = 0; retry <= CONTROL_ROOT_REMOVE_RETRIES; retry += 1) {
-    try {
-      rmSync(root, { force: true, recursive: true });
-      return;
-    } catch (error) {
-      if (
-        retry === CONTROL_ROOT_REMOVE_RETRIES ||
-        !(error instanceof Error) ||
-        !("code" in error) ||
-        typeof error.code !== "string" ||
-        !TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(error.code)
-      ) {
-        throw error;
-      }
-      Atomics.wait(controlRootRetryWait, 0, 0, CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);
-    }
-  }
-}
-
 function removeControlRootBestEffort(root: string): boolean {
   try {
-    removeControlRoot(root);
+    removeWindowsControlRoot(root);
     return true;
   } catch {
     return false;
@@ -137,7 +108,7 @@ function disposeControl(child: ChildProcess, control: WindowsProcessControl): vo
 
 function retireControl(child: ChildProcess, control: WindowsProcessControl): void {
   try {
-    removeControlRoot(control.root);
+    removeWindowsControlRoot(control.root);
   } catch (error) {
     throw windowsControlRetirementFailure(error);
   }

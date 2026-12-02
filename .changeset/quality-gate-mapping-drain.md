@@ -14,3 +14,5 @@ Keep package-local path names when resolving contained regular files through Nod
 Use a private promise bridge for callback realpath within the existing filesystem adapter boundary, preserving string and Buffer results and original filesystem errors.
 
 Reject awaited Windows process containment when its private control directory cannot be retired. Preserve bounded cleanup attempts, original startup failures and safe deferred cleanup; report the retirement phase and bounded filesystem code while retaining the original cause.
+
+Retire only the five files owned by the Windows control protocol, then remove its empty directory without recursive traversal. Refuse unexpected root kinds and retain unexpected entries, preserving bounded retries and operation-specific filesystem errors.

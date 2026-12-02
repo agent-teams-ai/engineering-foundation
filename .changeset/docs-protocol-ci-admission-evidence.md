@@ -24,3 +24,5 @@ Observe one isolated snapshot owner under the admitted Bun host after a Windows 
 Retain bounded already-captured output when an installed native public API audit exits unexpectedly, without changing its command, expected status, assertions or cleanup.
 
 Resolve admitted installed payload names through callback realpath while retaining component, exact-name, archive hardlink and byte-verification checks; exercise an ordinary owned LICENSE hardlink in the existing payload case.
+
+Register the separately launched Bun snapshot-owner diagnostic as an explicit dead-code analysis entry without changing project coverage, existing entries or ignored issues.

@@ -36,6 +36,17 @@ each caller's import policy, including the staged-build custody fixture's real
 hardlinks. Standalone child workspaces keep their own configuration; no shared
 environment override forces copy on optional or pure consumers.
 
+Windows engine/peer install qualification in `tests/registry-install-policy.test.mjs`
+creates a private fixture under the physically resolved user profile and requires
+the existing manifest's volume to report NTFS before invoking Bun.
+[Native qualification](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46810681143/job/143219924148)
+observed `ENOTSUP` while publishing a lockfile through `NtSetInformationFile`;
+[Bun 1.4.3's pinned rename path](https://github.com/oven-sh/bun/blob/c6da4a4d3010e5553438c60f6bd76d981976867c/src/sys/windows/mod.rs#L1777-L1885)
+uses extended rename flags without an `ENOTSUP` fallback. This filesystem
+prerequisite is scoped to the fixture. It still generates real Bun lockfiles,
+performs frozen installs and verifies the connected engine/peer guard; Linux keeps
+its ordinary temporary directory.
+
 All ordinary releases of packages in the reviewed public-package catalog use
 npm Trusted Publishing from the protected `main` workflow with GitHub OIDC and
 automatic provenance. Manual workstation publication and persistent npm secrets

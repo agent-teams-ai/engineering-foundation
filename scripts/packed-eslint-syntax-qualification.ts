@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runCommand } from "./pack-test-support.mjs";
 
@@ -86,23 +86,38 @@ async function installedVersion(manifest: string, name: string): Promise<string>
   return version;
 }
 
-async function verifyInstalledSyntaxGraph(stackManifest: string): Promise<void> {
+async function installedFile(modules: string, candidate: string): Promise<string> {
+  // A native leaf realpath can select a hardlink's store name and change its issuer.
+  const filename = join(await realpath(dirname(candidate)), basename(candidate));
+  assert.ok(filename.startsWith(modules + sep), "Candidate must resolve from this installation");
+  assert.ok(
+    (await lstat(filename)).isFile(),
+    "Installed metadata and entries must be regular files",
+  );
+  return filename;
+}
+
+async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string): Promise<void> {
   const stack = createRequire(stackManifest);
-  const parserManifest = await realpath(stack.resolve("eslint-parser-oxc/package.json"));
+  const parserManifest = await installedFile(
+    modules,
+    stack.resolve("eslint-parser-oxc/package.json"),
+  );
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
-  const scopeManifest = await realpath(
+  const scopeManifest = await installedFile(
+    modules,
     stack.resolve("@typescript-eslint/scope-manager/package.json"),
   );
   assert.equal(
     scopeManifest,
-    await realpath(parser.resolve("@typescript-eslint/scope-manager/package.json")),
-    "Parser and retained rules must resolve the same physical scope package",
+    await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager/package.json")),
+    "Parser and retained rules must resolve the same installed scope package",
   );
   assert.equal(
-    await realpath(stack.resolve("@typescript-eslint/scope-manager")),
-    await realpath(parser.resolve("@typescript-eslint/scope-manager")),
-    "Parser and retained rules must resolve the same physical scope entry",
+    await installedFile(modules, stack.resolve("@typescript-eslint/scope-manager")),
+    await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager")),
+    "Parser and retained rules must resolve the same installed scope entry",
   );
   assert.equal(await installedVersion(scopeManifest, "@typescript-eslint/scope-manager"), "8.73.0");
   const scope = createRequire(scopeManifest);
@@ -111,7 +126,13 @@ async function verifyInstalledSyntaxGraph(stackManifest: string): Promise<void> 
     [scope, "@typescript-eslint/types"],
     [scope, "@typescript-eslint/visitor-keys"],
   ] as const) {
-    assert.equal(await installedVersion(issuer.resolve(`${name}/package.json`), name), "8.73.0");
+    assert.equal(
+      await installedVersion(
+        await installedFile(modules, issuer.resolve(`${name}/package.json`)),
+        name,
+      ),
+      "8.73.0",
+    );
   }
 }
 
@@ -246,13 +267,12 @@ export async function verifyInstalledEslintSyntaxArtifacts(
   expected: EslintSyntaxArtifactExpectation,
 ): Promise<void> {
   const installed = createRequire(join(resolve(consumerRoot), "package.json"));
-  const manifest = await realpath(installed.resolve("stack-toolchain/package.json"));
   const modules = await realpath(join(consumerRoot, "node_modules"));
-  assert.ok(manifest.startsWith(modules + sep), "Candidate must resolve from this installation");
+  const manifest = await installedFile(modules, installed.resolve("stack-toolchain/package.json"));
   assert.equal(await installedVersion(manifest, "stack-toolchain"), expected.packageVersion);
   // Parser 0.1.1 publishes ranges for these dependencies. Qualification records
   // the actual manager-resolved graph without overrides or implementation loads.
-  await verifyInstalledSyntaxGraph(manifest);
+  await verifyInstalledSyntaxGraph(manifest, modules);
   const metadata = record(JSON.parse(await readFile(manifest, "utf8")));
   assert.equal(metadata["license"], "Apache-2.0");
   const dependencies = record(metadata["dependencies"]);

@@ -141,7 +141,16 @@ test("same bytes do not authorize inode replacement, hardlinks or symlink ancest
           fixture.bytes,
         );
       }
-      await assert.rejects(verifyArchiveCustody(fixture.custody, fixture.records), /custody/iu);
+      if (mutation === "hardlink") {
+        await assert.rejects(
+          retainArchiveCustody(fixture.root, fixture.records),
+          /archive has a hardlink alias/u,
+        );
+      }
+      await assert.rejects(
+        verifyArchiveCustody(fixture.custody, fixture.records),
+        mutation === "hardlink" ? /hardlink alias/u : /custody/iu,
+      );
     });
   }
 });
@@ -176,7 +185,7 @@ test("qualified reader refuses wrong claimed package identity and unsafe archive
   );
 });
 
-test("installed payload verification rejects bytes that retain the right package version", async (t) => {
+test("installed payload verification accepts hardlinks and rejects changed bytes", async (t) => {
   const fixture = await snapshot(t);
   const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
     name: "@fixture/qualified",
@@ -186,12 +195,63 @@ test("installed payload verification rejects bytes that retain the right package
   await mkdir(installation);
   await runCommand("tar", ["-xzf", target.archivePath, "-C", installation], fixture.parent);
   const packageRoot = join(installation, "package");
+  const installedLicense = join(packageRoot, "LICENSE");
+  const storeLicense = join(fixture.parent, "store-LICENSE");
+  await rename(installedLicense, storeLicense);
+  await link(storeLicense, installedLicense);
+  const installedMetadata = await lstat(installedLicense, { bigint: true });
+  const storeMetadata = await lstat(storeLicense, { bigint: true });
+  assert.ok(installedMetadata.isFile());
+  assert.equal(installedMetadata.isSymbolicLink(), false);
+  assert.equal(installedMetadata.dev, storeMetadata.dev);
+  assert.equal(installedMetadata.ino, storeMetadata.ino);
+  assert.ok(installedMetadata.nlink > 1n);
+  await verifyInstalledTargetPayload(packageRoot, target);
+  const originalLicense = await readFile(installedLicense);
+  await writeFile(storeLicense, "changed fixture license\n");
+  await assert.rejects(
+    verifyInstalledTargetPayload(packageRoot, target),
+    /differs from original qualified bytes/u,
+  );
+  await writeFile(storeLicense, originalLicense);
   await verifyInstalledTargetPayload(packageRoot, target);
   await writeFile(join(packageRoot, "dist", "index.js"), "export const forged = true;\n");
   await assert.rejects(
     verifyInstalledTargetPayload(packageRoot, target),
     /differs from original qualified bytes/u,
   );
+});
+
+test("installed payload verification rejects same-byte symlink leaves and ancestors", async (t) => {
+  for (const mutation of ["leaf", "ancestor"]) {
+    await t.test(mutation, async (sub) => {
+      const fixture = await snapshot(sub);
+      const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
+        name: "@fixture/qualified",
+        version: "1.2.3",
+      });
+      const installation = join(fixture.parent, "installed");
+      await mkdir(installation);
+      await runCommand("tar", ["-xzf", target.archivePath, "-C", installation], fixture.parent);
+      const packageRoot = join(installation, "package");
+      await verifyInstalledTargetPayload(packageRoot, target);
+      const replacedPath = join(packageRoot, mutation === "leaf" ? "LICENSE" : "dist");
+      const storedPath = join(fixture.parent, mutation === "leaf" ? "store-LICENSE" : "store-dist");
+      const memberPath = mutation === "leaf" ? replacedPath : join(replacedPath, "index.js");
+      const expectedBytes = await readFile(memberPath);
+      await rename(replacedPath, storedPath);
+      await symlink(
+        storedPath,
+        replacedPath,
+        mutation === "leaf" ? "file" : process.platform === "win32" ? "junction" : "dir",
+      );
+      assert.deepEqual(await readFile(memberPath), expectedBytes);
+      await assert.rejects(
+        verifyInstalledTargetPayload(packageRoot, target),
+        /path traverses a symlink or special entry/u,
+      );
+    });
+  }
 });
 
 async function producerFixture(t: TestContext, { failBuild = false } = {}) {

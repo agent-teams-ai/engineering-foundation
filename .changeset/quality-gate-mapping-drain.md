@@ -10,3 +10,5 @@ Release Feature Module Standard with the updated exact Foundation development de
 Keep private Git index snapshots alive until admitted read processes settle, and refuse new reads once their owner starts cleanup. Preserve callback results and errors, including the existing precedence of removal failures.
 
 Keep package-local path names when resolving contained regular files through Node's callback realpath API. Preserve all containment, symlink, descriptor stability, byte-limit and cleanup checks.
+
+Use a private promise bridge for callback realpath within the existing filesystem adapter boundary, preserving string and Buffer results and original filesystem errors.

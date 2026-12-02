@@ -1,7 +1,12 @@
-import { constants, realpath as callbackRealpath } from "node:fs";
+import {
+  constants,
+  realpath as callbackRealpath,
+  type BufferEncodingOption,
+  type EncodingOption,
+  type PathLike,
+} from "node:fs";
 import { lstat, open, type realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { promisify } from "node:util";
 
 const READ_CHUNK_BYTES = 64 * 1024;
 
@@ -60,6 +65,34 @@ interface ContainedFileReadOperations {
   >;
 }
 
+function containedRealpath(path: PathLike, options?: EncodingOption): Promise<string>;
+function containedRealpath(path: PathLike, options: BufferEncodingOption): Promise<NonSharedBuffer>;
+function containedRealpath(
+  path: PathLike,
+  options?: EncodingOption | BufferEncodingOption,
+): Promise<string | NonSharedBuffer> {
+  return new Promise((_resolve, reject) => {
+    const complete = (
+      error: NodeJS.ErrnoException | null,
+      resolvedPath: string | NonSharedBuffer,
+    ) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      _resolve(resolvedPath);
+    };
+    if (
+      options === "buffer" ||
+      (typeof options === "object" && options !== null && options.encoding === "buffer")
+    ) {
+      callbackRealpath(path, options, complete);
+      return;
+    }
+    callbackRealpath(path, options, complete);
+  });
+}
+
 const nodeContainedFileReadOperations: ContainedFileReadOperations = {
   lstat,
   async open(path, flags) {
@@ -70,7 +103,7 @@ const nodeContainedFileReadOperations: ContainedFileReadOperations = {
       stat: () => handle.stat({ bigint: true }),
     };
   },
-  realpath: promisify(callbackRealpath),
+  realpath: containedRealpath,
   stat: (path) => stat(path, { bigint: true }),
 };
 

@@ -631,9 +631,12 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
         controller.abort(new Error("finish-owned-Windows-fixture"));
       }
       settlement = await settleWithin(run, 35_000);
-      const owned = [custody?.wrapper, identity?.host, identity?.parent, identity?.descendant].filter(
-        (pid): pid is number => pid !== undefined,
-      );
+      const owned = [
+        custody?.wrapper,
+        identity?.host,
+        identity?.parent,
+        identity?.descendant,
+      ].filter((pid): pid is number => pid !== undefined);
       phase = "final-pid-observation";
       const remaining = await Promise.all(owned.map(observeOwnedPid));
       observations = remaining;
@@ -661,12 +664,11 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     } finally {
       if (primaryFailed || retirementFailed) {
         try {
-          const runObservation =
-            settlement?.settled
-              ? Object.hasOwn(settlement, "error")
-                ? { kind: "rejected", error: boundedFailure(settlement.error) }
-                : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
-              : { kind: settlement === undefined ? "unobserved" : "pending" };
+          const runObservation = settlement?.settled
+            ? Object.hasOwn(settlement, "error")
+              ? { kind: "rejected", error: boundedFailure(settlement.error) }
+              : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
+            : { kind: settlement === undefined ? "unobserved" : "pending" };
           writeSync(
             2,
             `${JSON.stringify({

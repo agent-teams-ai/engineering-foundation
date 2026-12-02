@@ -60,10 +60,6 @@ jobs:
       - run: bun tools/dev.mts install
       - run: bun tools/dev.mts build
       - name: Check the complete pull-request delta
-        id: changed_scope
         env:
           FOUNDATION_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bun packages/engineering-foundation/dist/cli.js agent-workflow changed --consumer . --base "$FOUNDATION_PR_BASE_SHA"
-      - name: Show exact formatting diff for the Bun custody fixture
-        if: ${{ failure() && steps.changed_scope.outcome == 'failure' }}
-        run: node scripts/diagnose-bun-cleanup-format.ts

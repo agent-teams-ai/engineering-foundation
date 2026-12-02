@@ -45,6 +45,61 @@ function diagnosticText(value: string, maximum = 2048): string {
   }
   return bytes.subarray(0, end).toString("utf8");
 }
+function cleanupFacts(error: unknown): Record<string, unknown> {
+  if (typeof error !== "object" || error === null) {
+    return { type: typeof error };
+  }
+  const value = error as Record<string, unknown>;
+  const errno = value["errno"];
+  const result: Record<string, unknown> = {
+    type: typeof error,
+    errno:
+      typeof errno === "number" && Number.isFinite(errno)
+        ? errno
+        : typeof errno === "string"
+          ? diagnosticText(errno, 64)
+          : undefined,
+  };
+  for (const [name, limit] of [
+    ["name", 64],
+    ["code", 64],
+    ["syscall", 64],
+    ["path", 1024],
+    ["message", 1024],
+  ] as const) {
+    const field = value[name];
+    if (typeof field === "string") {
+      result[name] = diagnosticText(field, limit);
+    }
+  }
+  return result;
+}
+function retainCleanupFailure(
+  directory: string,
+  cleanup: unknown,
+  failed: boolean,
+  primary: unknown,
+  phaseFailure: Error | undefined,
+): void {
+  try {
+    writeFileSync(
+      `${directory}-cleanup-failure.json`,
+      JSON.stringify({
+        schemaVersion: 1,
+        phase: "fixture-cleanup",
+        directory: diagnosticText(directory, 1024),
+        primaryFailed: failed,
+        phaseFailurePresent: phaseFailure !== undefined,
+        primary: failed ? cleanupFacts(primary) : undefined,
+        phaseFailure: phaseFailure === undefined ? undefined : cleanupFacts(phaseFailure),
+        cleanup: cleanupFacts(cleanup),
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  } catch {
+    // Evidence retention must not replace the existing fixture verdict.
+  }
+}
 function fixtureFailureEvidence(error: unknown, trace: readonly Error[]): string {
   // Only disposable TEST command data; five bounded messages remain below
   // 192 KiB even when every byte needs JSON escaping. Never retain environment.
@@ -645,6 +700,7 @@ process.exitCode=failed?1:0;\n`,
   try {
     await rm(directory, { recursive: true, force: true });
   } catch (cleanup) {
+    retainCleanupFailure(directory, cleanup, failed, primary, phaseFailure);
     if (phaseFailure !== undefined) {
       throw new AggregateError(
         [...(failed ? [primary] : []), cleanup, phaseFailure],

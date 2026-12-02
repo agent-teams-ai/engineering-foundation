@@ -1,6 +1,7 @@
-import { constants } from "node:fs";
-import { lstat, open, realpath, stat } from "node:fs/promises";
+import { constants, realpath as callbackRealpath } from "node:fs";
+import { lstat, open, type realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { promisify } from "node:util";
 
 const READ_CHUNK_BYTES = 64 * 1024;
 
@@ -69,7 +70,7 @@ const nodeContainedFileReadOperations: ContainedFileReadOperations = {
       stat: () => handle.stat({ bigint: true }),
     };
   },
-  realpath,
+  realpath: promisify(callbackRealpath),
   stat: (path) => stat(path, { bigint: true }),
 };
 

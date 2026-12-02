@@ -16,3 +16,5 @@ Preserve bounded primary-error, managed-settlement and retirement observations w
 Use full-width descriptor identities in the stable generated-output test control and retain bounded Bun install failure output before registry fixture cleanup, without changing admission or install behavior.
 
 Pair native pathname failures with bounded callback-realpath and contained descriptor metadata observations, retaining the original refusal without reading file content or inspecting external cache aliases.
+
+Retain bounded C1 fixture cleanup failure metadata in a separate test artifact while preserving original error identity, aggregate ordering, removal behavior and existing diagnostic records.

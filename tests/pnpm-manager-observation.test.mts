@@ -17,7 +17,7 @@ async function isFile(path: string): Promise<boolean> {
 }
 
 test("manager admission survives injected npm config env-replacement noise", async (context) => {
-  const manager = await resolvePnpmInvocation(process.execPath, "11.20.0");
+  const manager = await resolvePnpmInvocation(process.execPath, "11.28.10");
   const pnpm = manager.kind === "javascript" ? manager.args[0] : manager.command;
   assert.ok(pnpm);
   if (!(await isFile(pnpm))) {
@@ -54,7 +54,7 @@ test("manager admission survives injected npm config env-replacement noise", asy
       },
     );
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
-    assert.equal(result.stdout.trim(), "11.20.0");
+    assert.equal(result.stdout.trim(), "11.28.10");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

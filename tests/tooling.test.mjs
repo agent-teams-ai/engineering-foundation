@@ -273,7 +273,7 @@ test("packaging package-manager runners ignore executable environment overrides"
     JSON.stringify({
       name: "packaging-manager-custody-test",
       private: true,
-      packageManager: "pnpm@11.20.0",
+      packageManager: "pnpm@11.28.10",
     }),
   );
   const environment = {
@@ -304,7 +304,7 @@ test("packaging package-manager runners ignore executable environment overrides"
   assert.deepEqual(JSON.parse(executed.stdout), {
     marker: "PACKAGING-PNPM-EXEC",
   });
-  assert.match(pnpm.stdout, /^11\.20\.0\s*$/u);
+  assert.match(pnpm.stdout, /^11\.28\.10\s*$/u);
   assert.match(npm.stdout, /^11\./u);
 });
 

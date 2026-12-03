@@ -189,6 +189,11 @@ packages:
       # The same accepted decision covers the current typed policy and pnpm literals.
       - fingerprint: sha256:9fe93510faa751890dfde4abc6fccca76317cea0c9ea796cf8187a4f1546af8c
         decisionId: ADR-0079
+      # ADR-0080 selects exact patched pnpm 11.28.10 through policy 3.3.
+      - fingerprint: sha256:d217a3405a38a55a9ad5b5b81aaeb00d9187036352e1dc3261a8324337d2dd17
+        decisionId: ADR-0080
+      - fingerprint: sha256:524452d8d0ebb80dac9e88e733a51e924e3ce323dfaa65f92f706ceb91c2d4a3
+        decisionId: ADR-0080
   - packageName: "@agent-teams/ci-input-proof"
     packageRoot: packages/ci-input-proof
     manifestPath: packages/ci-input-proof/package.json

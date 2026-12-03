@@ -738,6 +738,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/managed-runtime-probe-fixture.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-parent-settings.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-install-fixture.ts
+      - packages/docs-protocol-agent-teams/tests/managed-runtime-default-probe.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-reconciliation-mutations.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-v3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-fixture.ts
@@ -4099,6 +4100,7 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
+      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters

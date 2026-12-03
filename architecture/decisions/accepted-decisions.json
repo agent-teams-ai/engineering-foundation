@@ -381,6 +381,11 @@
       "id": "ADR-0079",
       "path": "docs/decisions/0079-offline-capable-managed-pnpm-policy.md",
       "immutableDigest": "sha256:ca9207183586dc551f046c46bf81327d5a78873594647e140511fd7ddabd67a3"
+    },
+    {
+      "id": "ADR-0080",
+      "path": "docs/decisions/0080-patched-managed-pnpm-policy.md",
+      "immutableDigest": "sha256:0204f91c2c145b8638608a0c59885e2b9b8424dc6c11b99e6e90717f834dfe01"
     }
   ]
 }

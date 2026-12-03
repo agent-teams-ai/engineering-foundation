@@ -348,7 +348,18 @@ test("Node compatibility uses a clean pnpm profile projection without changing t
   });
   const pnpmSetup = steps.find((step) => step.uses?.startsWith("pnpm/setup@"));
   assert.equal(pnpmSetup.uses, "pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b");
-  assert.deepEqual(pnpmSetup.with, { version: "11.20.0", install: false });
+  assert.deepEqual(pnpmSetup.with, { version: "11.28.10", install: false });
+  const retained = steps.find(
+    (step) => step.name === "Provision retained pnpm for strict compatibility controls",
+  );
+  assert.ok(retained);
+  assert.equal(
+    retained.if,
+    undefined,
+    "Both compatibility Node lanes retain the historical manager control.",
+  );
+  assert.match(retained.run, /AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE.*--retained-manager/u);
+
   for (const step of steps.filter(
     (candidate) =>
       candidate.run === "pnpm dependencies:peers:check" ||
@@ -411,7 +422,7 @@ test("ordinary workflows pin Bun 1.4.3 and retain explicit pnpm tools without mi
         );
         assert.deepEqual(
           pnpmSetup.with,
-          { version: "11.20.0", install: false },
+          { version: "11.28.10", install: false },
           `${workflow.name}/${jobId}`,
         );
       }

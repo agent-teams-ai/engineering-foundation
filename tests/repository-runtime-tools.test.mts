@@ -29,7 +29,7 @@ import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
 const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 void test("pnpm launcher verifies the actual manager and ignores ambient npm_execpath", async (context) => {
-  const manager = await resolvePnpmInvocation(process.execPath, "11.20.0");
+  const manager = await resolvePnpmInvocation(process.execPath, "11.28.10");
   const pnpm = manager.kind === "javascript" ? manager.args[0] : manager.command;
   assert.ok(pnpm);
   const bun = (await resolveQualificationExecutables("bun")).bun;
@@ -52,7 +52,7 @@ void test("pnpm launcher verifies the actual manager and ignores ambient npm_exe
       join(project, "package.json"),
       `${JSON.stringify(
         {
-          packageManager: "pnpm@11.20.0",
+          packageManager: "pnpm@11.28.10",
           scripts: { "verify-manager": "node manager.cjs" },
         },
         null,
@@ -98,7 +98,7 @@ void test("pnpm launcher verifies the actual manager and ignores ambient npm_exe
         { cwd: project, encoding: "utf8", env: environment, timeout: 10_000 },
       );
       assert.notEqual(rejected.status, 0);
-      assert.match(`${rejected.stdout}${rejected.stderr}`, /not pnpm 11\.20\.0/u);
+      assert.match(`${rejected.stdout}${rejected.stderr}`, /not pnpm 11\.28\.10/u);
       assert.equal(await isFile(join(project, "wrong-real-operation.txt")), false);
 
       const accepted = spawnSync(
@@ -601,9 +601,9 @@ void test("standards pin gate accepts reconciled evidence and rejects stale pins
   }
 });
 
-// A Bun repository root must not change the legacy managed test transport's
-// package manager. Its exact pnpm comes from the same validated runtime policy
-// as the explicit Node profile, never from root packageManager or a fallback.
+// A Bun repository root and patched current Node profile must not change the
+// retained managed custody checkpoint. Its exact historical pnpm remains 11.20;
+// the current runtime profile still must validate before provisioning.
 void test("managed public test tooling selects pinned pnpm with a Bun root", async (t) => {
   const { readManagedTestPnpmVersion } =
     await import("../scripts/provision-managed-test-tools.mjs");

@@ -553,7 +553,7 @@ for (const frozen of [true, false]) {
           join(subject.root, "package.json"),
           JSON.stringify({
             type: "module",
-            packageManager: "pnpm@11.20.0",
+            packageManager: "pnpm@11.28.10",
             scripts: subject.scripts,
           }),
         );

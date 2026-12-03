@@ -23,7 +23,7 @@ const coordinates = [
   { name: "@example/docs-mcp", version: "2.3.4" },
 ];
 const manifest = (name, fields = {}) => JSON.stringify({ name, version: "1.0.0", ...fields });
-const packageManager = "pnpm@11.20.0";
+const packageManager = "pnpm@11.28.10";
 
 async function pnpmCli() {
   const invocation = await resolvePnpmInvocation(process.execPath, packageManager.split("@")[1]);
@@ -263,7 +263,7 @@ test("pnpm 11 rejects incompatible engines and peers under the repository instal
   } else {
     assert.equal(rootManifest.packageManager, "bun@1.4.3");
   }
-  assert.equal(packageManager, "pnpm@11.20.0");
+  assert.equal(packageManager, "pnpm@11.28.10");
   const cli = await pnpmCli();
   const selected = runPnpm(cli, process.cwd(), ["--version"]);
   assert.equal(selected.status, 0, `${selected.stdout}\n${selected.stderr}`);

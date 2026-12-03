@@ -103,7 +103,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         id: setup-bun
         with: { bun-version: "1.4.3" }
@@ -138,6 +138,10 @@ jobs:
       - name: Qualify publishable packages in a fresh strict-engine consumer
         run: pnpm node-compatibility:qualification
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
+      - name: Provision retained pnpm for strict compatibility controls
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/node26-compatibility
+        run: '"$AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE" scripts/provision-current-managed-pnpm.ts --retained-manager'
       - name: Provision current managed pnpm for the Node 26 compatibility regressions
         if: ${{ matrix.lane == 'node26-production-default' }}
         env:
@@ -165,7 +169,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -238,7 +242,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         id: setup-bun
         with: { bun-version: "1.4.3" }
@@ -285,6 +289,12 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}/producer-4
           TMPDIR: ${{ runner.temp }}/producer-4
         run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision retained pnpm for shard 8 strict compatibility controls
+        if: ${{ matrix.pair.second == '8' }}
+        working-directory: b
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/producer-8
+        run: node scripts/provision-current-managed-pnpm.ts --retained-manager
       - name: Provision current managed pnpm independently of the historical custody tools
         if: ${{ matrix.pair.second == '4' || matrix.pair.second == '6' || matrix.pair.second == '8' }}
         working-directory: b
@@ -348,7 +358,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -386,7 +396,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       # Managed generation2 consumer gates run on an explicit Node 24; the default Node 26 stays on PATH.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24.22.3" }
@@ -445,7 +455,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       # registry-install-e2e reaches pack-test: managed generation2 consumer gates run on an explicit Node 24; the default Node 26 stays on PATH.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24.22.3" }
@@ -476,7 +486,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -521,7 +531,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version-file: .node-version }
       - name: Install the clean Node/pnpm published-consumer projection
@@ -568,7 +578,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -608,7 +618,7 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -651,7 +661,7 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -673,6 +683,8 @@ jobs:
           $env:AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE = & bun -p 'process.execPath'
           & $env:AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE tests/process-runtime-delegation-under-bun.mts
           if ($LASTEXITCODE -ne 0) { throw "Bun managed-process qualification failed: $LASTEXITCODE" }
+      - name: Provision retained pnpm for strict compatibility controls
+        run: node scripts/provision-current-managed-pnpm.ts --retained-manager
       - run: node scripts/run-test-shard.mjs -- --windows-lane b --timing-output "$env:RUNNER_TEMP/test-timing/windows-test-b"
       - name: Upload advisory test timings
         if: ${{ always() }}
@@ -699,7 +711,7 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -738,7 +750,7 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -780,7 +792,7 @@ jobs:
         with: { persist-credentials: false, fetch-depth: 0 }
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -827,7 +839,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       # Managed generation2 consumer gates run on an explicit Node 24; the default Node 26 stays on PATH.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24.22.3" }
@@ -878,7 +890,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version-file: .node-version }
       - name: Use runner temporary directory
@@ -913,7 +925,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version-file: .node-version }
       - name: Use runner temporary directory
@@ -970,7 +982,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -1035,7 +1047,7 @@ jobs:
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       # Managed generation2 consumer gates run on an explicit Node 24; the default Node 26 stays on PATH.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "24.22.3" }

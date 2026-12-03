@@ -58,12 +58,12 @@ export interface ConsumerUpgradeFileProjection {
 
 function selectedManagedPnpmVersion(
   cohort: ConsumerUpgradeAuthorityV2["cohort"] | ConsumerUpgradeAuthorityV3["cohort"],
-): "11.20.0" | "11.24.0" {
+): "11.20.0" | "11.28.10" {
   if (cohort.schemaVersion === 2) {
     return "11.20.0";
   }
   const version = cohort.runtime.qualificationRuntime.pnpmVersion;
-  if (version !== "11.24.0") {
+  if (version !== "11.28.10") {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Generation3 projection requires its exact policy-qualified pnpm coordinate.",

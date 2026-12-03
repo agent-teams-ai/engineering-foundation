@@ -233,7 +233,7 @@ function hasValidCohort3Policy(value: unknown): boolean {
   return (
     hasExactKeys(value, ["id", "version", "digest"]) &&
     value["id"] === "agent-teams.docs-protocol-current-policy" &&
-    value["version"] === "3.2.0" &&
+    value["version"] === "3.3.0" &&
     matches(value["digest"], NONZERO_SHA256)
   );
 }

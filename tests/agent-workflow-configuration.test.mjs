@@ -265,7 +265,7 @@ test("actual changed workflow follows Bun source and recorded pnpm Node projecti
   const targetRoot = join(sourceRoot, ".worker-tmp/profiles/node");
   const observation = join(parent, "runtime.ndjson");
   const tools = await resolveQualificationExecutables("bun");
-  const pnpm = await resolvePnpmInvocation(tools.node, "11.20.0");
+  const pnpm = await resolvePnpmInvocation(tools.node, "11.28.10");
   const pnpmEntrypoint = pnpm.kind === "javascript" ? pnpm.args[0] : pnpm.command;
   assert.ok(pnpmEntrypoint);
   assert.ok(tools.bun);
@@ -415,7 +415,7 @@ capabilities:
     assert.match(records[0]?.managerUserAgent ?? "", /^bun\/1\.4\.3/u);
     assert.equal(records[0]?.profile, "bun");
     assert.equal(records[0]?.leafBunVersion, "1.4.3");
-    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.20\.0/u);
+    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.28\.10/u);
     assert.equal(records[1]?.profile, "node");
     assert.equal(records[1]?.leafBunVersion, null);
     assert.equal(records[1]?.leafNodeVersion, "26.12.1");

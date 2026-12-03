@@ -332,7 +332,7 @@ test("generic npm bootstrap is manual, token-bounded, idempotent, and provenance
   const defaultNode = job.steps.find(
     ({ with: inputs }) => inputs?.["node-version-file"] === ".node-version",
   );
-  assert.equal(pnpmSetup.with.version, "11.20.0");
+  assert.equal(pnpmSetup.with.version, "11.28.10");
   assert.equal(pnpmSetup.with.install, false);
   // CI also has an explicit Node 24 setup, so select its default setup-node step by its setting, not by index.
   const ciDefaultNode = ciWriter.steps.find(

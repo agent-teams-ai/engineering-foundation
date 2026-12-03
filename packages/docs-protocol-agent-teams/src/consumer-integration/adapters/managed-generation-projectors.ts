@@ -67,7 +67,7 @@ function hasDeclaredNodeEngine(engines: unknown): boolean {
 export function projectManagedGenerationRuntime(
   bytes: Uint8Array,
   node: string,
-  pnpmVersion: "11.20.0" | "11.24.0",
+  pnpmVersion: "11.20.0" | "11.28.10",
   preserveDeclaredNodeEngine = false,
 ): Uint8Array {
   let source = decode(bytes, "package.json");

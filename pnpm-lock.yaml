@@ -100,8 +100,8 @@ catalogs:
       specifier: 7.0.2001
       version: 7.0.2001
     pnpm:
-      specifier: 11.20.0
-      version: 11.20.0
+      specifier: 11.28.10
+      version: 11.28.10
     proper-lockfile:
       specifier: 4.1.2
       version: 4.1.2
@@ -213,7 +213,7 @@ importers:
         version: 7.0.2001
       pnpm:
         specifier: 'catalog:'
-        version: 11.20.0
+        version: 11.28.10
       publint:
         specifier: 'catalog:'
         version: 0.3.22
@@ -3619,8 +3619,8 @@ packages:
     resolution: {integrity: sha512-8OEwKp5juEvb/MjpIc4hjqfgCNysrS94RIOMXYvpYCdm/jglrKEiAYmiumbmGhCvs+IcInsphYDFwqrjr7398w==}
     hasBin: true
 
-  pnpm@11.20.0:
-    resolution: {integrity: sha512-mm8zCpW2ZEbqCI+vFSFAWooB8H/ecSTMmVjf7VLUu0NnN+ZbCPhfN7Rvy6N1CSVYrFEmK4FoRLIvY0Bu0Wa/7g==}
+  pnpm@11.28.10:
+    resolution: {integrity: sha512-ZyIW8G4VwQm4VHHUnT++0X5vA+rSWN8Iwr9bSlwzMh6/v1lHa86BMl762has4Kx4VI/Qv816UTaek5GCo91Q5A==}
     engines: {node: '>=22.13'}
     hasBin: true
 
@@ -7402,7 +7402,7 @@ snapshots:
       sonic-boom: 4.2.1
       thread-stream: 3.2.0
 
-  pnpm@11.20.0: {}
+  pnpm@11.28.10: {}
 
   prelude-ls@1.2.1: {}
 

@@ -138,6 +138,10 @@ jobs:
       - name: Qualify publishable packages in a fresh strict-engine consumer
         run: pnpm node-compatibility:qualification
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
+      - name: Provision retained pnpm for strict compatibility controls
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/node26-compatibility
+        run: '"$AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE" scripts/provision-current-managed-pnpm.ts --retained-manager'
       - name: Provision current managed pnpm for the Node 26 compatibility regressions
         if: ${{ matrix.lane == 'node26-production-default' }}
         env:
@@ -285,6 +289,12 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}/producer-4
           TMPDIR: ${{ runner.temp }}/producer-4
         run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision retained pnpm for shard 8 strict compatibility controls
+        if: ${{ matrix.pair.second == '8' }}
+        working-directory: b
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/producer-8
+        run: node scripts/provision-current-managed-pnpm.ts --retained-manager
       - name: Provision current managed pnpm independently of the historical custody tools
         if: ${{ matrix.pair.second == '4' || matrix.pair.second == '6' || matrix.pair.second == '8' }}
         working-directory: b
@@ -673,6 +683,8 @@ jobs:
           $env:AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE = & bun -p 'process.execPath'
           & $env:AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE tests/process-runtime-delegation-under-bun.mts
           if ($LASTEXITCODE -ne 0) { throw "Bun managed-process qualification failed: $LASTEXITCODE" }
+      - name: Provision retained pnpm for strict compatibility controls
+        run: node scripts/provision-current-managed-pnpm.ts --retained-manager
       - run: node scripts/run-test-shard.mjs -- --windows-lane b --timing-output "$env:RUNNER_TEMP/test-timing/windows-test-b"
       - name: Upload advisory test timings
         if: ${{ always() }}

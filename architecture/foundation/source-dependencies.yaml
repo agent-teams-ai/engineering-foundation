@@ -4100,6 +4100,7 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
+      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters

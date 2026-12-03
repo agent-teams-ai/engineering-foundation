@@ -4,12 +4,16 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-// Current policy 3.3's actual tool is independent of the retained 11.20 custody
-// checkpoint and canonical closure protocol label.
-const version = "11.28.10";
-const archiveSha256 = "4cc170b9f8b28abc79e1473af97cbe9dc44854aa3fc192ec56239f66921609a2";
-const integrity =
-  "sha512-ZyIW8G4VwQm4VHHUnT++0X5vA+rSWN8Iwr9bSlwzMh6/v1lHa86BMl762has4Kx4VI/Qv816UTaek5GCo91Q5A==";
+// Current and retained managers have separate, closed qualification roles.
+const retained = process.argv[2] === "--retained-manager";
+assert.ok(process.argv.length === 2 || (retained && process.argv.length === 3));
+const version = retained ? "11.20.0" : "11.28.10";
+const archiveSha256 = retained
+  ? "34e198cb1e43237517ecedfd31f9ae26a6c0a3e5366ce58a2d05f4b21fb5f19a"
+  : "4cc170b9f8b28abc79e1473af97cbe9dc44854aa3fc192ec56239f66921609a2";
+const integrity = retained
+  ? "sha512-mm8zCpW2ZEbqCI+vFSFAWooB8H/ecSTMmVjf7VLUu0NnN+ZbCPhfN7Rvy6N1CSVYrFEmK4FoRLIvY0Bu0Wa/7g=="
+  : "sha512-ZyIW8G4VwQm4VHHUnT++0X5vA+rSWN8Iwr9bSlwzMh6/v1lHa86BMl762has4Kx4VI/Qv816UTaek5GCo91Q5A==";
 
 async function downloadArchive(): Promise<Buffer> {
   const response = await fetch(`https://registry.npmjs.org/pnpm/-/pnpm-${version}.tgz`, {
@@ -34,7 +38,13 @@ async function downloadArchive(): Promise<Buffer> {
 function execute(command: string, args: readonly string[], cwd: string): string {
   const result = spawnSync(command, [...args], {
     cwd,
-    env: { CI: "true", LANG: "C", HOME: cwd, PATH: dirname(process.execPath) },
+    env: {
+      CI: "true",
+      LANG: "C",
+      HOME: cwd,
+      PATH: dirname(process.execPath),
+      SystemRoot: process.env.SystemRoot,
+    },
     encoding: "utf8",
     timeout: 30_000,
     maxBuffer: 1024 * 1024,
@@ -49,10 +59,14 @@ async function qualifyPackage(tools: string, archive: Buffer): Promise<string> {
   const archivePath = join(tools, "pnpm.tgz");
   await mkdir(packageRoot);
   await writeFile(archivePath, archive);
+  const systemRoot = process.env.SystemRoot;
+  if (process.platform === "win32") {
+    assert.ok(systemRoot && isAbsolute(systemRoot));
+  }
   execute(
-    "/usr/bin/tar",
+    process.platform === "win32" ? join(systemRoot!, "System32", "tar.exe") : "/usr/bin/tar",
     [
-      "--use-compress-program=/usr/bin/gzip",
+      ...(process.platform === "win32" ? [] : ["--use-compress-program=/usr/bin/gzip"]),
       "-xf",
       archivePath,
       "-C",
@@ -78,7 +92,7 @@ async function qualifyPackage(tools: string, archive: Buffer): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  assert.equal(process.platform, "linux");
+  assert.ok(process.platform === "linux" || (retained && process.platform === "win32"));
   assert.equal(process.arch, "x64");
   assert.equal(process.versions.node, "26.12.1");
   const temporary = process.env.RUNNER_TEMP;
@@ -87,14 +101,16 @@ async function main(): Promise<void> {
   assert.equal(await realpath(temporary), resolve(temporary));
   assert.ok(output && isAbsolute(output));
   const archive = await downloadArchive();
-  const tools = await mkdtemp(join(temporary, "current-managed-pnpm-"));
+  const tools = await mkdtemp(
+    join(temporary, retained ? "retained-managed-pnpm-" : "current-managed-pnpm-"),
+  );
   try {
     const packageRoot = await qualifyPackage(tools, archive);
     await writeFile(
       join(tools, "identity.json"),
       `${JSON.stringify(
         {
-          policyVersion: "3.3.0",
+          ...(retained ? { profile: "retained-managed-pnpm" } : { policyVersion: "3.3.0" }),
           pnpm: version,
           node: process.versions.node,
           archiveSha256,
@@ -104,8 +120,13 @@ async function main(): Promise<void> {
         2,
       )}\n`,
     );
-    await appendFile(output, `CURRENT_MANAGED_TEST_PNPM_ROOT=${packageRoot}\n`);
-    console.log(`Qualified current managed pnpm ${version} from the pinned public archive.`);
+    const variable = retained
+      ? "RETAINED_MANAGED_TEST_PNPM_ROOT"
+      : "CURRENT_MANAGED_TEST_PNPM_ROOT";
+    await appendFile(output, `${variable}=${packageRoot}\n`);
+    console.log(
+      `Qualified ${retained ? "retained" : "current"} managed pnpm ${version} from the pinned public archive.`,
+    );
   } catch (error) {
     await rm(tools, { recursive: true, force: true });
     throw error;

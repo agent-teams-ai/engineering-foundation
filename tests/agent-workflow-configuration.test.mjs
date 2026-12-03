@@ -415,7 +415,7 @@ capabilities:
     assert.match(records[0]?.managerUserAgent ?? "", /^bun\/1\.4\.3/u);
     assert.equal(records[0]?.profile, "bun");
     assert.equal(records[0]?.leafBunVersion, "1.4.3");
-    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.20\.0/u);
+    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.28\.10/u);
     assert.equal(records[1]?.profile, "node");
     assert.equal(records[1]?.leafBunVersion, null);
     assert.equal(records[1]?.leafNodeVersion, "26.12.1");

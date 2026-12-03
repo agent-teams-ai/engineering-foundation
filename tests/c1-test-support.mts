@@ -391,7 +391,7 @@ async function toolIdentity(
   return {
     packageRoot,
     nodeExecutable,
-    version: "11.20.0",
+    version: "11.28.10",
     entrypointSha256: sha(await readFile(join(packageRoot, "bin/pnpm.mjs"))),
     packageJsonSha256: sha(await readFile(join(packageRoot, "package.json"))),
     packageTreeSha256: await fingerprintPnpmPackage(packageRoot, custodyFiles),
@@ -600,7 +600,7 @@ async function fixtureBody(
   }
   await writeFile(
     join(root, "package.json"),
-    JSON.stringify({ type: "module", packageManager: "pnpm@11.20.0", scripts }),
+    JSON.stringify({ type: "module", packageManager: "pnpm@11.28.10", scripts }),
   );
   await writeFile(
     join(root, "tsconfig.json"),

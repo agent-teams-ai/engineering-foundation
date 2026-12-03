@@ -155,16 +155,21 @@ async function assertStrictManagedInstall(
 }
 
 void test("managed strict installation enforces actual Node compatibility despite permissive Host settings", async (t) => {
+  const pnpmRoot = process.env.RETAINED_MANAGED_TEST_PNPM_ROOT;
+  assert.ok(
+    pnpmRoot !== undefined && isAbsolute(pnpmRoot),
+    "Retained pnpm11.20 must be explicitly provisioned.",
+  );
   await assertStrictManagedInstall(t, {
     node: process.execPath,
     nodeVersion: process.versions.node,
-    pnpmRoot: join(import.meta.dirname, "../../../node_modules/pnpm"),
+    pnpmRoot,
     pnpmVersion: "11.20.0",
-    entry: "pnpm.cjs",
+    entry: "pnpm.mjs",
   });
 });
 
-void test("current Linux managed pnpm11.24 enforces strict engines on physical Node26 and Node24", async (t) => {
+void test("current Linux managed pnpm11.28.10 enforces strict engines on physical Node26 and Node24", async (t) => {
   if (
     process.platform !== "linux" ||
     process.arch !== "x64" ||

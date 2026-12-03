@@ -217,7 +217,7 @@ void test("dispatcher tool and script children own their cwd instead of inherite
     JSON.stringify({
       private: true,
       type: "module",
-      packageManager: "pnpm@11.20.0",
+      packageManager: "pnpm@11.28.10",
       scripts: { check: "node observe.mjs" },
     }),
   );

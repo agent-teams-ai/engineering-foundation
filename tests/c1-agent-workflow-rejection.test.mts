@@ -339,7 +339,7 @@ void test("C1 real empty selection escalates once while forged observations reje
     subject.scripts["broad"] = subject.scripts["tests"]!;
     await writeFile(
       join(subject.root, "package.json"),
-      JSON.stringify({ type: "module", packageManager: "pnpm@11.20.0", scripts: subject.scripts }),
+      JSON.stringify({ type: "module", packageManager: "pnpm@11.28.10", scripts: subject.scripts }),
     );
     let wrapper = await readFile(join(subject.root, "observe.mts"), "utf8");
     wrapper = wrapper.replace(

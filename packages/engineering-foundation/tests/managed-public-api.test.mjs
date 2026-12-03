@@ -10,6 +10,13 @@ import { createPublicApiExtractor } from "../dist/capabilities/public-api-compat
 import { loadStrictYamlFile } from "../dist/features/configuration-input/node.js";
 import { assertSchema } from "../dist/schema-catalog.js";
 
+import {
+  assertCurrentRuntimeTransitions,
+  currentRuntimeSignatures,
+  reviewedCurrentRuntimeApprovals,
+  reviewedCurrentRuntimeSignature,
+} from "./managed-runtime-signature-fixture.ts";
+
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const packageName = "@agent-teams/docs-protocol-agent-teams";
 // Closed, reviewed formatter delta; released and migration evidence remain byte-exact.
@@ -158,40 +165,13 @@ const reviewedOfflineRuntimeSignatures = [
   },
 ];
 
-// ADR-0080 starts at the exact retained 3.2 forms; earlier evidence stays exact.
-const reviewedCurrentRuntimeApprovals = [
-  {
-    fingerprint: "sha256:d217a3405a38a55a9ad5b5b81aaeb00d9187036352e1dc3261a8324337d2dd17",
-    decisionId: "ADR-0080",
-  },
-  {
-    fingerprint: "sha256:524452d8d0ebb80dac9e88e733a51e924e3ce323dfaa65f92f706ceb91c2d4a3",
-    decisionId: "ADR-0080",
-  },
-];
-const reviewedCurrentRuntimeSignatures = reviewedOfflineRuntimeSignatures.map((row) => ({
-  reference: row.reference,
-  before: row.after,
-  after: row.after.replace('"3.2.0"', '"3.3.0"').replace('"11.24.0"', '"11.28.10"'),
-}));
+const reviewedCurrentRuntimeSignatures = currentRuntimeSignatures(reviewedOfflineRuntimeSignatures);
 
 function reviewedCurrentRuntimeItem(item, approvals) {
-  const row = reviewedCurrentRuntimeSignatures.find(
-    ({ reference }) => reference === item.canonicalReference,
-  );
-  if (row === undefined) {
-    return item;
-  }
-  assert.deepEqual(
-    approvals.filter(({ decisionId }) => decisionId === "ADR-0080"),
-    reviewedCurrentRuntimeApprovals,
-    "Current runtime signatures require the exact ADR-0080 compatibility approvals.",
-  );
-  assert.ok(
-    item.signature === row.before || item.signature === row.after,
-    "Current runtime signature must match the exact reviewed released or promoted form.",
-  );
-  return { ...item, signature: row.after };
+  return {
+    ...item,
+    signature: reviewedCurrentRuntimeSignature(item, approvals, reviewedCurrentRuntimeSignatures),
+  };
 }
 
 function reviewedPatchedRuntimeItem(item, approvals, currentPolicy = false) {
@@ -341,26 +321,11 @@ test("ADR-0079 runtime signatures bind exact successors and reject unapproved te
     reviewedOfflineRuntimeApprovals[1].fingerprint,
   );
   const currentApprovals = [...approvals, ...reviewedCurrentRuntimeApprovals];
-  const currentChanged = reviewedCurrentRuntimeSignatures.map((row) => {
-    const before = {
-      ...changed.find(({ before }) => before.canonicalReference === row.reference).after,
-    };
-    const after = { ...before, signature: row.after };
-    assert.deepEqual(reviewedCurrentRuntimeItem(before, currentApprovals), after);
-    assert.deepEqual(
-      reviewedPatchedRuntimeItem(after, currentApprovals, true),
-      before,
-      "A promoted 3.3 baseline retains the same exact reviewed 3.2 predecessor.",
-    );
-    assert.throws(
-      () => reviewedCurrentRuntimeItem({ ...after, signature: `${row.after}\n` }, currentApprovals),
-      /exact reviewed released or promoted form/u,
-    );
-    assert.throws(
-      () => reviewedCurrentRuntimeItem(before, approvals),
-      /exact ADR-0080 compatibility approvals/u,
-    );
-    return { before, after };
+  const currentChanged = assertCurrentRuntimeTransitions({
+    previous: changed,
+    approvals: currentApprovals,
+    rows: reviewedCurrentRuntimeSignatures,
+    normalizePrevious: reviewedPatchedRuntimeItem,
   });
   const currentEvidence = {
     ...evidence,

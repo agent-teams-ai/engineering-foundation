@@ -204,7 +204,7 @@ async function assertPnpmShimTarget(root: string, bin: string, target: string): 
   assert.equal(markers.length, 1);
   assert.equal(await realpath(markers[0]!.slice("# cmd-shim-target=".length)), target);
   const path = relative(dirname(bin), target).split(sep).join("/");
-  const argument = '"$basedir/' + path + '" "$@"';
+  const argument = '"$basedir_abs/' + path + '" "$@"';
   const windowsArgument = '"$basedir_win/' + path + '" "$@"';
   // Bind all exec slots of the pinned manager's generated shim, then execute
   // that installed entry itself. This does not interpret a shell program.
@@ -213,6 +213,7 @@ async function assertPnpmShimTarget(root: string, bin: string, target: string): 
     [
       '  exec "$basedir/node.exe"  ' + windowsArgument,
       '  exec "$basedir/node"  ' + argument,
+      "  exec node  " + windowsArgument,
       "  exec node  " + argument,
       "  exec node.exe  " + windowsArgument,
       "  exec node  " + argument,

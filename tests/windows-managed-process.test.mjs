@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { promises as fileSystemPromises, readFileSync, renameSync, writeFileSync } from "node:fs";
 import {
   cp,
   copyFile,
@@ -15,6 +15,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import { join } from "node:path";
@@ -549,12 +550,13 @@ windowsTest(
 windowsTest(
   "marker write failure forces wrapper termination without leaking controls",
   { timeout: TEST_TIMEOUT_MS },
-  async () => {
+  async ({ mock }) => {
     const previousRoots = await windowsControlRoots();
     const root = await mkdtemp(join(tmpdir(), "foundation Windows marker failure "));
     const startedPath = join(root, "started.json");
     let child;
     let managedPid;
+    let markerWriteMock;
     try {
       child = spawnWindowsManagedProcess({
         command: process.execPath,
@@ -563,7 +565,16 @@ windowsTest(
       });
       const controlRoot = await waitForNewWindowsControlRoot(previousRoots);
       ({ pid: managedPid } = await waitForJsonFile(startedPath));
-      await mkdir(join(controlRoot, "cancel"));
+      const marker = join(controlRoot, "cancel");
+      const originalWriteFile = fileSystemPromises.writeFile;
+      const failure = Object.assign(new Error("EISDIR: fixture marker write"), { code: "EISDIR" });
+      markerWriteMock = mock.method(fileSystemPromises, "writeFile", async (path, ...args) => {
+        if (path === marker) {
+          throw failure;
+        }
+        return originalWriteFile(path, ...args);
+      });
+      syncBuiltinESMExports();
       await assert.rejects(
         requestWindowsManagedProcessTermination(child),
         (error) =>
@@ -571,10 +582,16 @@ windowsTest(
           "code" in error &&
           (error.code === "EISDIR" || error.code === "EPERM"),
       );
+      assert.equal(
+        markerWriteMock.mock.calls.filter((call) => call.arguments[0] === marker).length,
+        1,
+      );
       assert.ok(child.exitCode !== null || child.signalCode !== null);
       await waitForProcessExit(managedPid);
       await assertNoNewWindowsControlRoots(previousRoots);
     } finally {
+      markerWriteMock?.mock.restore();
+      syncBuiltinESMExports();
       if (child?.exitCode === null && child.signalCode === null) {
         const exit = once(child, "exit");
         child.kill("SIGKILL");
@@ -592,7 +609,7 @@ for (const confirmationFailure of ["invalid", "read"]) {
   windowsTest(
     `confirmation ${confirmationFailure} failure forces wrapper termination without leaking controls`,
     { timeout: TEST_TIMEOUT_MS },
-    async () => {
+    async ({ mock }) => {
       const previousRoots = await windowsControlRoots();
       const root = await mkdtemp(
         join(tmpdir(), `foundation Windows ${confirmationFailure} failure `),
@@ -600,6 +617,7 @@ for (const confirmationFailure of ["invalid", "read"]) {
       const startedPath = join(root, "started.json");
       let child;
       let managedPid;
+      let confirmationReadMock;
       try {
         child = spawnWindowsManagedProcess({
           command: process.execPath,
@@ -611,7 +629,21 @@ for (const confirmationFailure of ["invalid", "read"]) {
         if (confirmationFailure === "invalid") {
           await writeNewFileExclusive(join(controlRoot, "contained"), "INVALID");
         } else {
-          await mkdir(join(controlRoot, "contained"));
+          const marker = join(controlRoot, "contained");
+          const originalReadFile = fileSystemPromises.readFile;
+          confirmationReadMock = mock.method(
+            fileSystemPromises,
+            "readFile",
+            async (path, ...args) => {
+              if (path === marker) {
+                throw Object.assign(new Error("EISDIR: fixture confirmation read"), {
+                  code: "EISDIR",
+                });
+              }
+              return originalReadFile(path, ...args);
+            },
+          );
+          syncBuiltinESMExports();
         }
         await assert.rejects(
           waitForWindowsManagedProcessContainment(child),
@@ -619,10 +651,20 @@ for (const confirmationFailure of ["invalid", "read"]) {
             ? /invalid containment confirmation/u
             : /EISDIR|illegal operation/u,
         );
+        if (confirmationReadMock !== undefined) {
+          assert.equal(
+            confirmationReadMock.mock.calls.filter(
+              (call) => call.arguments[0] === join(controlRoot, "contained"),
+            ).length,
+            1,
+          );
+        }
         assert.ok(child.exitCode !== null || child.signalCode !== null);
         await waitForProcessExit(managedPid);
         await assertNoNewWindowsControlRoots(previousRoots);
       } finally {
+        confirmationReadMock?.mock.restore();
+        syncBuiltinESMExports();
         if (child?.exitCode === null && child.signalCode === null) {
           const exit = once(child, "exit");
           child.kill("SIGKILL");

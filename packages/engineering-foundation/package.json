@@ -1,6 +1,6 @@
 {
   "name": "@agent-teams/engineering-foundation",
-  "version": "4.1.0",
+  "version": "4.2.2",
   "description": "Versioned engineering policy, tooling, and conformance for Agent Teams repositories.",
   "homepage": "https://github.com/agent-teams-ai/engineering-foundation#readme",
   "bugs": {
@@ -101,6 +101,10 @@
       "types": "./dist/source-graph.d.ts",
       "import": "./dist/source-graph.js"
     },
+    "./sdk-generation": {
+      "types": "./dist/sdk-generation.d.ts",
+      "import": "./dist/sdk-generation.js"
+    },
     "./sdk-growth-authority": {
       "types": "./dist/sdk-growth-authority.d.ts",
       "import": "./dist/sdk-growth-authority.js"
@@ -121,6 +125,7 @@
     "@agent-teams/repository-mutation": "workspace:*",
     "@microsoft/api-extractor-model": "catalog:",
     "@microsoft/tsdoc": "catalog:",
+    "@types/node": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "jsonc-parser": "catalog:",
@@ -131,7 +136,6 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
     "@types/proper-lockfile": "catalog:"
   },
   "engines": {

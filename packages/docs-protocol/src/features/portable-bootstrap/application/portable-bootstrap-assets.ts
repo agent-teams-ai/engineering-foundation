@@ -176,6 +176,12 @@ Choose the Diataxis category matching the reader's need, or use an ADR for a dur
 5. Refresh bounded agent context with \`docs-protocol context --consumer . --profile docs.config.yaml\`.
 6. Verify authorities and documents with \`docs-protocol check --consumer . --profile docs.config.yaml\`.
 
+Exact find searches IDs, titles, summaries, headings and Markdown bodies.
+Use \`--fuzzy\` only for advisory metadata suggestions; it does not search bodies.
+Context contains bounded summaries and source links, not document bodies. Read the linked source before acting.
+If discovery fails, inspect the reported path and run the check in step 6; repair invalid metadata or duplicate IDs before relying on a query.
+Code anchors check matching contained file paths, not semantic agreement between prose and code.
+
 Start from the matching template in \`.docs-protocol/templates\` and replace every placeholder.
 Keep metadata valid against \`.docs-protocol/metadata.schema.json\` and select a declared owner.
 Create files only and never overwrite an existing document for a new-document request.

@@ -70,14 +70,14 @@ async function removeNewWindowsControlRoots(previousRoots) {
 
 async function withFailingSynchronousControlCleanup(mockTracker, callback) {
   const cleanupError = new Error("synthetic control cleanup failure");
-  const mockedRmSync = mockTracker.method(fileSystem, "rmSync", () => {
+  const mockedRmdirSync = mockTracker.method(fileSystem, "rmdirSync", () => {
     throw cleanupError;
   });
   syncBuiltinESMExports();
   try {
     return await callback(cleanupError);
   } finally {
-    mockedRmSync.mock.restore();
+    mockedRmdirSync.mock.restore();
     syncBuiltinESMExports();
   }
 }
@@ -334,7 +334,7 @@ test(
         command: "powershell.exe",
         args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
         cwd: root,
-        timeoutMs: 5_000,
+        timeoutMs: PROCESS_DEADLINE_MS,
       });
       const reported = await waitForPidFile(pidPath);
       processes = [reported.parent, reported.child];

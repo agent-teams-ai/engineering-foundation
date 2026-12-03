@@ -189,3 +189,21 @@ cooperative process-group containment. Provisioned TEST bytes prove neither
 vendor authenticity nor central authorization.
 Artifact provenance, managed behavioral receipts, canary, release, consumer
 adoption, activation, backup and recovery belong to later checkpoints/owners.
+
+## Current policy 3.2 offline metadata qualification
+
+[ADR-0079](../decisions/0079-offline-capable-managed-pnpm-policy.md) adds the
+current pnpm 11.24.0 offline regression to the closed Linux x64 inventory in
+shard 4. The independent historical custody tests and their exact pnpm 11.20.0
+package remain unchanged. `scripts/provision-current-managed-pnpm.ts` verifies
+the pinned public archive and actual executable before exporting
+`CURRENT_MANAGED_TEST_PNPM_ROOT` to shards 4, 6 and 8. Shard 6 retains actual
+public canary receipt observation. Shard 8 also checks strict
+installation on physical Node 24.22.3 and 26.12.1. A missing required tool fails.
+
+The new test obtains metadata and tarball bytes from an owned loopback registry
+through genuine online pnpm installation. It then proves cold offline metadata
+refusal and warm offline fetch/install under release-age and trust policy,
+without HTTP requests, lockfile changes, lifecycle execution or pnpm hooks.
+Windows and macOS keep their previous portable coverage; this Linux target
+qualification does not claim an additional managed platform.

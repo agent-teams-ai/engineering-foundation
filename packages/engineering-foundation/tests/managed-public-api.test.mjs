@@ -105,7 +105,60 @@ const reviewedPatchedRuntimeSignatures = [
   },
 ];
 
-function reviewedPatchedRuntimeItem(item, approvals) {
+// ADR-0079 adds this closed policy 3.2 successor; ADR-0076 evidence stays exact.
+const reviewedOfflineRuntimeApprovals = [
+  {
+    fingerprint: "sha256:4e8621d437f2a05be345c7e09af58f5a4fb713c76b384ae84afb64fb9dbdb0d1",
+    decisionId: "ADR-0079",
+  },
+  {
+    fingerprint: "sha256:9fe93510faa751890dfde4abc6fccca76317cea0c9ea796cf8187a4f1546af8c",
+    decisionId: "ADR-0079",
+  },
+];
+const reviewedOfflineRuntimeSignatures = [
+  {
+    reference:
+      "@agent-teams/docs-protocol-agent-teams!DocsProtocolQualificationCohortEvidenceV3#policy:member",
+    before:
+      'readonly policy: {\n    readonly id: "agent-teams.docs-protocol-current-policy";\n    readonly version: "3.1.0";\n    readonly sourceDigest: `sha256:${string}`;\n};',
+    after:
+      'readonly policy: {\n    readonly id: "agent-teams.docs-protocol-current-policy";\n    readonly version: "3.2.0";\n    readonly sourceDigest: `sha256:${string}`;\n};',
+  },
+  {
+    reference:
+      "@agent-teams/docs-protocol-agent-teams!DocsProtocolQualificationCohortEvidenceV3#runtime:member",
+    before:
+      'readonly runtime: {\n    readonly selectedLane: "node-26-managed-qualified";\n    readonly node: ">=26.12.1 <27";\n    readonly pnpm: ">=11.17.0 <12";\n    readonly qualificationRuntime: {\n        readonly nodeVersion: "26.12.1";\n        readonly pnpmVersion: "11.20.0";\n        readonly platform: "linux";\n        readonly architecture: "x64";\n    };\n    readonly runtimeClosureDigest: `sha256:${string}`;\n};',
+    after:
+      'readonly runtime: {\n    readonly selectedLane: "node-26-managed-qualified";\n    readonly node: ">=26.12.1 <27";\n    readonly pnpm: ">=11.17.0 <12";\n    readonly qualificationRuntime: {\n        readonly nodeVersion: "26.12.1";\n        readonly pnpmVersion: "11.24.0";\n        readonly platform: "linux";\n        readonly architecture: "x64";\n    };\n    readonly runtimeClosureDigest: `sha256:${string}`;\n};',
+  },
+  {
+    reference:
+      "@agent-teams/docs-protocol-agent-teams!DocsProtocolQualificationCohortV3Receipt#policy:member",
+    before:
+      'readonly policy: {\n    readonly id: "agent-teams.docs-protocol-current-policy";\n    readonly version: "3.1.0";\n    readonly sourceDigest: `sha256:${string}`;\n};',
+    after:
+      'readonly policy: {\n    readonly id: "agent-teams.docs-protocol-current-policy";\n    readonly version: "3.2.0";\n    readonly sourceDigest: `sha256:${string}`;\n};',
+  },
+  {
+    reference:
+      "@agent-teams/docs-protocol-agent-teams!DocsProtocolQualificationCohortV3Receipt#runtime:member",
+    before:
+      'readonly runtime: {\n    readonly selectedLane: "node-26-managed-qualified";\n    readonly node: ">=26.12.1 <27";\n    readonly pnpm: ">=11.17.0 <12";\n    readonly qualificationRuntime: {\n        readonly nodeVersion: "26.12.1";\n        readonly pnpmVersion: "11.20.0";\n        readonly platform: "linux";\n        readonly architecture: "x64";\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: `sha256:${string}`;\n    };\n};',
+    after:
+      'readonly runtime: {\n    readonly selectedLane: "node-26-managed-qualified";\n    readonly node: ">=26.12.1 <27";\n    readonly pnpm: ">=11.17.0 <12";\n    readonly qualificationRuntime: {\n        readonly nodeVersion: "26.12.1";\n        readonly pnpmVersion: "11.24.0";\n        readonly platform: "linux";\n        readonly architecture: "x64";\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: `sha256:${string}`;\n    };\n};',
+  },
+  {
+    reference: "@agent-teams/docs-protocol-agent-teams!UnselectedCohortV3#runtime:member",
+    before:
+      'readonly runtime: {\n    readonly policy: {\n        readonly id: "agent-teams.docs-protocol-current-policy";\n        readonly version: "3.1.0";\n        readonly digest: string;\n    };\n    readonly selectedLane: "node-24-production-default" | "node-26-managed-qualified";\n    readonly node: string;\n    readonly pnpm: string;\n    readonly qualificationRuntime: {\n        readonly nodeVersion: string;\n        readonly pnpmVersion: string;\n        readonly platform: string;\n        readonly architecture: string;\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: string;\n    };\n};',
+    after:
+      'readonly runtime: {\n    readonly policy: {\n        readonly id: "agent-teams.docs-protocol-current-policy";\n        readonly version: "3.2.0";\n        readonly digest: string;\n    };\n    readonly selectedLane: "node-24-production-default" | "node-26-managed-qualified";\n    readonly node: string;\n    readonly pnpm: string;\n    readonly qualificationRuntime: {\n        readonly nodeVersion: string;\n        readonly pnpmVersion: string;\n        readonly platform: string;\n        readonly architecture: string;\n    };\n    readonly runtimeClosure: {\n        readonly domain: "agent-teams.docs-runtime-closure/v2";\n        readonly digest: string;\n    };\n};',
+  },
+];
+
+function reviewedPatchedRuntimeItem(item, approvals, currentPolicy = false) {
   const row = reviewedPatchedRuntimeSignatures.find(
     ({ reference }) => reference === item.canonicalReference,
   );
@@ -117,11 +170,31 @@ function reviewedPatchedRuntimeItem(item, approvals) {
     reviewedPatchedRuntimeApprovals,
     "Patched runtime signatures require the exact ADR-0076 compatibility approvals.",
   );
+  const successor = currentPolicy
+    ? reviewedOfflineRuntimeSignatures.find(
+        ({ reference }) => reference === item.canonicalReference,
+      )
+    : undefined;
+  if (currentPolicy) {
+    assert.ok(successor, "Current runtime signature requires one exact ADR-0079 successor.");
+    assert.equal(
+      successor.before,
+      row.after,
+      "ADR-0079 starts at the exact retained ADR-0076 successor.",
+    );
+    assert.deepEqual(
+      approvals.filter(({ decisionId }) => decisionId === "ADR-0079"),
+      reviewedOfflineRuntimeApprovals,
+      "Offline runtime signatures require the exact ADR-0079 compatibility approvals.",
+    );
+  }
   assert.ok(
-    item.signature === row.before || item.signature === row.after,
+    item.signature === row.before ||
+      item.signature === row.after ||
+      (successor !== undefined && item.signature === successor.after),
     "Patched runtime signature must match the exact reviewed released or promoted form.",
   );
-  return { ...item, signature: row.after };
+  return { ...item, signature: successor?.after ?? row.after };
 }
 
 test("ADR-0076 runtime signatures bind the exact approved delta and reject unknown text", () => {
@@ -169,6 +242,64 @@ test("ADR-0076 runtime signatures bind the exact approved delta and reject unkno
     signature: 'readonly runtime: { readonly node: ">=26.0.0 <27"; };',
   };
   assert.equal(reviewedPatchedRuntimeItem(historical, []), historical);
+});
+
+test("ADR-0079 runtime signatures bind exact successors and reject unapproved text", () => {
+  const approvals = [...reviewedPatchedRuntimeApprovals, ...reviewedOfflineRuntimeApprovals];
+  const changed = reviewedOfflineRuntimeSignatures.map((row) => {
+    const before = {
+      canonicalReference: row.reference,
+      kind: "PropertySignature",
+      parentReference: `${row.reference.split("#")[0]}:interface`,
+      parentKind: "Interface",
+      signature: row.before,
+    };
+    const after = { ...before, signature: row.after };
+    assert.deepEqual(reviewedPatchedRuntimeItem(before, approvals, true), after);
+    assert.deepEqual(reviewedPatchedRuntimeItem(after, approvals, true), after);
+    for (const signature of [row.before, row.after]) {
+      assert.throws(
+        () =>
+          reviewedPatchedRuntimeItem({ ...before, signature: `${signature}\n` }, approvals, true),
+        /exact reviewed released or promoted form/u,
+      );
+    }
+    for (const approval of reviewedOfflineRuntimeApprovals) {
+      assert.throws(
+        () =>
+          reviewedPatchedRuntimeItem(
+            before,
+            approvals.filter(({ fingerprint }) => fingerprint !== approval.fingerprint),
+            true,
+          ),
+        /exact ADR-0079 compatibility approvals/u,
+      );
+    }
+    assert.throws(
+      () => reviewedPatchedRuntimeItem(after, approvals),
+      /exact reviewed released or promoted form/u,
+    );
+    return { before, after };
+  });
+  const evidence = {
+    addedEntrypoints: [],
+    removedEntrypoints: [],
+    entrypoints: [".", "./qualification"].map((exportPath) => ({
+      exportPath,
+      added: [],
+      changed,
+      removed: [],
+    })),
+  };
+  assert.equal(
+    `sha256:${new NodeChangeFingerprint().sha256(JSON.stringify(evidence))}`,
+    reviewedOfflineRuntimeApprovals[1].fingerprint,
+  );
+  const historical = {
+    canonicalReference: `${packageName}!QualifiedDocsCohortV1#runtime:member`,
+    signature: 'readonly runtime: { readonly node: ">=26.0.0 <27"; };',
+  };
+  assert.equal(reviewedPatchedRuntimeItem(historical, [], true), historical);
 });
 
 function reviewedGeneration3Item(item) {
@@ -295,10 +426,10 @@ test("managed composition preserves published function declarations and planner 
         );
         assert.deepEqual(
           releasedIsNative
-            ? reviewedPatchedRuntimeItem(reviewedItem, policy.approvedBreakingChanges)
+            ? reviewedPatchedRuntimeItem(reviewedItem, policy.approvedBreakingChanges, true)
             : reviewedItem,
           releasedIsNative
-            ? reviewedPatchedRuntimeItem(item, policy.approvedBreakingChanges)
+            ? reviewedPatchedRuntimeItem(item, policy.approvedBreakingChanges, true)
             : item,
           "released item must match its exact reviewed extractor side and approved successor",
         );
@@ -306,6 +437,7 @@ test("managed composition preserves published function declarations and planner 
       const nativeItem = reviewedPatchedRuntimeItem(
         reviewedGeneration3Item(releasedIsNative ? item : (toolChange?.after ?? item)),
         policy.approvedBreakingChanges,
+        true,
       );
       const acceptedConsumerIntegrationDesiredState =
         item.canonicalReference === `${packageName}!ConsumerIntegrationDesiredState:type`

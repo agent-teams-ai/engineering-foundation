@@ -21,10 +21,38 @@ function within(root: string, path: string): boolean {
   return suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix);
 }
 
+function diagnosticPath(path: string): string {
+  return path.length <= 512 ? path : path.slice(0, 511) + "…";
+}
+
 async function admittedFile(path: string, root: string): Promise<string> {
   const physical = await realpath(path);
-  if (!within(root, physical) || !(await stat(physical)).isFile()) {
-    throw new Error("Repository TypeScript file escapes its installed package or is not regular.");
+  const contained = within(root, physical);
+  const metadata = contained ? await stat(physical) : undefined;
+  if (!contained || !metadata?.isFile()) {
+    const observation = {
+      reason: contained ? "not-regular" : "outside-package",
+      packageRoot: diagnosticPath(root),
+      requestedPath: diagnosticPath(path),
+      physicalPath: diagnosticPath(physical),
+      relativePath: diagnosticPath(relative(root, physical)),
+      contained,
+      file:
+        metadata === undefined
+          ? null
+          : {
+              kind: metadata.isDirectory() ? "directory" : "other",
+              mode: metadata.mode,
+              device: metadata.dev,
+              inode: metadata.ino,
+              links: metadata.nlink,
+              size: metadata.size,
+            },
+    };
+    throw new Error(
+      "Repository TypeScript file escapes its installed package or is not regular. " +
+        JSON.stringify(observation),
+    );
   }
   return physical;
 }

@@ -8,16 +8,12 @@
     "moduleResolution": "NodeNext",
     "noEmit": true,
     "paths": {
-      "@agent-teams/ci-input-proof": [
-        "./packages/ci-input-proof/src/index.ts"
-      ]
+      "@agent-teams/ci-input-proof": ["./packages/ci-input-proof/src/index.ts"]
     },
     "skipLibCheck": true,
     "strict": true,
     "target": "ES2024",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "verbatimModuleSyntax": true
   },
   "include": [
@@ -28,6 +24,13 @@
     "scripts/packed-release-checks.ts",
     "scripts/packaging-pnpm.ts",
     "scripts/public-docs-quickstart.ts",
+    "scripts/docs-search-benchmark.ts",
+    "scripts/docs-hybrid-companion-e2e.ts",
+    "scripts/docs-hybrid-policy.ts",
+    "scripts/docs-hybrid-search.ts",
+    "scripts/sdk-generation-e2e.ts",
+    "scripts/packed-sdk-generation.ts",
+    "tests/generated-sdk-observation-cases.ts",
     "scripts/public-docs-documented-e2e.ts",
     "scripts/pack-quality-assets.ts",
     "tools/**/*.mts",
@@ -189,6 +192,9 @@
     "packages/engineering-foundation/tests/public-api-native-spelling-cases.ts",
     "tests/support/release-section-cases.ts",
     "packages/docs-protocol/tests/bounded-adoption-input.test.ts",
+    "packages/docs-protocol/tests/query-evidence.test.ts",
+    "scripts/registry-docs-query-qualification.ts",
+    "tests/registry-docs-query-qualification.test.ts",
     "packages/engineering-foundation/tests/workspace-report-provenance-cases.ts",
     "tests/source-inventory-observation.test.ts",
     "tools/typescript-admission.ts",
@@ -228,6 +234,7 @@
     "tests/local-mode-settlement.test.ts",
     "scripts/effect-fixture-dependencies.ts",
     "scripts/packed-consumer-installation.ts",
+    "scripts/packed-consumer-native-public-api.ts",
     "scripts/packed-effect-diagnostics-qualification.ts",
     "scripts/packed-effect-diagnostics-fixtures.ts",
     "scripts/packed-effect-diagnostics-growth.ts",
@@ -235,6 +242,14 @@
     "tests/fixtures/effect-diagnostics/growth/generate.ts",
     "scripts/effect-registry-frozen-client.ts",
     "tests/effect-registry-frozen-client.test.ts",
-    "scripts/packed-documentation-local-references.ts"
+    "scripts/packed-documentation-local-references.ts",
+    "scripts/provision-current-managed-pnpm.ts",
+    "tests/support/git-index-snapshot-lifecycle.ts",
+    "tests/support/git-index-snapshot-bun-observation.ts",
+    "tests/support/git-index-snapshot-bun-evidence.ts",
+    "tests/support/registry-install-failure-evidence.ts",
+    "tests/support/quality-closure-failure-evidence.ts",
+    "tests/support/windows-ntfs-fixture.ts",
+    "tests/support/c1-owned-child-observer.ts"
   ]
 }

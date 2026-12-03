@@ -13,6 +13,7 @@ import {
 const lanes = ["a", "b", "c", "d", "e"] as const;
 const loader = "tests/source-dependency-loader-cli.test.mjs";
 const linuxOnly = [
+  "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts",
   "packages/docs-protocol-agent-teams/tests/managed-runtime-observation.test.mjs",
   "packages/docs-protocol-agent-teams/tests/managed-runtime-process.test.mjs",
   "packages/docs-protocol-agent-teams/tests/managed-runtime-attempt-close.test.mjs",
@@ -164,7 +165,7 @@ void test("five fixed Windows lanes retain exact real canonical inventory and ma
       canonical.indexOf(qualificationCohort),
       canonical.indexOf(canaryGeneration3),
     ],
-    [14, 35, 112, 148, 230],
+    [14, 35, 113, 149, 233],
   );
   const lanePolicy: unknown = JSON.parse(
     await readFile(new URL("../tests/manifests/windows-lanes.v1.json", import.meta.url), "utf8"),

@@ -31,6 +31,7 @@
         "tests/fixtures/source-dependencies/v2-valid/packages/core/src/index.ts",
         "tests/fixtures/suppression-governance/valid/src/index.ts",
         "tests/support/document-authoring-schema-closures.mjs",
+        "tests/support/git-index-snapshot-bun-observation.ts",
         "tests/support/record-repository-runtime.mts",
         "tests/support/swap-git-marker-before-open.mts",
         "tests/fixtures/**/scripts/*.mjs",

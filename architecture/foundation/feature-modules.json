@@ -798,7 +798,8 @@
           ],
           "testRoots": [
             "packages/docs-protocol/tests/cli-contract.test.mjs",
-            "packages/docs-protocol/tests/envelope-schema.test.mjs"
+            "packages/docs-protocol/tests/envelope-schema.test.mjs",
+            "packages/docs-protocol/tests/query-evidence.test.ts"
           ]
         },
         {
@@ -890,6 +891,8 @@
             "packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts",
             "packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts",
             "packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3.test.ts",
+            "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts",
+            "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts",
             "packages/docs-protocol-agent-teams/tests/canonical-managed-state-v2.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-integration-authority-response-streaming.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-integration-characterization.test.mjs",
@@ -938,6 +941,7 @@
             "packages/docs-protocol-agent-teams/tests/qualification-cli-v3.test.mjs",
             "packages/docs-protocol-agent-teams/tests/qualification-v3.test.mjs",
             "packages/docs-protocol-agent-teams/tests/qualification-cohort-v3-fixtures.mts",
+            "packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts",
             "packages/docs-protocol-agent-teams/tests/qualification-cohort-v3.test.mts",
             "packages/docs-protocol-agent-teams/tests/restoration-lock-inputs.test.mts",
             "packages/docs-protocol-agent-teams/tests/restoration-lock.test.mts",
@@ -1005,6 +1009,7 @@
         "packages/engineering-foundation/src/scaffolding/index.ts",
         "packages/engineering-foundation/src/scaffolding/qualification.ts",
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
+        "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
         "packages/engineering-foundation/src/source-graph.ts"
       ],
@@ -1021,6 +1026,7 @@
         "packages/engineering-foundation/src/foundation-state-contract.ts",
         "packages/engineering-foundation/src/scaffolding/qualification.ts",
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
+        "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
         "packages/engineering-foundation/src/source-graph.ts"
       ],
@@ -1037,6 +1043,10 @@
             },
             {
               "path": "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/application/model/buf-breaking-qualification.ts",
+              "owner": "engineering-foundation/contract-protobuf-evolution"
+            },
+            {
+              "path": "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/compare-generated-sdk.ts",
               "owner": "engineering-foundation/contract-protobuf-evolution"
             },
             {
@@ -1304,6 +1314,7 @@
                 "packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process.ts",
+                "packages/engineering-foundation/src/process-execution/windows-control-retirement.ts",
                 "packages/engineering-foundation/src/process-execution/windows-process-host.ts"
               ]
             },

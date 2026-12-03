@@ -1,5 +1,47 @@
 # @agent-teams/engineering-foundation
 
+## 4.2.2
+
+### Patch Changes
+
+- [#512](https://github.com/agent-teams-ai/engineering-foundation/pull/512) [`acb6c06`](https://github.com/agent-teams-ai/engineering-foundation/commit/acb6c06a1a072603c035a8e0972c8b2e0e07ebca) Thanks [@777genius](https://github.com/777genius)! - Drain already-started asset and native gate mapping reads before returning the first input failure. Preserve existing error precedence, parallel execution and mapping order so rejected batches finish before callers clean up their resources.
+
+  Release Feature Module Standard with the updated exact Foundation development dependency in its canonical packed manifest.
+
+  Keep private Git index snapshots alive until admitted read processes settle, and refuse new reads once their owner starts cleanup. Preserve callback results and errors, including the existing precedence of removal failures.
+
+  Keep package-local path names when resolving contained regular files through Node's callback realpath API. Preserve all containment, symlink, descriptor stability, byte-limit and cleanup checks.
+
+  Use a private promise bridge for callback realpath within the existing filesystem adapter boundary, preserving string and Buffer results and original filesystem errors.
+
+  Reject awaited Windows process containment when its private control directory cannot be retired. Preserve bounded cleanup attempts, original startup failures and safe deferred cleanup; report the retirement phase and bounded filesystem code while retaining the original cause.
+
+  Retire only the five files owned by the Windows control protocol, then remove its empty directory without recursive traversal. Refuse unexpected root kinds and retain unexpected entries, preserving bounded retries and operation-specific filesystem errors.
+
+  Retire only the private Git index snapshot and its two recognized lock artifacts after admitted reads settle. Preserve unexpected entries, original cleanup failures and existing failure precedence without recursive traversal or additional retries.
+
+## 4.2.1
+
+### Patch Changes
+
+- [#503](https://github.com/agent-teams-ai/engineering-foundation/pull/503) [`6ecec42`](https://github.com/agent-teams-ai/engineering-foundation/commit/6ecec422011bd2254d0d092a08617c2dfa6f2147) Thanks [@777genius](https://github.com/777genius)! - Keep Foundation's existing exact Node types provider in its required dependencies
+  so its API model's optional peer resolves identically in isolated and consuming
+  repositories. Preserve the consumer's own Node types selection. Refresh the FMS
+  package for its changed exact development dependency on Foundation; its public API
+  and compatible peer window are unchanged.
+
+  Allow package self-checks to inspect required packages that contain only type
+  declarations. Keep rejection of missing packages, missing declaration files, and
+  broken JavaScript entries.
+
+## 4.2.0
+
+### Minor Changes
+
+- [#491](https://github.com/agent-teams-ai/engineering-foundation/pull/491) [`2cb1f29`](https://github.com/agent-teams-ai/engineering-foundation/commit/2cb1f2905d68a71bcc198e362a3a204e36bf7a70) Thanks [@777genius](https://github.com/777genius)! - Expose a development-only generated SDK output observation entrypoint. Reuse existing contract evidence without changing the normal capability configuration or introducing a generator.
+
+  Release Feature Module Standard with the updated exact Foundation development dependency in its packed manifest while retaining its compatible optional peer range.
+
 ## 4.1.0
 
 ### Minor Changes

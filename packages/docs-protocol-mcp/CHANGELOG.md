@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [[`437b482`](https://github.com/agent-teams-ai/engineering-foundation/commit/437b4820bd0f27e3c2e110adf4dc80cc56f01f78)]:
+  - @agent-teams/docs-protocol@0.7.1
+
+## 0.2.13
+
+### Patch Changes
+
+- Updated dependencies [[`a529023`](https://github.com/agent-teams-ai/engineering-foundation/commit/a529023b50c7714e249056bb1b518c5143c788c1)]:
+  - @agent-teams/docs-protocol@0.7.0
+
 ## 0.2.12
 
 ### Patch Changes

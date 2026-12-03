@@ -13,6 +13,7 @@
     "source-inline-types.test.ts",
     "package-export-matcher.test.ts",
     "public-docs-documented.test.ts",
+    "docs-search-benchmark.test.ts",
     "sdk-json-record.test.ts",
     "architecture-baseline-replacement.test.ts",
     "findings-baseline-write-safety.test.ts",
@@ -97,6 +98,7 @@
     "feature-module-quality-topology.test.ts",
     "known-file-transaction-admission.test.ts",
     "pack-peer-release-cases.ts",
+    "generated-sdk-observation-cases.ts",
     "pack-manifest-authority-cases.ts",
     "pack-manifest-qualification-cases.ts",
     "local-mode.test.ts",
@@ -107,6 +109,13 @@
     "command-results.test.ts",
     "support/command-host-fixture.ts",
     "local-mode-settlement.test.ts",
-    "effect-registry-frozen-client.test.ts"
+    "effect-registry-frozen-client.test.ts",
+    "support/git-index-snapshot-lifecycle.ts",
+    "support/git-index-snapshot-bun-observation.ts",
+    "support/git-index-snapshot-bun-evidence.ts",
+    "support/registry-install-failure-evidence.ts",
+    "support/quality-closure-failure-evidence.ts",
+    "support/windows-ntfs-fixture.ts",
+    "support/c1-owned-child-observer.ts"
   ]
 }

@@ -1,0 +1,117 @@
+name: Optional documentation-procedure verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-procedure-pilot-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          base-ref: ${{ github.event.pull_request.base.sha || github.event.before || github.event.repository.default_branch }}
+          head-ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fail-on-severity: moderate
+          vulnerability-check: true
+          warn-only: false
+  doc-detective:
+    needs: dependency-review
+    if: github.repository == 'agent-teams-ai/engineering-foundation' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'docs:pilot'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      CI: "1"
+      DOC_DETECTIVE_AUTOINSTALL: "0"
+      DOC_DETECTIVE_SKIP_AUTO_UPDATE: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.12.1"
+      - name: Resolve only the reviewed Markdown procedure
+        id: resolve
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
+            --input docs/reference/optional-docs-runtime-preflight.md \
+            --dry-run > "${RUNNER_TEMP}/docs-procedure-resolved.json"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { createHash } from "node:crypto";
+            const source = readFileSync("docs/reference/optional-docs-runtime-preflight.md", "utf8");
+            const plan = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/docs-procedure-resolved.json", "utf8"));
+            const tests = Array.isArray(plan.specs) ? plan.specs.flatMap((spec) => spec.tests ?? []) : [];
+            const selected = tests.filter((entry) => entry.testId === "docs-runtime-preflight");
+            const contexts = selected.length === 1 && tests.length === 1 ? selected[0].contexts : null;
+            const actualSteps = Array.isArray(contexts) && contexts.length === 1 ? contexts[0].steps : null;
+            const sourceAnnotations = [...source.matchAll(/<!-- step (\{[^\n]+\}) -->/g)].map((match) => JSON.parse(match[1]));
+            const sourceSteps = sourceAnnotations.map((step) => step.runShell);
+            const sourceSha256 = createHash("sha256").update(JSON.stringify(sourceAnnotations)).digest("hex");
+            if (sourceSha256 !== "f81ce94005e2a6f84c0ca606f89276b80170ab77ec6414a1152c9acc0916ef51") {
+              throw new Error("Documentation shell instructions changed since review; refuse execution");
+            }
+            const actual = Array.isArray(actualSteps) ? actualSteps.map((step) => {
+              const action = step.runShell;
+              if (typeof action === "string") return action;
+              if (action && typeof action === "object" && typeof action.command === "string") return action.command;
+              return null;
+            }) : null;
+            console.log(JSON.stringify({selectedTestCount:selected.length, testCount:tests.length,sourceSteps:sourceSteps.length,actualSteps:actual?.length},null,2));
+            if (actual === null || actual.length !== 2 || sourceSteps.length !== 2 ||
+                actual.some((value,index) => value === null || value !== sourceSteps[index])) {
+              throw new Error("Doc Detective must resolve exactly two original shell annotations and no other tests");
+            }
+          '
+      - name: Execute the same explicitly reviewed documentation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
+            --input docs/reference/optional-docs-runtime-preflight.md \
+            --allow-unsafe --plain
+      - name: Reject an intentionally wrong documented command
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sed 's#docs/reference/open-source-docs-protocol.md#docs/reference/THIS-FILE-MUST-NOT-EXIST.md#g' docs/reference/optional-docs-runtime-preflight.md > "$RUNNER_TEMP/invalid-docs-procedure.md"
+          if npm exec --yes --package=doc-detective@5.7.0 -- doc-detective \
+            --no-auto-update --no-telemetry \
+            --config .github/doc-detective-pilot.json \
+            --test "^docs-runtime-preflight$" \
+            --input "$RUNNER_TEMP/invalid-docs-procedure.md" \
+            --allow-unsafe --plain > "$RUNNER_TEMP/negative-docs-procedure.log" 2>&1; then
+            echo "::error::A broken documentation procedure was accepted"
+            exit 1
+          fi
+          grep -E 'FAIL.*docs-runtime-preflight' "$RUNNER_TEMP/negative-docs-procedure.log"
+      - name: Assert no browser runtime was downloaded
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ ! -d "${HOME}/.cache/doc-detective/browsers" ]]
+          [[ ! -d "${HOME}/.doc-detective/browsers" ]]

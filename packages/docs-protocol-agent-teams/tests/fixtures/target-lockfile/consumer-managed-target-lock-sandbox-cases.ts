@@ -7,8 +7,10 @@ import { dirname, join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { NodeConsumerUpgradeSandbox } from "../../../dist/consumer-integration/adapters/node-consumer-upgrade-sandbox.js";
 import { assertFrozenTargetLockInstall } from "./consumer-target-lock-input-assertions.ts";
+import { runGit } from "../../consumer-upgrade-e2e-fixtures.mjs";
 import {
   at,
+  consumerNodeEngine,
   encoded,
   record,
   seedManagedTargetLockSandbox,
@@ -16,9 +18,9 @@ import {
 
 type SandboxFixture = Awaited<ReturnType<typeof seedManagedTargetLockSandbox>>;
 interface Effects {
-  readonly installs: string[][];
+  readonly installs: { readonly phase: "source" | "target"; readonly args: string[] }[];
   stagedRoot: string | undefined;
-  tamper: "none" | "install" | "apply" | "capture";
+  tamper: "none" | "source-install" | "source-drift" | "install" | "apply" | "capture";
 }
 
 function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects): void {
@@ -65,12 +67,35 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
             return JSON.stringify({ node, platform: "linux", architecture: "x64" });
           }
           if (args[0] === corepack && args.includes("--version")) {
-            return "11.20.0\n";
+            return executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
+              ? "11.20.0\n"
+              : "11.24.0\n";
           }
           if (args[0] === corepack && args.includes("install")) {
+            const phase =
+              executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
+                ? "source"
+                : "target";
+            effects.installs.push({ phase, args: args.slice(1) });
+            assertFrozenTargetLockInstall(args.slice(1), true);
+            assert.equal(
+              at(JSON.parse(await readFile(join(cwd, "package.json"), "utf8")), "engines")["node"],
+              consumerNodeEngine,
+            );
+            assert.deepEqual(
+              await readFile(join(cwd, "pnpm-lock.yaml")),
+              phase === "source" ? f.beforeBytes : f.selectedBytes,
+            );
+            if (phase === "source") {
+              if (effects.tamper === "source-install") {
+                throw new Error("TEST source installation failed");
+              }
+              if (effects.tamper === "source-drift") {
+                await writeFile(join(cwd, "pnpm-lock.yaml"), "source install drift");
+              }
+              return "";
+            }
             effects.stagedRoot = cwd;
-            effects.installs.push(args.slice(1));
-            assert.deepEqual(await readFile(join(cwd, "pnpm-lock.yaml")), f.selectedBytes);
             const cli = join(
               cwd,
               "node_modules/@agent-teams/docs-protocol-agent-teams/dist/cli.js",
@@ -82,6 +107,12 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
             }
             return "";
           }
+          assert.equal(
+            executable,
+            f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE"],
+            "Source installation must never execute the old consumer CLI",
+          );
+          assert.equal(cwd, effects.stagedRoot);
           if (args[1] === "plan") {
             return JSON.stringify({
               outcome: "change-required",
@@ -124,6 +155,18 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
   syncBuiltinESMExports();
 }
 
+async function assertConsumerUnchanged(f: SandboxFixture): Promise<void> {
+  for (const [path, bytes] of f.originalFiles) {
+    assert.deepEqual(await readFile(join(f.consumer, path)), bytes, path);
+  }
+  assert.equal(runGit(f.consumer, ["rev-parse", "HEAD"]), f.options.expectedSourceRevision);
+  assert.equal(
+    runGit(f.consumer, ["status", "--porcelain=v1", "--untracked-files=all", "--ignored"]),
+    "",
+    "Consumer must retain its tracked files and have no new untracked or ignored files",
+  );
+}
+
 async function managedSandboxSelection(t: TestContext): Promise<void> {
   const f = await seedManagedTargetLockSandbox();
   const effects: Effects = { installs: [], stagedRoot: undefined, tamper: "none" };
@@ -131,6 +174,7 @@ async function managedSandboxSelection(t: TestContext): Promise<void> {
   const sandbox = new NodeConsumerUpgradeSandbox(() => f.environment);
   const prepare = (selected: Uint8Array) => {
     effects.stagedRoot = undefined;
+    effects.installs.length = 0;
     return sandbox.prepareManaged({ ...f.options, targetLockfile: selected });
   };
   try {
@@ -143,6 +187,7 @@ async function managedSandboxSelection(t: TestContext): Promise<void> {
       code: "DOCS_CONSUMER_RUNTIME_CLOSURE_MISMATCH",
     });
     assert.equal(effects.installs.length, 0);
+    await assertConsumerUnchanged(f);
     const mutableInput = Buffer.from(f.selectedBytes);
     const pending = prepare(mutableInput);
     mutableInput.fill(0);
@@ -152,7 +197,19 @@ async function managedSandboxSelection(t: TestContext): Promise<void> {
     assert.deepEqual(lock.postimage.bytes, f.selectedBytes);
     assert.equal(lock.precondition.state, "known-file");
     assert.deepEqual(lock.precondition.acceptedPreimages[0]?.bytes, f.beforeBytes);
-    assertFrozenTargetLockInstall(effects.installs[0]);
+    assert.deepEqual(
+      effects.installs.map(({ phase }) => phase),
+      ["source", "target"],
+    );
+    for (const install of effects.installs) {
+      assertFrozenTargetLockInstall(install.args, true);
+    }
+    const manifest = result.operations.find((entry) => entry.path === "package.json");
+    assert.ok(manifest);
+    assert.equal(
+      at(JSON.parse(Buffer.from(manifest.postimage.bytes).toString("utf8")), "engines")["node"],
+      consumerNodeEngine,
+    );
     assert.ok(!result.operations.some((entry) => entry.path === ".node-version"));
     effects.tamper = "install";
     await assert.rejects(prepare(f.selectedBytes), /bytes changed/u);
@@ -170,6 +227,43 @@ async function managedSandboxSelection(t: TestContext): Promise<void> {
         devDependencies: { "@types/node": "24.13.3" },
       }),
     );
+    await assertConsumerUnchanged(f);
+  } finally {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    await rm(f.root, { recursive: true, force: true });
+  }
+}
+
+async function managedSourcePreflightRefusal(
+  t: TestContext,
+  tamper: "source-install" | "source-drift",
+): Promise<void> {
+  const f = await seedManagedTargetLockSandbox();
+  const effects: Effects = { installs: [], stagedRoot: undefined, tamper };
+  interceptProcesses(t, f, effects);
+  try {
+    await assert.rejects(
+      new NodeConsumerUpgradeSandbox(() => f.environment).prepareManaged({
+        ...f.options,
+        targetLockfile: f.selectedBytes,
+      }),
+      tamper === "source-install"
+        ? {
+            code: "DOCS_CONSUMER_UPGRADE_PROCESS_FAILED",
+            message: /TEST source installation failed/u,
+          }
+        : {
+            code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED",
+            message: /Strict frozen source installation changed source files: pnpm-lock.yaml/u,
+          },
+    );
+    assert.deepEqual(
+      effects.installs.map(({ phase }) => phase),
+      ["source"],
+    );
+    assert.equal(effects.stagedRoot, undefined, "Refused source must not reach target effects");
+    await assertConsumerUnchanged(f);
   } finally {
     t.mock.restoreAll();
     syncBuiltinESMExports();
@@ -182,4 +276,8 @@ export function registerManagedTargetLockSandboxTests(): void {
     "managed target lock sandbox freezes retained bytes and rejects install, apply and capture drift",
     managedSandboxSelection,
   );
+  void test("managed target lock sandbox refuses source installation failure before target effects", (t) =>
+    managedSourcePreflightRefusal(t, "source-install"));
+  void test("managed target lock sandbox refuses source byte drift before target effects", (t) =>
+    managedSourcePreflightRefusal(t, "source-drift"));
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/docs-protocol",
-  "packageVersion": "0.6.9",
+  "packageVersion": "0.7.1",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -1657,7 +1657,7 @@
           "kind": "Function",
           "parentReference": "@agent-teams/docs-protocol!",
           "parentKind": "EntryPoint",
-          "signature": "docsFindV2: (input: import(\"../adapters/inbound/node-docs-api.js\").DocsConsumerRequest & {\n    readonly query: import(\"../application/command-operations.js\").DocsFindQuery;\n    readonly signal?: AbortSignal;\n}) => Promise<import(\"../sdk.js\").DocsExecutionV2<Readonly<{\n    kind: \"find\";\n    matches: number;\n    documents: readonly import(\"../../portable-documentation/application.js\").DocsFindDocument[];\n}>>>"
+          "signature": "docsFindV2: (input: import(\"../adapters/inbound/node-docs-api.js\").DocsConsumerRequest & {\n    readonly query: import(\"../application/command-operations.js\").DocsFindQuery;\n    readonly signal?: AbortSignal;\n}) => Promise<import(\"../sdk.js\").DocsExecutionV2<Readonly<{\n    kind?: never;\n}> | Readonly<{\n    kind: \"find\";\n    matches: number;\n    documents: readonly import(\"../../portable-documentation/application.js\").DocsFindDocument[];\n}>>>"
         },
         {
           "canonicalReference": "@agent-teams/docs-protocol!docsFindV3:function(1)",
@@ -2019,7 +2019,7 @@
           "kind": "PropertySignature",
           "parentReference": "@agent-teams/docs-protocol!PortableQualificationProtocol:interface",
           "parentKind": "Interface",
-          "signature": "readonly findV2: (input: {\n    readonly consumerRoot: string;\n    readonly profilePath: string;\n    readonly query: DocsFindQuery;\n    readonly signal?: AbortSignal;\n}) => Promise<{\n    readonly envelope: {\n        readonly result: {\n            readonly kind: \"find\";\n            readonly documents: readonly {\n                readonly id: string;\n            }[];\n        };\n    };\n    readonly exitCode: 0 | 1 | 2 | 3 | 130;\n}>;"
+          "signature": "readonly findV2: (input: {\n    readonly consumerRoot: string;\n    readonly profilePath: string;\n    readonly query: DocsFindQuery;\n    readonly signal?: AbortSignal;\n}) => Promise<{\n    readonly envelope: {\n        readonly result: {\n            readonly kind?: never;\n        } | {\n            readonly kind: \"find\";\n            readonly documents: readonly {\n                readonly id: string;\n            }[];\n        };\n    };\n    readonly exitCode: 0 | 1 | 2 | 3 | 130;\n}>;"
         },
         {
           "canonicalReference": "@agent-teams/docs-protocol!PortableQualificationProtocol#infoV2:member",

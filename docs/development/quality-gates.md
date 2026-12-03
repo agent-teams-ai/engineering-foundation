@@ -657,7 +657,7 @@ workflow does not weaken the required local-link or package gates.
 
 ## Dependency updates
 
-Dependabot follows the repository's security-only update policy. The npm and
+Dependabot follows the repository's security-only update policy. The Bun and
 GitHub Actions entries intentionally set `open-pull-requests-limit: 0`, which
 disables routine version-update pull requests. This does not disable Dependabot
 alerts or security-update pull requests; those are controlled by repository

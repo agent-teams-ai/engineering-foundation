@@ -249,6 +249,7 @@ test("test manifests reject numeric shard ids", () => {
 test("managed platform routing preserves complete Linux qualification and every portable identity", async () => {
   const manifest = await validateTestManifests();
   const linuxOnly = [
+    "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts",
     "packages/docs-protocol-agent-teams/tests/managed-runtime-attempt-close.test.mjs",
     "packages/docs-protocol-agent-teams/tests/managed-runtime-attempt.test.mjs",
     "packages/docs-protocol-agent-teams/tests/managed-runtime-corrective.test.mts",

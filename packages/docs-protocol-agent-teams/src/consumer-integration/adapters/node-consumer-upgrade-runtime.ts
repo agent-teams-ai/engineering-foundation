@@ -117,28 +117,27 @@ export async function managedUpgradeRuntime(
     typeof manager === "string"
       ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
       : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.20.0")) {
+  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.24.0")) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
     );
   }
-  // When Corepack's project selection is explicitly disabled, probing pnpm
-  // from the consumer root makes pnpm itself reject the packageManager field
-  // before this adapter can classify the selected runtime mismatch. Observe
-  // Corepack's actual default in an empty, short-lived directory instead.
+  // With project selection disabled, pnpm must not inspect the consumer's
+  // packageManager before the adapter can classify a wrong Corepack default.
   const probeUsesDefault = childEnvironment["COREPACK_ENABLE_PROJECT_SPEC"] === "0";
   const probeRoot = probeUsesDefault
     ? await mkdtemp(join(tmpdir(), "docs-managed-pnpm-version-probe-"))
     : root;
   try {
-    const managerProbe = await run(
-      "corepack",
-      ["pnpm", "--version"],
-      probeRoot,
-      [0],
-      offline ? { ...childEnvironment, COREPACK_ENABLE_NETWORK: "0" } : childEnvironment,
-    );
+    const managerProbe = await run("corepack", ["pnpm", "--version"], probeRoot, [0], {
+      ...childEnvironment,
+      // pnpm's version fast path drops CLI ignore flags. Both supported env
+      // spellings must forbid local/global hooks despite ambient false values.
+      pnpm_config_ignore_pnpmfile: "true",
+      PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+      ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
+    });
     if (managerProbe.stdout.trim() !== pin[1]) {
       throw new ConsumerIntegrationNodeError(
         "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",

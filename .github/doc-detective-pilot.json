@@ -1,0 +1,14 @@
+{
+  "detectSteps": false,
+  "runOn": [
+    {
+      "platforms": [
+        "linux"
+      ]
+    }
+  ],
+  "autoUpdate": false,
+  "telemetry": {
+    "send": false
+  }
+}

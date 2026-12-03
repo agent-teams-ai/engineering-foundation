@@ -651,6 +651,7 @@ async function verifyConsumer(targets, registryUrl, matrixEntry, commands) {
     await verifyRegistryDocsProtocolCli({
       consumerRoot: join(consumerRoot, "docs-protocol-cli-consumer"),
       installedDocsRoot,
+      queryQualification: "current-candidate",
     });
   } else if (matrixEntry.profile === "docs-mcp") {
     if (installedMcpRoot === undefined) {
@@ -661,6 +662,7 @@ async function verifyConsumer(targets, registryUrl, matrixEntry, commands) {
       installedDocsRoot,
       installedMcpRoot,
       mcpVersion: mcpTarget.manifest.version,
+      queryQualification: "current-candidate",
     });
   }
   if (matrixEntry.profile === "foundation-full") {

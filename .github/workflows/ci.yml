@@ -108,6 +108,12 @@ jobs:
         id: setup-bun
         with: { bun-version: "1.4.3" }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        with: { node-version: "24.22.3" }
+      - name: Retain physical Node 24 for current managed strict compatibility
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        run: printf 'PACK_TEST_GENERATION2_NODE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node-version }}
       - name: Retain the compatibility test Node executable
@@ -132,10 +138,15 @@ jobs:
       - name: Qualify publishable packages in a fresh strict-engine consumer
         run: pnpm node-compatibility:qualification
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
+      - name: Provision current managed pnpm for the Node 26 compatibility regressions
+        if: ${{ matrix.lane == 'node26-production-default' }}
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/node26-compatibility
+        run: node scripts/provision-current-managed-pnpm.ts
       - name: Run focused observable compatibility regressions
         env:
           AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE: ${{ steps.setup-bun.outputs.bun-path }}
-        run: node --test --test-concurrency=1 tests/node-test-execution.test.mjs tests/docs-protocol-current-policy.test.mjs tests/registry-install-policy.test.mjs packages/docs-protocol/tests/qualification.test.mjs
+        run: node --test --test-concurrency=1 tests/node-test-execution.test.mjs tests/docs-protocol-current-policy.test.mjs tests/registry-install-policy.test.mjs packages/docs-protocol/tests/qualification.test.mjs packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
 
   linux-static:
@@ -274,6 +285,12 @@ jobs:
           RUNNER_TEMP: ${{ runner.temp }}/producer-4
           TMPDIR: ${{ runner.temp }}/producer-4
         run: node scripts/provision-managed-test-tools.mjs
+      - name: Provision current managed pnpm independently of the historical custody tools
+        if: ${{ matrix.pair.second == '4' || matrix.pair.second == '6' || matrix.pair.second == '8' }}
+        working-directory: b
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}/producer-${{ matrix.pair.second }}
+        run: node scripts/provision-current-managed-pnpm.ts
       - name: Run both isolated test shards
         id: test-pair
         run: node a/scripts/run-ci-test-pair.mts test "$FIRST_SHARD" "$SECOND_SHARD"
@@ -617,6 +634,7 @@ jobs:
           name: test-timing-${{ github.sha }}-windows-test-a
           path: |
             ${{ runner.temp }}/test-timing/windows-test-a
+            ${{ runner.temp }}/agent-workflow-configuration-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
           if-no-files-found: warn
@@ -666,6 +684,7 @@ jobs:
             ${{ runner.temp }}/test-timing/windows-test-b
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
+            ${{ runner.temp }}/pack-quality-closure-*-manifest-replacement-failure.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -786,6 +805,7 @@ jobs:
             ${{ runner.temp }}/test-timing/windows-test-e
             ${{ runner.temp }}/c1-TEST-*-failure.json
             ${{ runner.temp }}/c1-TEST-*-phase.json
+            ${{ runner.temp }}/registry-install-policy-*-failure.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -828,6 +848,10 @@ jobs:
           AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT: ${{ steps.setup-pnpm.outputs.bin-dest }}/pnpm${{ runner.os == 'Windows' && '.exe' || '' }}
         run: node tools/dev.mts --profile node install
       - run: node tools/dev.mts --profile node build
+      - name: Qualify strict compilation in the installed Windows pnpm profile
+        if: ${{ matrix.group == 'integration' }}
+        run: node --test --test-name-pattern="^compiler admission accepts the actual installed compiler for successful and rejecting strict checks$" tests/repository-compiler-admission.test.ts
+        working-directory: .worker-tmp/profiles/node-${{ github.sha }}
       - run: node scripts/qualify-package-group.mts packed "$env:QUALIFICATION_GROUP"
         working-directory: .worker-tmp/profiles/node-${{ github.sha }}
         env:

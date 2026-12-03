@@ -480,6 +480,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-authority-lifecycle.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-rollback-authority.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-generation-projectors.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-source-installation.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-upgrade-runtime-profile.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-upgrade-runtime.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-committed-restoration.ts
@@ -713,6 +714,9 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-input-observation.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts
+      - packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/public-managed-registry-canary-generation3-fixtures.ts
@@ -725,6 +729,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-restoration-authority-cases.ts
       - packages/docs-protocol-agent-teams/tests/consumer-execution-schema-fixtures.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-authority-response-streaming.test.mjs
+      - packages/docs-protocol-agent-teams/tests/consumer-authority-http-cases.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-characterization.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-cli-json.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-e2e.test.mjs
@@ -788,6 +793,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/unselected-managed-profile-v4.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cli-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3-fixtures.mts
+      - packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3.test.mts
       - packages/docs-protocol-agent-teams/tests/qualification-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification.test.mjs
@@ -911,6 +917,20 @@ boundaries:
     allow:
       boundaries:
         - capability.findings-baseline.application
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints: []
+  - id: foundation.sdk-generation
+    roots:
+      - packages/engineering-foundation/src/sdk-generation.ts
+    packageExports:
+      - ./sdk-generation
+    allow:
+      boundaries:
+        - capability.contract-protobuf.qualification.composition
+        - capability.contract-protobuf.qualification.application
+        - capability.contract-protobuf.application
       packages: []
       builtins: []
       runtimeReferences: []
@@ -2373,6 +2393,7 @@ boundaries:
       - packages/engineering-foundation/src/process-execution/windows-command-launch.ts
       - packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process.ts
+      - packages/engineering-foundation/src/process-execution/windows-control-retirement.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts
       - packages/engineering-foundation/src/process-execution/windows-process-host.ts
     allow:
@@ -3356,6 +3377,7 @@ boundaries:
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/ports/buf-qualification-runner.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/qualify-buf-breaking-evidence.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/verify-pinned-buf-version.ts
+      - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/compare-generated-sdk.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/ports/process-executor.ts
   - id: capability.contract-protobuf.qualification.adapters
     roots:
@@ -3379,6 +3401,7 @@ boundaries:
     entrypoints:
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/filesystem/filesystem-buf-qualification-artifacts.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/process/process-buf-executable.ts
+      - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/filesystem/filesystem-generated-sdk-observation.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/process/process-buf-qualification-runner.ts
   - id: capability.contract-protobuf.qualification.composition
     roots:

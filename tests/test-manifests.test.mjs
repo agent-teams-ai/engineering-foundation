@@ -280,7 +280,7 @@ test("managed platform routing preserves complete Linux qualification and every 
       selected,
       requiredShardFiles.filter((path) => !linuxOnly.includes(path)),
     );
-    assert.equal(selected.length, requiredShardFiles.length - 9);
+    assert.equal(selected.length, requiredShardFiles.length - linuxOnly.length);
     assert.ok(
       selected.includes(
         "packages/docs-protocol-agent-teams/tests/managed-portable-profile.test.mjs",

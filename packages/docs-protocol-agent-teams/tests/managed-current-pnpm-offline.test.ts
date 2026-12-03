@@ -43,7 +43,7 @@ async function warmOnline(fixture: Fixture): Promise<Buffer> {
   assert.ok(
     cached.some(
       (path) =>
-        path.startsWith(join("v11", "metadata-full") + sep) &&
+        path.startsWith(join("v12", "metadata-full") + sep) &&
         path.endsWith(`${packageName}.jsonl`),
     ),
     "real warmup must retain full policy metadata",

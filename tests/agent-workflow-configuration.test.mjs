@@ -265,7 +265,7 @@ test("actual changed workflow follows Bun source and recorded pnpm Node projecti
   const targetRoot = join(sourceRoot, ".worker-tmp/profiles/node");
   const observation = join(parent, "runtime.ndjson");
   const tools = await resolveQualificationExecutables("bun");
-  const pnpm = await resolvePnpmInvocation(tools.node, "11.20.0");
+  const pnpm = await resolvePnpmInvocation(tools.node, "11.28.10");
   const pnpmEntrypoint = pnpm.kind === "javascript" ? pnpm.args[0] : pnpm.command;
   assert.ok(pnpmEntrypoint);
   assert.ok(tools.bun);

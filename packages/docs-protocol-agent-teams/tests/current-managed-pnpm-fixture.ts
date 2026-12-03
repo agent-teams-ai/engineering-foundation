@@ -26,7 +26,11 @@ type PnpmFixture = {
 async function selectedPnpmEntry(current: boolean): Promise<string> {
   const packageRoot = current
     ? process.env.CURRENT_MANAGED_TEST_PNPM_ROOT
-    : fileURLToPath(new URL("../../../node_modules/pnpm/", import.meta.url));
+    : join(
+        process.env.MANAGED_TEST_TOOLS_ROOT ??
+          fileURLToPath(new URL("../../../.local/node-tools/", import.meta.url)),
+        "pnpm/node_modules/pnpm",
+      );
   assert.ok(
     packageRoot !== undefined && isAbsolute(packageRoot),
     "Current target pnpm root must be explicitly provisioned.",

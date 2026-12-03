@@ -104,7 +104,7 @@ void test("managed runtime observes genuine pnpm without local or global hook ex
   const ambient = { ...fixture.environment };
   const unsafe = await fixture.unsafeVersion();
   succeeded(unsafe);
-  assert.equal(unsafe.stdout.trim(), "11.24.0");
+  assert.equal(unsafe.stdout.trim(), "11.28.10");
   for (const marker of fixture.markers) {
     assert.equal(await readFile(marker, "utf8"), "ran\n", "hook control must actually execute");
     await rm(marker);

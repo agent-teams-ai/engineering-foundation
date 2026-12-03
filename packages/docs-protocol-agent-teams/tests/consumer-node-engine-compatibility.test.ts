@@ -29,13 +29,13 @@ void test("forward managed projection preserves declared Node engine spelling an
       "",
     ].join(eol);
     const actual = Buffer.from(
-      projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.24.0", true),
+      projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.28.10", true),
     ).toString("utf8");
     assert.equal(
       actual,
       before
-        .replace("pnpm@11.18.0", "pnpm@11.24.0")
-        .replace('"pnpm": "11.18.0"', '"pnpm": "11.24.0"'),
+        .replace("pnpm@11.18.0", "pnpm@11.28.10")
+        .replace('"pnpm": "11.18.0"', '"pnpm": "11.28.10"'),
     );
   }
 });
@@ -51,7 +51,7 @@ void test("profile3 to cohort3 preserves the consumer range through the real fil
   });
   const projected: unknown = JSON.parse(Buffer.from(projection.manifest).toString("utf8"));
   assert.ok(typeof projected === "object" && projected !== null && "engines" in projected);
-  assert.deepEqual(projected.engines, { node: dualRange, pnpm: "11.24.0" });
+  assert.deepEqual(projected.engines, { node: dualRange, pnpm: "11.28.10" });
   assert.equal(Buffer.from(projection.nodeVersion!).toString("utf8"), "26.12.1\n");
 });
 
@@ -60,11 +60,11 @@ void test("absent Node declarations retain the selected-runtime fallback", () =>
     const before = JSON.stringify({ packageManager: "pnpm@11.18.0", ...fields });
     const actual: unknown = JSON.parse(
       Buffer.from(
-        projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.24.0", true),
+        projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.28.10", true),
       ).toString("utf8"),
     );
     assert.deepEqual(actual, {
-      packageManager: "pnpm@11.24.0",
+      packageManager: "pnpm@11.28.10",
       engines: { ...("engines" in fields ? fields.engines : {}), node: "26.12.1" },
     });
   }
@@ -78,7 +78,7 @@ void test("invalid declared Node engine shapes refuse before producing managed f
   for (const fields of invalid) {
     const before = Buffer.from(JSON.stringify({ packageManager: "pnpm@11.18.0", ...fields }));
     assert.throws(
-      () => projectManagedGenerationRuntime(before, "26.12.1", "11.24.0", true),
+      () => projectManagedGenerationRuntime(before, "26.12.1", "11.28.10", true),
       TypeError,
     );
   }
@@ -90,7 +90,7 @@ async function assertStrictManagedInstall(
     node: string;
     nodeVersion: string;
     pnpmRoot: string;
-    pnpmVersion: "11.20.0" | "11.24.0";
+    pnpmVersion: "11.20.0" | "11.28.10";
     entry: "pnpm.cjs" | "pnpm.mjs";
   },
 ): Promise<void> {
@@ -193,7 +193,7 @@ void test("current Linux managed pnpm11.24 enforces strict engines on physical N
       node,
       nodeVersion,
       pnpmRoot,
-      pnpmVersion: "11.24.0",
+      pnpmVersion: "11.28.10",
       entry: "pnpm.mjs",
     });
   }

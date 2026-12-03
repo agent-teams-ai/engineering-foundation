@@ -204,7 +204,7 @@ test("normal lint gate stops on the installed doctor diagnostic before running s
     assert.ok(manifest.scripts[id].includes("script lint"));
   }
   assert.equal(manifest.scripts["lint:fast"].split("script toolchain:doctor").length, 2);
-  const manager = await resolvePnpmInvocation(process.execPath, "11.20.0");
+  const manager = await resolvePnpmInvocation(process.execPath, "11.28.10");
   const managerEntry = manager.kind === "javascript" ? manager.args[0] : manager.command;
   assert.ok(managerEntry);
   await cp(join(repositoryRoot, "tools"), join(root, "tools"), { recursive: true });
@@ -231,7 +231,7 @@ test("normal lint gate stops on the installed doctor diagnostic before running s
   );
   await writeFile(
     join(root, "package.json"),
-    JSON.stringify({ private: true, packageManager: "pnpm@11.20.0", scripts: manifest.scripts }),
+    JSON.stringify({ private: true, packageManager: "pnpm@11.28.10", scripts: manifest.scripts }),
   );
   await writeFile(
     join(root, ".npmrc"),

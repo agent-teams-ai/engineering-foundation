@@ -21,7 +21,7 @@ Engineering Foundation as root development dependencies. Repository Mutation
 and Document Authoring remain exact transitive coordinates verified against the
 lockfile. Independent floating package updates are not Cohort authority.
 
-The current runtime policy is policy 3.2.0 with an artifact-protected support
+The current runtime policy is policy 3.3.0 with an artifact-protected support
 claim. It records Node 26.12.1 as the production default and Node 24.22.3 as the
 compatibility lane. This nominal default and cutover metadata does not claim
 physical Node 26 qualification, and it does not make the managed candidate
@@ -31,7 +31,7 @@ The managed runtime projection retains `node-24-production-default` and
 `node-26-managed-qualified` as nominal historical lane IDs. The retained Node 24
 ID has `default: false` and does not claim that Node 24 is the current default.
 The Node 26 lane has `default: true` and records the actual 26.12.1 / pnpm
-11.24.0 / Linux / x64 qualification runtime tuple, but the Cohort v3 candidate
+11.28.10 / Linux / x64 qualification runtime tuple, but the Cohort v3 candidate
 remains unselected with status `candidate-unqualified` until genuine registry
 qualification. The operational Profile 3 / Cohort 2 / receipt 3 contract remains
 explicitly Node 24 and unchanged.
@@ -76,7 +76,7 @@ Plan/Apply workflow with the exact saved v3 preimage. Finish or preserve any
 pending transaction through its exact recorded recovery artifact first. Cohort
 upgrade commands do not automatically invoke this migration. Profile 4 / Cohort 3 / state 3
 uses the sync overload, exact namespace and packed policy 3, and actual Node 26.12.1 / pnpm
-11.24.0 / Linux / x64 observation; `selected: false` until genuine published `QUALIFIED` authority, and a supporting receipt is not `CANARY`.
+11.28.10 / Linux / x64 observation; `selected: false` until genuine published `QUALIFIED` authority, and a supporting receipt is not `CANARY`.
 
 The qualification fixture selects portable v4 explicitly and is tested against
 the reviewed portable producer candidate. Existing canonical asset generation
@@ -127,12 +127,13 @@ The source-preserving amendment follows
 [ADR-0075](../../docs/decisions/0075-retained-upgrade-preserving-source-node26-pin.md).
 The patched physical runtimes, policy 3.1.0 and selected 2-to-3 target lock follow
 [ADR-0076](../../docs/decisions/0076-patched-managed-runtime-and-selected-generation3-lock.md).
-The current policy 3.2 successor selects pnpm 11.24.0 for offline metadata
-verification under [ADR-0079](../../docs/decisions/0079-offline-capable-managed-pnpm-policy.md).
-The historical Node 24 lane, private builder and canonical closure v2 protocol
+The current policy 3.3 successor selects pnpm 11.28.10 for offline metadata
+verification under [ADR-0080](../../docs/decisions/0080-patched-managed-pnpm-policy.md),
+retaining the offline requirements of ADR-0079.
+The historical Node 24 lane and canonical closure v2 protocol
 label retain pnpm 11.20.0. The closure label does not select the actual managed
 executable. A policy 3.1 preparation remains bound to its original controller and
-kernel; use a fresh qualified cohort and preparation for policy 3.2.
+kernel; use a fresh qualified cohort and preparation for policy 3.3.
 The corrected successor still requires actual publication, retained-controller
 verification and physical consumer qualification. Source tests do not grant
 activation authority.
@@ -144,9 +145,9 @@ Run it with actual Node24.22.3. Supply absolute
 `AGENT_TEAMS_DOCS_UPGRADE_NODE26_EXECUTABLE` and
 `AGENT_TEAMS_DOCS_UPGRADE_COREPACK_ENTRYPOINT` paths. Source/target probes observe
 real Node24.22.3/26.12.1 on Linux/x64 and the exact root pnpm pin; target pnpm
-is 11.24.0. Target activation and source restoration install frozen and offline.
+is 11.28.10. Target activation and source restoration install frozen and offline.
 Retain the manager named by the original source `package.json` and its offline
-cache alongside target pnpm 11.24.0. Restoration uses that exact source pin.
+cache alongside target pnpm 11.28.10. Restoration uses that exact source pin.
 No runtime or engine fallback is provided.
 
 For explicitly selected retained2-to3 preparation, preserve the original host pin

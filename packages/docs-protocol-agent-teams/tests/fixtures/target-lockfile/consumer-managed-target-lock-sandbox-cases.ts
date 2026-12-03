@@ -69,7 +69,7 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
           if (args[0] === corepack && args.includes("--version")) {
             return executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
               ? "11.20.0\n"
-              : "11.24.0\n";
+              : "11.28.10\n";
           }
           if (args[0] === corepack && args.includes("install")) {
             const phase =

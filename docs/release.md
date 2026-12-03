@@ -16,7 +16,7 @@ A matching version cannot substitute a different package or a workspace shadow.
 
 The supported rollback is a separate clean profile projection:
 `node tools/dev.mts --profile node install` projects the private root
-`packageManager` field to pnpm 11.20.0 and the workflow v2 manager to pnpm,
+`packageManager` field to pnpm 11.28.10 and the workflow v2 manager to pnpm,
 records both original and derived file digests, and installs the retained pnpm lock. Bun
 and Node profiles never share `node_modules`; switching is an operator action,
 not an automatic fallback.
@@ -409,9 +409,9 @@ no secrets or OIDC authority, and never publishes, deprecates, unpublishes, or
 moves a dist-tag.
 
 The private builder profile is installed and built separately with admitted Node
-26.12.1 and pnpm 11.20.0. The read-only public canary uses Node 24.21.0 for a
+26.12.1 and pnpm 11.28.10. The read-only public canary uses Node 24.21.0 for a
 historical generation 2 cohort, or Node 26.12.1 for a generation 3 cohort under
-policy 3.1.0. The workflow selects that runtime from the registered record and
+policy 3.3.0. The workflow selects that runtime from the registered record and
 rejects other generation 3 policy versions. A historical cohort is never checked
 through Bun, and the builder Node is never substituted for the selected public
 runtime.
@@ -424,7 +424,7 @@ ancestor relationship to the integration commit, and re-observes `latest` and
 SRI. On the disposable pnpm lockfile, qualification v3 first observes the actual
 runtime closure digest and then admits the same trusted Cohort generation.
 The generation 2 path produces managed-state v2; generation 3 produces
-managed-state v3 and binds its receipt to the observed Node 26.12.1, pnpm 11.20.0,
+managed-state v3 and binds its receipt to the observed Node 26.12.1, pnpm 11.28.10,
 and Linux x64 tuple. Both validate the state against the installed schema without
 running a real consumer or mutation flow. Cohort authority remains exactly these
 five packages and continues to reject MCP in its npm and pnpm closures.

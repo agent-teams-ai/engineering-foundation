@@ -117,7 +117,7 @@ export async function managedUpgradeRuntime(
     typeof manager === "string"
       ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
       : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.24.0")) {
+  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.28.10")) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",

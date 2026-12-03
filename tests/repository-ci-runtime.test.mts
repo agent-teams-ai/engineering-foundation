@@ -66,7 +66,7 @@ void test("a clean owned Node projection preserves source and manifest digest tr
     const derived = JSON.parse(await readFile(join(targetRoot, "package.json"), "utf8")) as {
       packageManager: string;
     };
-    assert.equal(derived.packageManager, "pnpm@11.20.0");
+    assert.equal(derived.packageManager, "pnpm@11.28.10");
     assert.equal(evidence.profile, "node");
     const workflowPath = "architecture/foundation/repository-agent-workflow.yaml";
     const sourceWorkflow = await readFile(join(sourceRoot, workflowPath), "utf8");

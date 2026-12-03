@@ -85,7 +85,7 @@ void test("workflows preserve the private pnpm and exact public canary selection
       }
       const version = selectedRuntime
         ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"
-        : "11.20.0";
+        : "11.28.10";
       assert.equal(setup.with.version, version);
       assert.equal(setup.with.install, false);
     }

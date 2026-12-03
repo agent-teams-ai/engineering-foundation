@@ -190,10 +190,10 @@ vendor authenticity nor central authorization.
 Artifact provenance, managed behavioral receipts, canary, release, consumer
 adoption, activation, backup and recovery belong to later checkpoints/owners.
 
-## Current policy 3.2 offline metadata qualification
+## Current policy 3.3 offline metadata qualification
 
-[ADR-0079](../decisions/0079-offline-capable-managed-pnpm-policy.md) adds the
-current pnpm 11.24.0 offline regression to the closed Linux x64 inventory in
+[ADR-0080](../decisions/0080-patched-managed-pnpm-policy.md) retains the
+current pnpm 11.28.10 offline regression to the closed Linux x64 inventory in
 shard 4. The independent historical custody tests and their exact pnpm 11.20.0
 package remain unchanged. `scripts/provision-current-managed-pnpm.ts` verifies
 the pinned public archive and actual executable before exporting

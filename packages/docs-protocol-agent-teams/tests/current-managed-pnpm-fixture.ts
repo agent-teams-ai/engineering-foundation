@@ -39,7 +39,7 @@ async function selectedPnpmEntry(current: boolean): Promise<string> {
   assert.ok(typeof manifest === "object" && manifest !== null);
   assert.ok("name" in manifest && "version" in manifest && "bin" in manifest);
   assert.equal(manifest.name, "pnpm");
-  assert.equal(manifest.version, current ? "11.24.0" : "11.20.0");
+  assert.equal(manifest.version, current ? "11.28.10" : "11.20.0");
   assert.ok(typeof manifest.bin === "object" && manifest.bin !== null && "pnpm" in manifest.bin);
   assert.equal(manifest.bin.pnpm, "bin/pnpm.mjs");
   const entry = join(canonicalRoot, "bin", "pnpm.mjs");
@@ -51,7 +51,7 @@ async function selectedPnpmEntry(current: boolean): Promise<string> {
 export async function createManagedPnpmFixture(
   t: TestContext,
   name: string,
-  packageManager: "bun@1.4.3" | "pnpm@11.24.0",
+  packageManager: "bun@1.4.3" | "pnpm@11.28.10",
   current = true,
 ): Promise<PnpmFixture> {
   const root = await mkdtemp(join(tmpdir(), `${name}-`));

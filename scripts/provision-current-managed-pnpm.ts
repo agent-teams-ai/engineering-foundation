@@ -4,12 +4,12 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-// Current policy 3.2's actual tool is independent of the retained 11.20 custody
-// checkpoint, private builder and canonical closure protocol label.
-const version = "11.24.0";
-const archiveSha256 = "d1eab2433172661cc36a18ec85fce93f771db1962717329cc01ec9c2824ca24f";
+// Current policy 3.3's actual tool is independent of the retained 11.20 custody
+// checkpoint and canonical closure protocol label.
+const version = "11.28.10";
+const archiveSha256 = "4cc170b9f8b28abc79e1473af97cbe9dc44854aa3fc192ec56239f66921609a2";
 const integrity =
-  "sha512-vSfjRel23LC+C3oSKCF7BJqBfiGx81XJDb59xGZxiVqLwebQbCRVRQXqk+oLRfSJon7Bv7yN5qlln8oPFvoAAA==";
+  "sha512-ZyIW8G4VwQm4VHHUnT++0X5vA+rSWN8Iwr9bSlwzMh6/v1lHa86BMl762has4Kx4VI/Qv816UTaek5GCo91Q5A==";
 
 async function downloadArchive(): Promise<Buffer> {
   const response = await fetch(`https://registry.npmjs.org/pnpm/-/pnpm-${version}.tgz`, {
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
       join(tools, "identity.json"),
       `${JSON.stringify(
         {
-          policyVersion: "3.2.0",
+          policyVersion: "3.3.0",
           pnpm: version,
           node: process.versions.node,
           archiveSha256,

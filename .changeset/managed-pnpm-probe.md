@@ -1,5 +1,10 @@
 ---
-"@agent-teams/docs-protocol-agent-teams": patch
+"@agent-teams/docs-protocol-agent-teams": minor
 ---
 
-Probe the selected pnpm runtime outside the consumer project when Corepack project selection is disabled, so an incompatible default manager is reported as a typed runtime refusal before pnpm itself inspects the project manifest.
+Select exact physical pnpm 11.28.10 through current managed runtime policy 3.3.0.
+Keep historical policy schemas and the closure v2 pnpm protocol label unchanged;
+new cohorts and fresh preparations must bind the new policy and controller build.
+Preserve exact source-manager restoration, offline installation and both pnpmfile
+hook prohibitions. Isolate only a version probe with Corepack project selection
+disabled in an empty temporary directory, always cleaned after observation.

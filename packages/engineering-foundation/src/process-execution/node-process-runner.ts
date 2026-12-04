@@ -40,7 +40,11 @@ import {
   type WrapperStderrDiagnostics,
 } from "./windows-managed-process-diagnostics.js";
 import { NODE_EXECUTABLE_ENVIRONMENT_VARIABLE } from "./node-runtime-verifier.js";
-import type { ProcessFailureFacts } from "../features/validation-reporting/process-failure-facts.js";
+import {
+  isWindowsLaunchCode,
+  isWindowsLaunchPhase,
+  type ProcessFailureFacts,
+} from "../features/validation-reporting/process-failure-facts.js";
 import type {
   ManagedProcessRequest,
   ManagedProcessResult,
@@ -281,28 +285,23 @@ function describeManagedProcessLaunchFailure(
   wrapperStderr: readonly Buffer[],
 ): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
   const stderr = Buffer.concat(wrapperStderr).toString("utf8");
+  const commandFailurePrefix = "Managed command could not be started:";
   const commandFailure = stderr
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith("Managed command could not be started:"));
+    .split(/\\r?\\n/u)
+    .find((line) => line.startsWith(commandFailurePrefix));
   if (commandFailure !== undefined) {
-    const code = commandFailure.match(
-      /\b(EACCES|EBUSY|E2BIG|EINVAL|EMFILE|ENFILE|ENOENT|ENOTDIR|EISDIR|ENOEXEC|EPERM|EIO|UNKNOWN)\b/u,
-    )?.[1];
+    const code = commandFailure.match(/\\b[A-Z][A-Z0-9]+\\b/gu)?.at(-1);
     return {
       launchPhase: "managed-command",
-      ...(code === undefined
-        ? {}
-        : { launchCode: code as NonNullable<ProcessFailureFacts["launchCode"]> }),
+      ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
     };
   }
-  const matches = stderr.matchAll(
-    /(?:^|\r?\n)Windows Job Object runner failed \[phase=(helper-source-read|helper-compile|helper-load|bootstrap-request|managed-run)\]:/gu,
-  );
-  let phase: NonNullable<ProcessFailureFacts["launchPhase"]> | undefined;
-  for (const match of matches) {
-    phase = (match[1] as NonNullable<ProcessFailureFacts["launchPhase"]> | undefined) ?? phase;
-  }
-  return phase === undefined ? {} : { launchPhase: phase };
+  const phasePrefix = "Windows Job Object runner failed [phase=";
+  const phaseLine = stderr
+    .split(/\\r?\\n/u)
+    .findLast((line) => line.startsWith(phasePrefix));
+  const phase = phaseLine?.slice(phasePrefix.length).split("]:", 1)[0];
+  return isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {};
 }
 
 async function drainWrapperStderr(

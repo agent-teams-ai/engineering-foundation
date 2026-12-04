@@ -372,7 +372,10 @@ function createManagedNodeAdapter(
             Promise.race([running.closeCapture(), captureTimeout]),
             // Drain bounded wrapper stderr concurrently with capture closure.
             // A diagnostic drain failure must not replace the initiating launch failure.
-            Promise.race([drainWrapperStderr(running.stderr, diagnostics), captureTimeout]),
+            Promise.race([
+              drainWrapperStderr(running.stderr, diagnostics),
+              captureTimeout,
+            ]),
           ]);
           captureDeadline.abort();
           const failures = settlements.slice(0, 2).flatMap((settlement) =>

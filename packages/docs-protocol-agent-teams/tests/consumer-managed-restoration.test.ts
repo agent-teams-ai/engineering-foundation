@@ -316,7 +316,7 @@ scenario(
             ...f.sandbox,
             verifyManagedRuntime: async (selected) => {
               assert.equal(selected.cohort.schemaVersion, 3);
-              assert.equal(selected.packageManager, "pnpm@11.24.0");
+              assert.equal(selected.packageManager, "pnpm@11.28.10");
               throw new Error("TEST_WRONG_TARGET_RUNTIME");
             },
           },

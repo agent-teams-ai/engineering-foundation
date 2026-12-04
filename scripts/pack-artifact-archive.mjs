@@ -82,7 +82,11 @@ const PACKAGE_MAX_ARCHIVE_ENTRIES = Object.freeze({
   // remain enforced with no spare headroom or change to other/byte limits.
   // SDK generation: +12 = three named production TS compiler tuples, retaining
   // the complete 2,976-member historical digest and rejecting entry 2,989.
-  "@agent-teams/engineering-foundation": 2_988,
+  // Private Windows control retirement: +4 = one production TS compiler tuple.
+  // Exact census is 2,992; subtracting only these four outputs restores the
+  // complete 2,988-member digest. Full membership and rejection of entry 2,993
+  // remain enforced without headroom or changes to default and byte limits.
+  "@agent-teams/engineering-foundation": 2_992,
 });
 
 export function maximumArchiveEntries(packageName) {

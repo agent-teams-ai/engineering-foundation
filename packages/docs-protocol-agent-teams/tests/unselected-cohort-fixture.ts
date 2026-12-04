@@ -34,7 +34,7 @@ export const validCohortV3 = (policyDigest: string) => ({
   runtime: {
     policy: {
       id: "agent-teams.docs-protocol-current-policy",
-      version: "3.2.0",
+      version: "3.3.0",
       digest: policyDigest,
     },
     selectedLane: "node-26-managed-qualified",
@@ -42,7 +42,7 @@ export const validCohortV3 = (policyDigest: string) => ({
     pnpm: ">=11.17.0 <12",
     qualificationRuntime: {
       nodeVersion: "26.12.1",
-      pnpmVersion: "11.24.0",
+      pnpmVersion: "11.28.10",
       platform: "linux",
       architecture: "x64",
     },
@@ -56,6 +56,10 @@ export async function assertPreservedPolicyDocuments(
   read: (path: string) => Promise<Buffer>,
   hash: (bytes: Uint8Array) => string,
 ): Promise<void> {
+  assert.equal(
+    hash(await read("../../architecture/contracts/docs-protocol-current-policy/v3.2.schema.json")),
+    "sha256:1541fce9ca63c71889d2a513d996e38ccd5a23f3cf624b34e9548c8629087814",
+  );
   assert.equal(
     hash(await read("../../architecture/foundation/docs-protocol-current-policy.json")),
     "sha256:b446075de07aa2655561e0cba7d15ed13cc2062b91303e961f06b6afddb18efc",

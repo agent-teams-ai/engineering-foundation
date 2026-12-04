@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0
+
+### Minor Changes
+
+- [#492](https://github.com/agent-teams-ai/engineering-foundation/pull/492) [`62b3061`](https://github.com/agent-teams-ai/engineering-foundation/commit/62b3061d5e19dfde5e29ed3c9d5815c2211eb090) Thanks [@777genius](https://github.com/777genius)! - Select exact physical pnpm 11.28.10 through current managed runtime policy 3.3.0.
+  Keep historical policy schemas and the closure v2 pnpm protocol label unchanged;
+  new cohorts and fresh preparations must bind the new policy and controller build.
+  Preserve exact source-manager restoration, offline installation and both pnpmfile
+  hook prohibitions. Isolate only a version probe with Corepack project selection
+  disabled in an empty temporary directory, always cleaned after observation.
+
 ## 0.10.1
 
 ### Patch Changes

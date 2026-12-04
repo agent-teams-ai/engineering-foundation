@@ -1,9 +1,13 @@
 # Stable documentation references delivery plan
 
-Status: source implementation complete. [Delivery PR #513](https://github.com/agent-teams-ai/engineering-foundation/pull/513)
-records current-head independent review, complete hosted qualification and merge
-evidence. Historical observations below retain their original scope.
-Baseline: `964366fcf10fafc8e3c15d24b1d24bf6693b8b1f`.
+Status: source implementation complete; the 2026-12-04 integration with current
+main requires fresh final-head/base qualification in [delivery PR #513](https://github.com/agent-teams-ai/engineering-foundation/pull/513).
+The earlier successful run `46750719574`, attempt 2, remains evidence for
+`64b9712107ffb5d8745a189193ca04379fcd772b` on its original base only.
+Original baseline: `964366fcf10fafc8e3c15d24b1d24bf6693b8b1f`.
+Integration base: `36679c681f4864e3e75e5502a45acacc26ccd52e`; preserve its
+released package versions and pnpm 11.28.10 while retaining the six source
+commits. Historical observations below retain their original scope.
 Owner: Engineering Foundation / Document Authoring observation.
 
 ## Goal and authority

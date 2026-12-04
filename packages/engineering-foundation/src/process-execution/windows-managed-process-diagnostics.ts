@@ -90,11 +90,50 @@ const WINDOWS_CONTAINMENT_FAILURE_MESSAGES = [
 ] as const;
 
 const WINDOWS_CONTAINMENT_FILESYSTEM_CODES = new Set(["EACCES", "EBUSY", "EISDIR", "EPERM"]);
+const WINDOWS_CONTROL_RETIREMENT_CODES = new Set([
+  "EACCES",
+  "EBUSY",
+  "EFAULT",
+  "EMFILE",
+  "ENFILE",
+  "ENOTEMPTY",
+  "EPERM",
+]);
+
+function controlRetirementCode(error: unknown): string | undefined {
+  try {
+    const code =
+      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    return typeof code === "string" && WINDOWS_CONTROL_RETIREMENT_CODES.has(code)
+      ? code
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+class WindowsControlRetirementError extends Error {
+  readonly code: string | undefined;
+
+  constructor(cause: unknown) {
+    const code = controlRetirementCode(cause);
+    super(`Windows control root retirement failed [code=${code ?? "unknown"}].`, { cause });
+    this.name = "WindowsControlRetirementError";
+    this.code = code;
+  }
+}
+
+export function windowsControlRetirementFailure(cause: unknown): Error {
+  return new WindowsControlRetirementError(cause);
+}
 
 function candidateFailureReason(candidate: unknown): string | undefined {
   try {
     if (!(candidate instanceof Error)) {
       return undefined;
+    }
+    if (candidate instanceof WindowsControlRetirementError) {
+      return `control-retirement-${controlRetirementCode(candidate) ?? "unknown"}`;
     }
     for (const [reason, message] of WINDOWS_CONTAINMENT_FAILURE_MESSAGES) {
       if (candidate.message.startsWith(message)) {

@@ -738,6 +738,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/managed-runtime-probe-fixture.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-parent-settings.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-install-fixture.ts
+      - packages/docs-protocol-agent-teams/tests/managed-runtime-default-probe.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-reconciliation-mutations.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-v3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-fixture.ts
@@ -2394,6 +2395,7 @@ boundaries:
       - packages/engineering-foundation/src/process-execution/windows-command-launch.ts
       - packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process.ts
+      - packages/engineering-foundation/src/process-execution/windows-control-retirement.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts
       - packages/engineering-foundation/src/process-execution/windows-process-host.ts
     allow:
@@ -4100,6 +4102,7 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
+      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters

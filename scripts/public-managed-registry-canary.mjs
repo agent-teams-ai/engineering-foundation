@@ -112,7 +112,7 @@ async function installConsumer(root, authority, manager, runtimeObservation) {
     manager === "pnpm" &&
     (runtimeObservation === undefined ||
       runtimeObservation.nodeVersion !== "26.12.1" ||
-      runtimeObservation.pnpmVersion !== "11.24.0" ||
+      runtimeObservation.pnpmVersion !== "11.28.10" ||
       runtimeObservation.platform !== "linux" ||
       runtimeObservation.architecture !== "x64")
   ) {

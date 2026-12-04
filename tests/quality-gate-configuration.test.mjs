@@ -173,7 +173,7 @@ profiles:
       );
     };
     await writeFixture(bunRoot, "bun@1.4.3");
-    await writeFixture(nodeRoot, "pnpm@11.20.0");
+    await writeFixture(nodeRoot, "pnpm@11.28.10");
     // Each CLI establishes its own runtime profile, independent of the outer gate.
     const environment = Object.fromEntries(
       Object.entries({
@@ -217,7 +217,7 @@ profiles:
     assert.match(observations[0].managerUserAgent, /^bun\/1\.4\.3/u);
     assert.equal(observations[0].profile, "bun");
     assert.equal(observations[0].leafBunVersion, "1.4.3");
-    assert.match(observations[1].managerUserAgent, /^pnpm\/11\.20\.0/u);
+    assert.match(observations[1].managerUserAgent, /^pnpm\/11\.28\.10/u);
     assert.equal(observations[1].profile, "node");
     assert.equal(observations[1].leafBunVersion, null);
     assert.equal(observations[1].leafNodeVersion, nodeVersion);
@@ -248,7 +248,7 @@ test("public Node 24 constructs the CLI and executes a real pnpm QGR profile", a
           name: "public-node24-qgr-fixture",
           private: true,
           type: "module",
-          packageManager: "pnpm@11.20.0",
+          packageManager: "pnpm@11.28.10",
           scripts: { "check:fast": `node ${JSON.stringify(harness)}` },
         },
         null,
@@ -298,7 +298,7 @@ profiles:
     assert.equal(result.status, 0, result.error?.message ?? `${result.stdout}${result.stderr}`);
     const observed = JSON.parse((await readFile(observation, "utf8")).trim());
     assert.equal(observed.leafNodeVersion, "24.18.0");
-    assert.match(observed.managerUserAgent, /^pnpm\/11\.20\.0/u);
+    assert.match(observed.managerUserAgent, /^pnpm\/11\.28\.10/u);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

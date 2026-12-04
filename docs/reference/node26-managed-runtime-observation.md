@@ -150,7 +150,7 @@ workspace, root and virtual locks, tarball integrity and runtime identity are
 rechecked. Root deletion remains contingent on finite settled process facts
 and independently checked physical custody; facts are not an external settlement service.
 
-Repository test selection explicitly assigns six private managed-runtime suites
+Repository test selection explicitly assigns nine private managed-runtime suites
 to Linux x64 through the finite policy in `scripts/check-test-manifests.mjs`.
 The three restored suites and typed custody suite join observation and process
 in canonical shard 4 and its coverage projection, without changing mandatory
@@ -190,10 +190,10 @@ vendor authenticity nor central authorization.
 Artifact provenance, managed behavioral receipts, canary, release, consumer
 adoption, activation, backup and recovery belong to later checkpoints/owners.
 
-## Current policy 3.2 offline metadata qualification
+## Current policy 3.3 offline metadata qualification
 
-[ADR-0079](../decisions/0079-offline-capable-managed-pnpm-policy.md) adds the
-current pnpm 11.24.0 offline regression to the closed Linux x64 inventory in
+[ADR-0080](../decisions/0080-patched-managed-pnpm-policy.md) retains the
+current pnpm 11.28.10 offline regression to the closed Linux x64 inventory in
 shard 4. The independent historical custody tests and their exact pnpm 11.20.0
 package remain unchanged. `scripts/provision-current-managed-pnpm.ts` verifies
 the pinned public archive and actual executable before exporting

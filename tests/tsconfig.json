@@ -111,6 +111,13 @@
     "command-results.test.ts",
     "support/command-host-fixture.ts",
     "local-mode-settlement.test.ts",
-    "effect-registry-frozen-client.test.ts"
+    "effect-registry-frozen-client.test.ts",
+    "support/git-index-snapshot-lifecycle.ts",
+    "support/git-index-snapshot-bun-observation.ts",
+    "support/git-index-snapshot-bun-evidence.ts",
+    "support/registry-install-failure-evidence.ts",
+    "support/quality-closure-failure-evidence.ts",
+    "support/windows-ntfs-fixture.ts",
+    "support/c1-owned-child-observer.ts"
   ]
 }

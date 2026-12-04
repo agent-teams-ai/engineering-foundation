@@ -87,10 +87,17 @@ export async function installPackedPackage(
   input: PackedConsumerInstallation,
 ): Promise<InstalledManifest> {
   await writeInstallManifests(input);
-  await input.runPnpm(["install", "--ignore-scripts", "--no-frozen-lockfile"], input.consumerRoot);
+  const packageImportArgs = process.platform === "win32" ? ["--package-import-method=copy"] : [];
+  await input.runPnpm(
+    ["install", "--ignore-scripts", "--no-frozen-lockfile", ...packageImportArgs],
+    input.consumerRoot,
+  );
   if (input.effectDependencies !== undefined) {
     const lock = await readFile(join(input.consumerRoot, "pnpm-lock.yaml"));
-    await input.runPnpm(["install", "--ignore-scripts", "--frozen-lockfile"], input.consumerRoot);
+    await input.runPnpm(
+      ["install", "--ignore-scripts", "--frozen-lockfile", ...packageImportArgs],
+      input.consumerRoot,
+    );
     assert.deepEqual(await readFile(join(input.consumerRoot, "pnpm-lock.yaml")), lock);
     await assertInstalledEffectFixtureDependencies(input.consumerRoot, input.effectDependencies);
   }

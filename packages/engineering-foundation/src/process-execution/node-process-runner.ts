@@ -34,11 +34,13 @@ import {
   waitForWindowsManagedProcessContainment,
 } from "./windows-managed-process.js";
 import {
+  appendWrapperStderr,
   createWrapperStderrDiagnostics,
   observeWrapperStderr,
   type WrapperStderrDiagnostics,
 } from "./windows-managed-process-diagnostics.js";
 import { NODE_EXECUTABLE_ENVIRONMENT_VARIABLE } from "./node-runtime-verifier.js";
+import { describeManagedProcessLaunchFailure } from "./windows-managed-process-launch-diagnostics.js";
 import type {
   ManagedProcessRequest,
   ManagedProcessResult,
@@ -275,6 +277,15 @@ export function spawnNodeManagedProcess(
   return child;
 }
 
+async function drainWrapperStderr(
+  source: AsyncIterable<Uint8Array>,
+  diagnostics: WrapperStderrDiagnostics,
+): Promise<void> {
+  for await (const chunk of source) {
+    appendWrapperStderr(diagnostics, chunk);
+  }
+}
+
 async function cleanupManagedChild(child: ChildProcess, cause: CompletionCause): Promise<void> {
   if (process.platform === "win32" && cause === "exited") {
     await waitForWindowsManagedProcessContainment(child);
@@ -331,9 +342,12 @@ function createManagedNodeAdapter(
           const settlements = await Promise.allSettled([
             running.cleanup("failed"),
             Promise.race([running.closeCapture(), captureTimeout]),
+            // Drain the wrapper's bounded stderr concurrently with capture closure.
+            // This is diagnostic-only: a drain failure must not replace the initiating launch failure.
+            Promise.race([drainWrapperStderr(running.stderr, diagnostics), captureTimeout]),
           ]);
           captureDeadline.abort();
-          const failures = settlements.flatMap((settlement) =>
+          const failures = settlements.slice(0, 2).flatMap((settlement) =>
             settlement.status === "rejected" ? [settlement.reason as unknown] : [],
           );
           const initiatingError = new ProcessRuntimeError(
@@ -379,7 +393,10 @@ function settleProcessRuntimeError(
   switch (error.code) {
     case "invalid-input":
     case "launch":
-      throw processFailure(request, "could not be started.", error, { reason: "launch" });
+      throw processFailure(request, "could not be started.", error, {
+        reason: "launch",
+        ...(process.platform === "win32" ? describeManagedProcessLaunchFailure(diagnostics.chunks) : {}),
+      });
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {
         reason: "output-limit",

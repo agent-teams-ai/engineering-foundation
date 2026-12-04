@@ -12,8 +12,56 @@ export interface ProcessFailureFacts {
   readonly exitCode?: number;
   readonly signal?: ProcessSignal;
   readonly timeoutMs?: number;
+  /** Finite Windows launch observations; never retain the raw provider message. */
+  readonly launchCode?: WindowsLaunchCode;
+  readonly launchPhase?: WindowsLaunchPhase;
 }
 
+type WindowsLaunchCode =
+  | "EACCES"
+  | "EBUSY"
+  | "E2BIG"
+  | "EINVAL"
+  | "EMFILE"
+  | "ENFILE"
+  | "ENOENT"
+  | "ENOTDIR"
+  | "EISDIR"
+  | "ENOEXEC"
+  | "EPERM"
+  | "EIO"
+  | "UNKNOWN";
+type WindowsLaunchPhase =
+  | "helper-source-read"
+  | "helper-compile"
+  | "helper-load"
+  | "bootstrap-request"
+  | "managed-run"
+  | "managed-command";
+
+const launchCodes = new Set<WindowsLaunchCode>([
+  "EACCES",
+  "EBUSY",
+  "E2BIG",
+  "EINVAL",
+  "EMFILE",
+  "ENFILE",
+  "ENOENT",
+  "ENOTDIR",
+  "EISDIR",
+  "ENOEXEC",
+  "EPERM",
+  "EIO",
+  "UNKNOWN",
+]);
+const launchPhases = new Set<WindowsLaunchPhase>([
+  "helper-source-read",
+  "helper-compile",
+  "helper-load",
+  "bootstrap-request",
+  "managed-run",
+  "managed-command",
+]);
 const observations = new WeakMap<object, Readonly<ProcessFailureFacts>>();
 const reasons = new Set([
   "launch",
@@ -67,13 +115,23 @@ function validMetadata(
   exitCode: unknown,
   signal: unknown,
   timeoutMs: unknown,
+  launchCode: unknown,
+  launchPhase: unknown,
 ): boolean {
   return (
     (exitCode === undefined || (reason === "exit" && boundedInteger(exitCode, 0, 4_294_967_295))) &&
     (signal === undefined ||
       (reason === "exit" && typeof signal === "string" && signals.has(signal))) &&
     (timeoutMs === undefined ||
-      (reason === "timeout" && boundedInteger(timeoutMs, 1, 2_147_483_647)))
+      (reason === "timeout" && boundedInteger(timeoutMs, 1, 2_147_483_647))) &&
+    (launchCode === undefined ||
+      (reason === "launch" &&
+        typeof launchCode === "string" &&
+        launchCodes.has(launchCode as WindowsLaunchCode))) &&
+    (launchPhase === undefined ||
+      (reason === "launch" &&
+        typeof launchPhase === "string" &&
+        launchPhases.has(launchPhase as WindowsLaunchPhase)))
   );
 }
 
@@ -88,7 +146,7 @@ export function associateProcessFailureFacts(error: object, input: unknown): voi
       Reflect.ownKeys(descriptors).some(
         (key) =>
           typeof key !== "string" ||
-          !["reason", "exitCode", "signal", "timeoutMs"].includes(key) ||
+          !["reason", "exitCode", "signal", "timeoutMs", "launchCode", "launchPhase"].includes(key) ||
           !Object.hasOwn(descriptors[key]!, "value"),
       )
     ) {
@@ -106,10 +164,16 @@ export function associateProcessFailureFacts(error: object, input: unknown): voi
     const timeoutMs: unknown = Object.hasOwn(descriptors, "timeoutMs")
       ? descriptors.timeoutMs?.value
       : undefined;
+    const launchCode: unknown = Object.hasOwn(descriptors, "launchCode")
+      ? descriptors.launchCode?.value
+      : undefined;
+    const launchPhase: unknown = Object.hasOwn(descriptors, "launchPhase")
+      ? descriptors.launchPhase?.value
+      : undefined;
     if (
       typeof reason !== "string" ||
       !reasons.has(reason) ||
-      !validMetadata(reason, exitCode, signal, timeoutMs)
+      !validMetadata(reason, exitCode, signal, timeoutMs, launchCode, launchPhase)
     ) {
       return;
     }
@@ -121,6 +185,12 @@ export function associateProcessFailureFacts(error: object, input: unknown): voi
         ...(typeof exitCode === "number" ? { exitCode } : {}),
         ...(typeof signal === "string" ? { signal: signal as ProcessSignal } : {}),
         ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
+        ...(typeof launchCode === "string"
+          ? { launchCode: launchCode as WindowsLaunchCode }
+          : {}),
+        ...(typeof launchPhase === "string"
+          ? { launchPhase: launchPhase as WindowsLaunchPhase }
+          : {}),
       }),
     );
   } catch {
@@ -152,6 +222,9 @@ export function processFailureMessage(error: unknown): string {
     wording[facts.reason] +
     (facts.exitCode === undefined ? "" : ` Observed exit code: ${String(facts.exitCode)}.`) +
     (facts.signal === undefined ? "" : ` Observed signal: ${facts.signal}.`) +
-    (facts.timeoutMs === undefined ? "" : ` Timeout: ${String(facts.timeoutMs)}ms.`)
+    (facts.timeoutMs === undefined ? "" : ` Timeout: ${String(facts.timeoutMs)}ms.`) +
+    (facts.launchCode === undefined && facts.launchPhase === undefined
+      ? ""
+      : ` [windows-launch=${facts.launchCode ?? "unknown"};wrapper-phase=${facts.launchPhase ?? "unreported"}]`)
   );
 }

@@ -18,6 +18,12 @@ import {
 } from "node-or-bun";
 
 import {
+  isWindowsLaunchCode,
+  isWindowsLaunchPhase,
+  type ProcessFailureFacts,
+} from "../features/validation-reporting/process-failure-facts.js";
+
+import {
   processFailure,
   processExitResult,
   processExitFailure,
@@ -40,11 +46,6 @@ import {
   type WrapperStderrDiagnostics,
 } from "./windows-managed-process-diagnostics.js";
 import { NODE_EXECUTABLE_ENVIRONMENT_VARIABLE } from "./node-runtime-verifier.js";
-import {
-  isWindowsLaunchCode,
-  isWindowsLaunchPhase,
-  type ProcessFailureFacts,
-} from "../features/validation-reporting/process-failure-facts.js";
 import type {
   ManagedProcessRequest,
   ManagedProcessResult,

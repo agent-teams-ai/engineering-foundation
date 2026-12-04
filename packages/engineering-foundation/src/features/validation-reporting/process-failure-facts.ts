@@ -1,22 +1,4 @@
 /** Private producer observations; only finite validated facts reach public wording. */
-export interface ProcessFailureFacts {
-  readonly reason:
-    | "launch"
-    | "exit"
-    | "timeout"
-    | "cancelled"
-    | "output-limit"
-    | "invalid-output"
-    | "stream"
-    | "cleanup";
-  readonly exitCode?: number;
-  readonly signal?: ProcessSignal;
-  readonly timeoutMs?: number;
-  /** Finite Windows launch observations; never retain the raw provider message. */
-  readonly launchCode?: WindowsLaunchCode;
-  readonly launchPhase?: WindowsLaunchPhase;
-}
-
 type WindowsLaunchCode =
   | "EACCES"
   | "EBUSY"
@@ -38,7 +20,79 @@ type WindowsLaunchPhase =
   | "bootstrap-request"
   | "managed-run"
   | "managed-command";
+type ProcessSignal =
+  | "SIGABRT"
+  | "SIGALRM"
+  | "SIGBUS"
+  | "SIGCHLD"
+  | "SIGCONT"
+  | "SIGFPE"
+  | "SIGHUP"
+  | "SIGILL"
+  | "SIGINT"
+  | "SIGKILL"
+  | "SIGPIPE"
+  | "SIGQUIT"
+  | "SIGSEGV"
+  | "SIGSTOP"
+  | "SIGTERM"
+  | "SIGTRAP"
+  | "SIGTSTP"
+  | "SIGTTIN"
+  | "SIGTTOU"
+  | "SIGUSR1"
+  | "SIGUSR2"
+  | "SIGWINCH"
+  | "SIGXCPU"
+  | "SIGXFSZ"
+  | "SIGBREAK";
 
+export interface ProcessFailureFacts {
+  readonly reason:
+    | "launch"
+    | "exit"
+    | "timeout"
+    | "cancelled"
+    | "output-limit"
+    | "invalid-output"
+    | "stream"
+    | "cleanup";
+  readonly exitCode?: number;
+  readonly signal?: ProcessSignal;
+  readonly timeoutMs?: number;
+  /** Finite Windows launch observations; never retain the raw provider message. */
+  readonly launchCode?: WindowsLaunchCode;
+  readonly launchPhase?: WindowsLaunchPhase;
+}
+
+interface ProcessFailureFactsInput {
+  readonly reason: unknown;
+  readonly exitCode: unknown;
+  readonly signal: unknown;
+  readonly timeoutMs: unknown;
+  readonly launchCode: unknown;
+  readonly launchPhase: unknown;
+}
+
+const observations = new WeakMap<object, Readonly<ProcessFailureFacts>>();
+const allowedFactKeys = new Set([
+  "reason",
+  "exitCode",
+  "signal",
+  "timeoutMs",
+  "launchCode",
+  "launchPhase",
+]);
+const reasons = new Set<ProcessFailureFacts["reason"]>([
+  "launch",
+  "exit",
+  "timeout",
+  "cancelled",
+  "output-limit",
+  "invalid-output",
+  "stream",
+  "cleanup",
+]);
 const launchCodes = new Set<WindowsLaunchCode>([
   "EACCES",
   "EBUSY",
@@ -62,19 +116,8 @@ const launchPhases = new Set<WindowsLaunchPhase>([
   "managed-run",
   "managed-command",
 ]);
-const observations = new WeakMap<object, Readonly<ProcessFailureFacts>>();
-const reasons = new Set([
-  "launch",
-  "exit",
-  "timeout",
-  "cancelled",
-  "output-limit",
-  "invalid-output",
-  "stream",
-  "cleanup",
-]);
 // Portable owned signal vocabulary; arbitrary Node/provider strings are omitted.
-const signalNames = [
+const signals = new Set<string>([
   "SIGABRT",
   "SIGALRM",
   "SIGBUS",
@@ -100,9 +143,7 @@ const signalNames = [
   "SIGXCPU",
   "SIGXFSZ",
   "SIGBREAK",
-] as const;
-type ProcessSignal = (typeof signalNames)[number];
-const signals = new Set<string>(signalNames);
+]);
 
 function boundedInteger(value: unknown, minimum: number, maximum: number): value is number {
   return (
@@ -110,89 +151,95 @@ function boundedInteger(value: unknown, minimum: number, maximum: number): value
   );
 }
 
-function validMetadata(
-  reason: string,
-  exitCode: unknown,
-  signal: unknown,
-  timeoutMs: unknown,
-  launchCode: unknown,
-  launchPhase: unknown,
-): boolean {
+function hasOnlyOwnDataProperties(descriptors: PropertyDescriptorMap): boolean {
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== "string" || !allowedFactKeys.has(key)) {
+      return false;
+    }
+    const descriptor = descriptors[key];
+    if (descriptor === undefined || !Object.hasOwn(descriptor, "value")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function descriptorValue(descriptors: PropertyDescriptorMap, key: string): unknown {
+  return descriptors[key]?.value;
+}
+
+function validExitMetadata(facts: ProcessFailureFactsInput): boolean {
   return (
-    (exitCode === undefined || (reason === "exit" && boundedInteger(exitCode, 0, 4_294_967_295))) &&
-    (signal === undefined ||
-      (reason === "exit" && typeof signal === "string" && signals.has(signal))) &&
-    (timeoutMs === undefined ||
-      (reason === "timeout" && boundedInteger(timeoutMs, 1, 2_147_483_647))) &&
-    (launchCode === undefined ||
-      (reason === "launch" &&
-        typeof launchCode === "string" &&
-        launchCodes.has(launchCode as WindowsLaunchCode))) &&
-    (launchPhase === undefined ||
-      (reason === "launch" &&
-        typeof launchPhase === "string" &&
-        launchPhases.has(launchPhase as WindowsLaunchPhase)))
+    (facts.exitCode === undefined ||
+      (facts.reason === "exit" && boundedInteger(facts.exitCode, 0, 4_294_967_295))) &&
+    (facts.signal === undefined ||
+      (facts.reason === "exit" && typeof facts.signal === "string" && signals.has(facts.signal))) &&
+    (facts.timeoutMs === undefined ||
+      (facts.reason === "timeout" && boundedInteger(facts.timeoutMs, 1, 2_147_483_647)))
   );
+}
+
+function validLaunchMetadata(facts: ProcessFailureFactsInput): boolean {
+  return (
+    (facts.launchCode === undefined ||
+      (facts.reason === "launch" &&
+        typeof facts.launchCode === "string" &&
+        launchCodes.has(facts.launchCode as WindowsLaunchCode))) &&
+    (facts.launchPhase === undefined ||
+      (facts.reason === "launch" &&
+        typeof facts.launchPhase === "string" &&
+        launchPhases.has(facts.launchPhase as WindowsLaunchPhase)))
+  );
+}
+
+function validMetadata(facts: ProcessFailureFactsInput): boolean {
+  return validExitMetadata(facts) && validLaunchMetadata(facts);
+}
+
+function snapshotProcessFailureFacts(input: unknown): Readonly<ProcessFailureFacts> | undefined {
+  if (typeof input !== "object" || input === null) {
+    return undefined;
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  if (!hasOnlyOwnDataProperties(descriptors)) {
+    return undefined;
+  }
+  const facts: ProcessFailureFactsInput = {
+    reason: descriptorValue(descriptors, "reason"),
+    exitCode: descriptorValue(descriptors, "exitCode"),
+    signal: descriptorValue(descriptors, "signal"),
+    timeoutMs: descriptorValue(descriptors, "timeoutMs"),
+    launchCode: descriptorValue(descriptors, "launchCode"),
+    launchPhase: descriptorValue(descriptors, "launchPhase"),
+  };
+  if (typeof facts.reason !== "string" || !reasons.has(facts.reason) || !validMetadata(facts)) {
+    return undefined;
+  }
+  return Object.freeze({
+    __proto__: null,
+    reason: facts.reason as ProcessFailureFacts["reason"],
+    ...(typeof facts.exitCode === "number" ? { exitCode: facts.exitCode } : {}),
+    ...(typeof facts.signal === "string" ? { signal: facts.signal as ProcessSignal } : {}),
+    ...(typeof facts.timeoutMs === "number" ? { timeoutMs: facts.timeoutMs } : {}),
+    ...(typeof facts.launchCode === "string"
+      ? { launchCode: facts.launchCode as WindowsLaunchCode }
+      : {}),
+    ...(typeof facts.launchPhase === "string"
+      ? { launchPhase: facts.launchPhase as WindowsLaunchPhase }
+      : {}),
+  });
 }
 
 /** Snapshot only own data properties. Malformed observations do not acquire identity. */
 export function associateProcessFailureFacts(error: object, input: unknown): void {
   try {
-    if (typeof input !== "object" || input === null || observations.has(error)) {
+    if (observations.has(error)) {
       return;
     }
-    const descriptors = Object.getOwnPropertyDescriptors(input);
-    if (
-      Reflect.ownKeys(descriptors).some(
-        (key) =>
-          typeof key !== "string" ||
-          !["reason", "exitCode", "signal", "timeoutMs", "launchCode", "launchPhase"].includes(key) ||
-          !Object.hasOwn(descriptors[key]!, "value"),
-      )
-    ) {
-      return;
+    const facts = snapshotProcessFailureFacts(input);
+    if (facts !== undefined) {
+      observations.set(error, facts);
     }
-    const reason: unknown = Object.hasOwn(descriptors, "reason")
-      ? descriptors.reason?.value
-      : undefined;
-    const exitCode: unknown = Object.hasOwn(descriptors, "exitCode")
-      ? descriptors.exitCode?.value
-      : undefined;
-    const signal: unknown = Object.hasOwn(descriptors, "signal")
-      ? descriptors.signal?.value
-      : undefined;
-    const timeoutMs: unknown = Object.hasOwn(descriptors, "timeoutMs")
-      ? descriptors.timeoutMs?.value
-      : undefined;
-    const launchCode: unknown = Object.hasOwn(descriptors, "launchCode")
-      ? descriptors.launchCode?.value
-      : undefined;
-    const launchPhase: unknown = Object.hasOwn(descriptors, "launchPhase")
-      ? descriptors.launchPhase?.value
-      : undefined;
-    if (
-      typeof reason !== "string" ||
-      !reasons.has(reason) ||
-      !validMetadata(reason, exitCode, signal, timeoutMs, launchCode, launchPhase)
-    ) {
-      return;
-    }
-    observations.set(
-      error,
-      Object.freeze({
-        __proto__: null,
-        reason: reason as ProcessFailureFacts["reason"],
-        ...(typeof exitCode === "number" ? { exitCode } : {}),
-        ...(typeof signal === "string" ? { signal: signal as ProcessSignal } : {}),
-        ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
-        ...(typeof launchCode === "string"
-          ? { launchCode: launchCode as WindowsLaunchCode }
-          : {}),
-        ...(typeof launchPhase === "string"
-          ? { launchPhase: launchPhase as WindowsLaunchPhase }
-          : {}),
-      }),
-    );
   } catch {
     // Hostile reflection must not replace the original failure.
   }

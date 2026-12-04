@@ -286,10 +286,9 @@ function describeManagedProcessLaunchFailure(
   wrapperStderr: readonly Buffer[],
 ): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
   const stderr = Buffer.concat(wrapperStderr).toString("utf8");
-  const commandFailurePrefix = "Managed command could not be started:";
   const commandFailure = stderr
     .split(/\r?\n/u)
-    .find((line) => line.startsWith(commandFailurePrefix));
+    .find((line) => line.startsWith("Managed command could not be started:"));
   if (commandFailure !== undefined) {
     const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
     return {
@@ -297,11 +296,10 @@ function describeManagedProcessLaunchFailure(
       ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
     };
   }
-  const phasePrefix = "Windows Job Object runner failed [phase=";
   const phaseLine = stderr
     .split(/\r?\n/u)
-    .findLast((line) => line.startsWith(phasePrefix));
-  const phase = phaseLine?.slice(phasePrefix.length).split("]:", 1)[0];
+    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
+  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
   return isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {};
 }
 

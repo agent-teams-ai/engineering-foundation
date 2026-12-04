@@ -83,7 +83,7 @@ const allowedFactKeys = new Set([
   "launchCode",
   "launchPhase",
 ]);
-const reasons = new Set<ProcessFailureFacts["reason"]>([
+const reasons = new Set<string>([
   "launch",
   "exit",
   "timeout",

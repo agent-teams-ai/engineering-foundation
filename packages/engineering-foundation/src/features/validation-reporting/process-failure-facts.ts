@@ -1,4 +1,4 @@
-/** Private producer observations, never a public error payload or message parser. */
+/** Private producer observations; only finite validated facts reach public wording. */
 export interface ProcessFailureFacts {
   readonly reason:
     | "launch"

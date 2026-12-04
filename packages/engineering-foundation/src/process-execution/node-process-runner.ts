@@ -342,8 +342,8 @@ function createManagedNodeAdapter(
           const settlements = await Promise.allSettled([
             running.cleanup("failed"),
             Promise.race([running.closeCapture(), captureTimeout]),
-            // Drain the wrapper's bounded stderr concurrently with capture closure.
-            // This is diagnostic-only: a drain failure must not replace the initiating launch failure.
+            // Drain bounded wrapper stderr concurrently with capture closure.
+            // A diagnostic drain failure must not replace the initiating launch failure.
             Promise.race([drainWrapperStderr(running.stderr, diagnostics), captureTimeout]),
           ]);
           captureDeadline.abort();
@@ -395,7 +395,9 @@ function settleProcessRuntimeError(
     case "launch":
       throw processFailure(request, "could not be started.", error, {
         reason: "launch",
-        ...(process.platform === "win32" ? describeManagedProcessLaunchFailure(diagnostics.chunks) : {}),
+        ...(process.platform === "win32"
+          ? describeManagedProcessLaunchFailure(diagnostics.chunks)
+          : {}),
       });
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {

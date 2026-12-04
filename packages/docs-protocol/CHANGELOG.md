@@ -1,5 +1,12 @@
 # @agent-teams/docs-protocol
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [[`d7bfd51`](https://github.com/agent-teams-ai/engineering-foundation/commit/d7bfd512a4a70c65659a5b31008f58c91b96272b)]:
+  - @agent-teams/document-authoring@0.3.10
+
 ## 0.7.1
 
 ### Patch Changes

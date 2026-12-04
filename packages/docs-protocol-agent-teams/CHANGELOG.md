@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @agent-teams/docs-protocol@0.7.2
+
 ## 0.11.0
 
 ### Minor Changes

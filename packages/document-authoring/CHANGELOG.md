@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.10
+
+### Patch Changes
+
+- [#513](https://github.com/agent-teams-ai/engineering-foundation/pull/513) [`d7bfd51`](https://github.com/agent-teams-ai/engineering-foundation/commit/d7bfd512a4a70c65659a5b31008f58c91b96272b) Thanks [@777genius](https://github.com/777genius)! - Observe explicit HTML anchor names and IDs on supported anchor elements in the
+  GitHub Markdown profile. Stable section links continue to resolve after heading
+  renames, while code, comments and raw-text content do not create anchors. Keep
+  ordinary generated heading slugs and the existing local resolution contract.
+
+  Version Feature Module Standard with the Foundation release because its canonical
+  packed manifest binds the exact Foundation development dependency.
+
 ## 0.3.9
 
 ### Patch Changes

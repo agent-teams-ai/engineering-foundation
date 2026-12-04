@@ -1914,6 +1914,7 @@ boundaries:
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-repository.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-tree-observer.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-document-parser.ts
+      - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/html-anchor-parser.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-reference-target.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-runtime.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-syntax-reader.ts
@@ -1924,6 +1925,7 @@ boundaries:
       packages:
         - github-slugger
         - mdast-util-to-string
+        - parse5
         - remark-frontmatter
         - remark-gfm
         - remark-parse

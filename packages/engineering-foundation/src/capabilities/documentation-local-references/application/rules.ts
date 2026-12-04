@@ -58,8 +58,8 @@ export const DOCUMENTATION_LOCAL_REFERENCE_RULES = Object.freeze({
   ),
   missingAnchor: rule(
     "missing-anchor",
-    "A configured anchor profile requires local fragments to target an existing heading.",
-    "Correct the fragment or add the referenced heading.",
+    "A configured anchor profile requires local fragments to target an observed heading or explicit anchor.",
+    "Correct the fragment or add the referenced heading or supported explicit anchor.",
   ),
   repositoryEscape: rule(
     "repository-escape",

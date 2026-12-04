@@ -73,6 +73,8 @@ See the [Feature Module Standard adoption](architecture/feature-module-standard.
 
 ## Optional documentation tools
 
+- [Stable documentation references](reference/stable-documentation-references.md#reference-contract): stable section anchors and explicit snapshot checks; source qualification in progress.
+
 - [Hybrid documentation search companion](reference/optional-hybrid-docs-search.md): default hybrid and explicit fast mode after consumer activation; no watcher or core runtime changes.
 
 - [Documentation procedure verification](reference/optional-documentation-verification.md): opt-in external Doc Detective run, agent routing and no-duplication policy; **not** part of the published Docs Protocol runtime.

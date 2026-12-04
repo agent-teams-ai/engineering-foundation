@@ -211,6 +211,25 @@ jobs:
       - run: bun tools/dev.mts security:workflows
       - run: bun run dead-code:check
       - run: node tools/repository-command.mts script parser-spike:check
+      - name: Install verified Lychee for offline reference qualification
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          install_dir="${RUNNER_TEMP}/lychee"
+          archive="${RUNNER_TEMP}/lychee.tar.gz"
+          mkdir -p "$install_dir"
+          curl --fail --location --proto '=https' --tlsv1.2 \
+            --connect-timeout 10 --max-time 60 \
+            --output "$archive" \
+            https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz
+          printf '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a  %s\n' "$archive" | sha256sum --check --status
+          tar --no-same-owner --strip-components=1 -xzf "$archive" \
+            -C "$install_dir" lychee-x86_64-unknown-linux-gnu/lychee
+          "$install_dir/lychee" --version
+      - name: Qualify exact documentation snapshots offline
+        run: node tools/repository-command.mts tool docs:references:e2e
+        env:
+          DOCS_REFERENCE_LYCHEE: ${{ runner.temp }}/lychee/lychee
   linux-tests:
     name: linux-tests-${{ matrix.pair.first }}-${{ matrix.pair.second }}
     needs: dependency-review

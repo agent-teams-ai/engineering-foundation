@@ -145,6 +145,14 @@ const signals = new Set<string>([
   "SIGBREAK",
 ]);
 
+export function isWindowsLaunchCode(value: unknown): value is WindowsLaunchCode {
+  return typeof value === "string" && launchCodes.has(value as WindowsLaunchCode);
+}
+
+export function isWindowsLaunchPhase(value: unknown): value is WindowsLaunchPhase {
+  return typeof value === "string" && launchPhases.has(value as WindowsLaunchPhase);
+}
+
 function boundedInteger(value: unknown, minimum: number, maximum: number): value is number {
   return (
     typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum
@@ -272,6 +280,7 @@ export function processFailureMessage(error: unknown): string {
     (facts.timeoutMs === undefined ? "" : ` Timeout: ${String(facts.timeoutMs)}ms.`) +
     (facts.launchCode === undefined && facts.launchPhase === undefined
       ? ""
-      : ` [windows-launch=${facts.launchCode ?? "unknown"};wrapper-phase=${facts.launchPhase ?? "unreported"}]`)
+      : ` [windows-launch=${facts.launchCode ?? "unknown"};` +
+        `wrapper-phase=${facts.launchPhase ?? "unreported"}]`)
   );
 }

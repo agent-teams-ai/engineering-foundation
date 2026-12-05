@@ -379,9 +379,7 @@ function createManagedNodeAdapter(
           const failures = settlements
             .slice(0, 2)
             .flatMap((settlement) =>
-              settlement.status === "rejected"
-                ? [settlement.reason as unknown]
-                : [],
+              settlement.status === "rejected" ? [settlement.reason as unknown] : [],
             );
           const initiatingError = new ProcessRuntimeError(
             "launch",

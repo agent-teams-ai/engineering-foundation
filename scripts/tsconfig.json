@@ -1,6 +1,7 @@
 {
   "extends": "../tsconfig.ci-tooling.json",
   "include": [
+    "docs-reference-snapshots*.ts",
     "**/*.mts",
     "public-api-native-migration-version.ts",
     "public-docs-quickstart.ts",

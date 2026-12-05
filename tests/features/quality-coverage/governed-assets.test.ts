@@ -15,6 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import {
   createQualityCoverageReader,
   createQualityConfigurationReader,
@@ -25,6 +26,10 @@ import {
   executesAssetValidator,
 } from "../../../packages/engineering-foundation/dist/features/quality-coverage/api.js";
 import { mapQualityProfile } from "../../../packages/engineering-foundation/dist/features/quality-coverage/adapters/profile-input.js";
+import {
+  readAssetGateMappings,
+  readNativeGateMappings,
+} from "../../../packages/engineering-foundation/dist/features/quality-coverage/adapters/consumer-gate-mappings.js";
 import { createSourceCensusReader } from "../../../packages/engineering-foundation/dist/capabilities/source-dependencies/module.js";
 import { readContainedRegularFile } from "../../../packages/engineering-foundation/dist/source-inventory/node.js";
 import { createStrictYamlFileLoader } from "../../../packages/engineering-foundation/dist/features/configuration-input/node.js";
@@ -70,14 +75,7 @@ const scripts = {
 
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "TEST-quality-assets-"));
-  t.after(() =>
-    rm(root, {
-      recursive: true,
-      force: true,
-      maxRetries: process.platform === "win32" ? 50 : 0,
-      retryDelay: 100,
-    }),
-  );
+  t.after(() => rm(root, { recursive: true, force: true }));
   await copyInstalledToolchainPresets(root);
   const put = async (path: string, bytes: string) => {
     await mkdir(dirname(join(root, path)), { recursive: true });
@@ -246,6 +244,73 @@ await test("assets cannot admit executable extensions, unknown siblings, stale p
     "invalid-input",
     "renaming an admitted path cannot transfer its asset status",
   );
+});
+
+await test("mapping failures drain admitted reads and preserve the first input error", async () => {
+  for (const kind of ["asset", "native"] as const) {
+    const pending = Promise.withResolvers<Uint8Array>();
+    const entered = Promise.withResolvers<void>();
+    const events: string[] = [];
+    const input = {
+      consumerRoot: tmpdir(),
+      profile: mapQualityProfile({
+        ...profile,
+        compilerProjects: ["config/production.json"],
+        nativeChecks: [
+          { boundaryId: "missing", script: "gate" },
+          { boundaryId: "example", script: "gate" },
+        ],
+      }),
+      scripts: { ...scripts, gate: "node scripts/native.ts" },
+      readFile: async () => {
+        events.push("read-started");
+        entered.resolve();
+        try {
+          return await pending.promise;
+        } finally {
+          events.push("read-finished");
+        }
+      },
+    };
+    const sources = [
+      {
+        path: kind === "native" ? `${sourceRoot}/main.c` : sql,
+        owners: ["example"],
+        suppressionCovered: true,
+      },
+    ];
+    const result = checkStaticQualityCoverage(
+      { consumerRoot: input.consumerRoot, configPath: "quality.yaml" },
+      {
+        read: async () => {
+          if (kind === "native") {
+            await readNativeGateMappings(input, [{ id: "example" }], sources);
+          } else {
+            await readAssetGateMappings(input, sources);
+          }
+          assert.fail("The invalid first mapping must reject.");
+        },
+      },
+    ).then((report) => {
+      events.push("returned");
+      return report;
+    });
+    await entered.promise;
+    await setImmediate();
+    const beforeRelease = [...events];
+    pending.reject(new Error("A later sibling read also failed."));
+    const report = await result;
+    assert.deepEqual(beforeRelease, ["read-started"], kind);
+    assert.deepEqual(events, ["read-started", "read-finished", "returned"], kind);
+    assert.equal(report.outcome, "invalid-input");
+    assert.equal(report.problem?.code, "QUALITY_PROFILE_INVALID");
+    assert.equal(
+      report.problem?.message,
+      kind === "native"
+        ? "Native gate names an unknown source boundary: missing."
+        : `Asset must have its exact current semantic owner: ${proto}.`,
+    );
+  }
 });
 
 await test("v1/v2 cannot opt into v3 asset fields and fixed kind must match extension", async () => {

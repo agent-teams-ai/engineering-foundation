@@ -1314,6 +1314,7 @@
                 "packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts",
                 "packages/engineering-foundation/src/process-execution/windows-managed-process.ts",
+                "packages/engineering-foundation/src/process-execution/windows-control-retirement.ts",
                 "packages/engineering-foundation/src/process-execution/windows-process-host.ts"
               ]
             },
@@ -1951,7 +1952,6 @@
             }
           ],
           "testRoots": [
-            "tests/installed-schema-file-observation-cases.ts",
             "tests/source-configuration.test.mjs",
             "tests/workspace-configuration.test.mjs"
           ]

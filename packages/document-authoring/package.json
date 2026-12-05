@@ -47,6 +47,7 @@
     "ajv": "catalog:",
     "github-slugger": "catalog:",
     "mdast-util-to-string": "catalog:",
+    "parse5": "catalog:",
     "remark-frontmatter": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",

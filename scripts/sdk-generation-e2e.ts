@@ -64,10 +64,7 @@ try {
   const changedPath = "gen/go/identity/v1/identity.pb.go";
   const changedRoot = join(root, "changed");
   await cp(input.expectedRoot, changedRoot, { recursive: true });
-  await appendFile(
-    join(changedRoot, changedPath),
-    "\n// changed qualification fixture\n",
-  );
+  await appendFile(join(changedRoot, changedPath), "\n// changed qualification fixture\n");
   const drift = await compareGeneratedSdkDirectories({
     expectedRoot: input.expectedRoot,
     regeneratedRoot: changedRoot,

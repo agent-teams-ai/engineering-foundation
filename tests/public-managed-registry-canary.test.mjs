@@ -767,7 +767,7 @@ test("policy createCanaryAuthority accepts packed policy26 and support receipt i
   }
   assert.deepEqual(authority3.cohort.runtime.policy, {
     id: "agent-teams.docs-protocol-current-policy",
-    version: "3.2.0",
+    version: "3.3.0",
     digest: successor.runtimePolicy.sourceDigest,
   });
 
@@ -778,7 +778,11 @@ test("policy createCanaryAuthority accepts packed policy26 and support receipt i
     /Cohort v3 runtime authority is invalid/u,
   );
 
-  const fixture = await createManagedPnpmFixture(t, "TEST-canary-pnpm-observation", "pnpm@11.24.0");
+  const fixture = await createManagedPnpmFixture(
+    t,
+    "TEST-canary-pnpm-observation",
+    "pnpm@11.28.10",
+  );
   const supportQualification = () =>
     observeAtManagedPnpmFixture(fixture, () =>
       runDocsProtocolQualificationV3({
@@ -790,7 +794,7 @@ test("policy createCanaryAuthority accepts packed policy26 and support receipt i
   if (isCurrentManagedTestRuntime) {
     const receipt = supportQualification();
     assert.equal(receipt.cohortAdmissible, true);
-    assert.equal(receipt.runtime.qualificationRuntime.pnpmVersion, "11.24.0");
+    assert.equal(receipt.runtime.qualificationRuntime.pnpmVersion, "11.28.10");
     for (const field of ["state", "canaryState", "canaryRepositoryIds", "canaryEligible"]) {
       assert.equal(field in receipt, false);
       assert.equal(field in receipt.cohort, false);

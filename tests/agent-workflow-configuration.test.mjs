@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
@@ -22,6 +22,7 @@ import { CapabilityInputError } from "../packages/engineering-foundation/dist/fe
 import { assertSchema as assertFoundationSchema } from "../packages/engineering-foundation/dist/schema-catalog.js";
 import { BunPackageScriptRunner } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/bun/bun-package-script-runner.js";
 import { repositorySourceRoot } from "./support/repository-source.ts";
+import { retainBunIndexOwnerObservation } from "./support/git-index-snapshot-bun-evidence.ts";
 
 function configuration() {
   return {
@@ -258,58 +259,17 @@ async function minimalSource(root) {
   );
 }
 
-async function windowsBunTemporaryEnvironment(context) {
-  if (process.platform !== "win32") {
-    return {};
-  }
-  const owned = await mkdtemp(join(homedir(), "changed-bun-temporary-"));
-  context.after(() => rm(owned, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 }));
-  return { TEMP: owned, TMP: owned };
-}
-
-async function assertChangedWorkflowInvocation(parent, profile, result) {
-  try {
-    assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
-  } catch (failure) {
-    // The bounded test reporter cannot retain a complete CLI error envelope.
-    // Keep only this synthetic fixture's output, never its environment.
-    try {
-      await writeFile(
-        join(tmpdir(), `${basename(parent)}-${profile}-failure.json`),
-        JSON.stringify({
-          schemaVersion: 1,
-          profile,
-          status: result.status,
-          signal: result.signal,
-          error: result.error?.message.slice(0, 2048),
-          stdout: typeof result.stdout === "string" ? result.stdout.slice(0, 4096) : null,
-          stderr: typeof result.stderr === "string" ? result.stderr.slice(0, 4096) : null,
-        }),
-        { flag: "wx", mode: 0o600 },
-      );
-    } catch (retention) {
-      throw new AggregateError(
-        [failure, retention],
-        "Changed workflow fixture and diagnostic retention failed.",
-        { cause: retention },
-      );
-    }
-    throw failure;
-  }
-}
-
-test("actual changed workflow follows Bun source and recorded pnpm Node projection policies", async (context) => {
+test("actual changed workflow follows Bun source and recorded pnpm Node projection policies", async () => {
   const parent = await ownedTemporaryRoot("changed-profile-managers-");
   const sourceRoot = join(parent, "source");
   const targetRoot = join(sourceRoot, ".worker-tmp/profiles/node");
   const observation = join(parent, "runtime.ndjson");
   const tools = await resolveQualificationExecutables("bun");
-  const pnpm = await resolvePnpmInvocation(tools.node, "11.20.0");
+  const pnpm = await resolvePnpmInvocation(tools.node, "11.28.10");
   const pnpmEntrypoint = pnpm.kind === "javascript" ? pnpm.args[0] : pnpm.command;
   assert.ok(pnpmEntrypoint);
   assert.ok(tools.bun);
   try {
-    const bunTemporaryEnvironment = await windowsBunTemporaryEnvironment(context);
     await minimalSource(sourceRoot);
     const workflowPath = "architecture/foundation/repository-agent-workflow.yaml";
     await writeFile(
@@ -387,7 +347,6 @@ capabilities:
         Object.entries({
           ...process.env,
           ...authority.environment,
-          ...(profile === "bun" ? bunTemporaryEnvironment : {}),
           GIT_WORK_TREE: root,
           AGENT_TEAMS_FOUNDATION_RUNTIME_PROFILE: profile,
           AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: tools.node,
@@ -412,7 +371,41 @@ capabilities:
         ],
         { cwd: root, encoding: "utf8", env: environment },
       );
-      await assertChangedWorkflowInvocation(parent, profile, result);
+      if (result.status !== 0) {
+        try {
+          const stdout = result.stdout ?? "";
+          const stderr = result.stderr ?? "";
+          await writeFile(
+            join(
+              tmpdir(),
+              `agent-workflow-configuration-${basename(parent)}-${profile}-failure.json`,
+            ),
+            JSON.stringify({
+              schemaVersion: 1,
+              profile,
+              status: result.status,
+              signal: result.signal,
+              stdout: stdout.slice(0, 4096),
+              stderr: stderr.slice(0, 4096),
+              stdoutLength: stdout.length,
+              stderrLength: stderr.length,
+            }),
+            { flag: "wx", mode: 0o600 },
+          );
+        } catch {
+          // Diagnostic retention must not replace the original status assertion.
+        }
+        if (profile === "bun" && process.platform === "win32") {
+          await retainBunIndexOwnerObservation({
+            executable,
+            root,
+            environment,
+            parent,
+            repositoryRoot,
+          });
+        }
+      }
+      assert.equal(result.status, 0, `${profile}: ${result.stdout}${result.stderr}`);
     }
     const records = (await readFile(observation, "utf8"))
       .trim()
@@ -422,7 +415,7 @@ capabilities:
     assert.match(records[0]?.managerUserAgent ?? "", /^bun\/1\.4\.3/u);
     assert.equal(records[0]?.profile, "bun");
     assert.equal(records[0]?.leafBunVersion, "1.4.3");
-    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.20\.0/u);
+    assert.match(records[1]?.managerUserAgent ?? "", /^pnpm\/11\.28\.10/u);
     assert.equal(records[1]?.profile, "node");
     assert.equal(records[1]?.leafBunVersion, null);
     assert.equal(records[1]?.leafNodeVersion, "26.12.1");

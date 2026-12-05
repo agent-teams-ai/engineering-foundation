@@ -53,7 +53,7 @@ export async function prepareProfileQualificationFixture(
       toolchain: {
         bun: { version: "1.4.3", linuxX64ArchiveSha256: "a".repeat(64) },
         node: { version: "26.12.1" },
-        pnpm: { version: "11.20.0" },
+        pnpm: { version: "11.28.10" },
       },
       install: {
         dependencyScripts: false,
@@ -82,7 +82,7 @@ export async function prepareProfileQualificationFixture(
   const projectedDependencies = projectNodeDependencyDeclarationsPolicy(dependencies);
   await writeFile(join(sourceRoot, dependencyPath), dependencies);
   await writeFile(join(profileRoot, dependencyPath), projectedDependencies);
-  const derived = projectPackageManager(manifest, "pnpm@11.20.0");
+  const derived = projectPackageManager(manifest, "pnpm@11.28.10");
   await writeFile(join(profileRoot, "package.json"), derived);
   const evidence = {
     profile: "node",
@@ -253,7 +253,7 @@ export async function packagePhaseFixture(repositoryRoot: string) {
   assert.equal(nodeVersion.status, 0, nodeVersion.stderr);
   assert.equal(nodeVersion.signal, null);
   assert.match(nodeVersion.stdout, /^v\d+\.\d+\.\d+\r?\n?$/u);
-  const manager = await resolvePnpmInvocation(runtime.node, "11.20.0");
+  const manager = await resolvePnpmInvocation(runtime.node, "11.28.10");
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: runtime.node,

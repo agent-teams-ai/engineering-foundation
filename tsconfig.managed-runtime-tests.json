@@ -35,6 +35,7 @@
     "packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts",
     "packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts",
     "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts",
+    "packages/docs-protocol-agent-teams/tests/managed-runtime-default-probe.test.ts",
     "packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts"
   ]
 }

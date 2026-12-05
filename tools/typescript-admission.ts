@@ -1,4 +1,4 @@
-import { constants, realpathSync } from "node:fs";
+import { constants } from "node:fs";
 import { access, lstat, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -22,68 +22,36 @@ function within(root: string, path: string): boolean {
 }
 
 function diagnosticPath(path: string): string {
-  return path.length > 4096 ? `${path.slice(0, 4096)}[truncated]` : path;
-}
-
-function diagnosticError(error: unknown): { readonly errorCode: string } {
-  return {
-    errorCode:
-      error instanceof Error && "code" in error && typeof error.code === "string"
-        ? error.code.slice(0, 64)
-        : "unavailable",
-  };
-}
-
-async function diagnosticMetadata(path: string, follow: boolean) {
-  try {
-    const metadata = await (follow ? stat : lstat)(path, { bigint: true });
-    return {
-      regular: metadata.isFile(),
-      symbolicLink: metadata.isSymbolicLink(),
-      directory: metadata.isDirectory(),
-      nlink: metadata.nlink.toString(),
-      dev: metadata.dev.toString(),
-      ino: metadata.ino.toString(),
-    };
-  } catch (error: unknown) {
-    return diagnosticError(error);
-  }
-}
-
-function diagnosticRealpath(path: string, native: boolean) {
-  try {
-    return diagnosticPath((native ? realpathSync.native : realpathSync)(path));
-  } catch (error: unknown) {
-    return diagnosticError(error);
-  }
-}
-
-/** Observe only paths and metadata after rejection; never change the admission decision. */
-async function rejectedFileDetails(path: string, root: string, physical: string): Promise<string> {
-  const [logicalMetadata, physicalMetadata] = await Promise.all([
-    diagnosticMetadata(path, false),
-    diagnosticMetadata(physical, true),
-  ]);
-  return JSON.stringify({
-    root: diagnosticPath(root),
-    logical: diagnosticPath(path),
-    physical: diagnosticPath(physical),
-    relative: diagnosticPath(relative(root, physical)),
-    contained: within(root, physical),
-    observedAfterRejection: true,
-    logicalMetadata,
-    physicalMetadata,
-    synchronousRealpath: diagnosticRealpath(path, false),
-    nativeSynchronousRealpath: diagnosticRealpath(path, true),
-  });
+  return path.length <= 512 ? path : path.slice(0, 511) + "…";
 }
 
 async function admittedFile(path: string, root: string): Promise<string> {
   const physical = await realpath(path);
-  if (!within(root, physical) || !(await stat(physical)).isFile()) {
+  const contained = within(root, physical);
+  const metadata = contained ? await stat(physical) : undefined;
+  if (!contained || !metadata?.isFile()) {
+    const observation = {
+      reason: contained ? "not-regular" : "outside-package",
+      packageRoot: diagnosticPath(root),
+      requestedPath: diagnosticPath(path),
+      physicalPath: diagnosticPath(physical),
+      relativePath: diagnosticPath(relative(root, physical)),
+      contained,
+      file:
+        metadata === undefined
+          ? null
+          : {
+              kind: metadata.isDirectory() ? "directory" : "other",
+              mode: metadata.mode,
+              device: metadata.dev,
+              inode: metadata.ino,
+              links: metadata.nlink,
+              size: metadata.size,
+            },
+    };
     throw new Error(
       "Repository TypeScript file escapes its installed package or is not regular. " +
-        (await rejectedFileDetails(path, root, physical)),
+        JSON.stringify(observation),
     );
   }
   return physical;

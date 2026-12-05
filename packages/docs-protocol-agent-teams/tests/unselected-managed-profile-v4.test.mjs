@@ -113,7 +113,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const manifest = await read("../package.json");
   assert.equal(manifest.exports["./schemas/*"], "./schemas/*");
   assert.ok(manifest.files.includes("schemas"));
-  assert.equal(policy.policyVersion, "3.2.0");
+  assert.equal(policy.policyVersion, "3.3.0");
   assert.equal(policy.managedCandidate.status, "candidate-unqualified");
   assert.notEqual(policy.productionDefault.status, "QUALIFIED");
   assert.notEqual(policy.productionDefault.status, "CANARY");
@@ -136,7 +136,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const { stateDigest, ...body } = state;
   assert.equal(
     stateDigest,
-    "sha256:3cc39b565046f3358a020440ad198c8356ee86b730a6cdf0799eb08c296fd9f2",
+    "sha256:fd3eeaf3000409c08abe8f4455d218a26707954ad3109f62e6a74af39464cb29",
   );
   assert.equal(
     stateDigest,
@@ -209,7 +209,7 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
   await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), {
     name: "TypeError",
     message:
-      /^Invalid managed profile v4: \[\{"instancePath":"\/cohort\/runtime\/policy\/version","schemaPath":"[^"]+","keyword":"const","params":\{"allowedValue":"3\.2\.0"\},"message":"must be equal to constant"\}\]$/u,
+      /^Invalid managed profile v4: \[\{"instancePath":"\/cohort\/runtime\/policy\/version","schemaPath":"[^"]+","keyword":"const","params":\{"allowedValue":"3\.3\.0"\},"message":"must be equal to constant"\}\]$/u,
   });
 });
 test("profile refuses mixed generations and policy swaps", async () => {

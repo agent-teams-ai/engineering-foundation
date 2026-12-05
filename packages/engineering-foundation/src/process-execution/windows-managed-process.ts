@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import fileSystemPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import { waitForWindowsCommandLaunch } from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
+import { windowsControlRetirementFailure } from "./windows-managed-process-diagnostics.js";
+import { removeWindowsControlRoot } from "./windows-control-retirement.js";
 
 export {
   describeManagedProcessCleanupFailure,
@@ -38,16 +40,6 @@ const CONTROL_CONFIRMATION_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_TIMEOUT_MS = 5_000;
 const WRAPPER_EXIT_CONFIRMATION_GRACE_MS = 1_000;
 const CONTROL_POLL_INTERVAL_MS = 10;
-const CONTROL_ROOT_REMOVE_RETRIES = 3;
-const CONTROL_ROOT_REMOVE_RETRY_DELAY_MS = 50;
-const controlRootRetryWait = new Int32Array(new SharedArrayBuffer(4));
-const TRANSIENT_CONTROL_ROOT_REMOVE_CODES = new Set([
-  "EBUSY",
-  "EMFILE",
-  "ENFILE",
-  "ENOTEMPTY",
-  "EPERM",
-]);
 
 // The packaged native helper owns the JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
 // contract. Its TerminateRemainingProcessesAndWait(job) path confirms that
@@ -99,46 +91,28 @@ function commandEnvironmentWithSystemRoot(
   return { ...environment, SystemRoot: systemRoot };
 }
 
-function removeControlRootBestEffort(root: string): Error | undefined {
-  for (let retry = 0; retry <= CONTROL_ROOT_REMOVE_RETRIES; retry += 1) {
-    try {
-      rmSync(root, { force: true, recursive: true });
-      return undefined;
-    } catch (error) {
-      const failure =
-        error instanceof Error
-          ? error
-          : new Error("Windows control-root removal failed.", { cause: error });
-      const code =
-        "code" in failure && typeof failure.code === "string" ? failure.code : undefined;
-      if (
-        retry === CONTROL_ROOT_REMOVE_RETRIES ||
-        code === undefined ||
-        !TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(code)
-      ) {
-        return failure;
-      }
-      Atomics.wait(controlRootRetryWait, 0, 0, CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);
-    }
+function removeControlRootBestEffort(root: string): boolean {
+  try {
+    removeWindowsControlRoot(root);
+    return true;
+  } catch {
+    return false;
   }
-  return new Error("Windows control-root removal exhausted its retry budget.");
 }
 
-function disposeControl(child: ChildProcess, control: WindowsProcessControl): Error | undefined {
-  const failure = removeControlRootBestEffort(control.root);
-  if (failure === undefined) {
+function disposeControl(child: ChildProcess, control: WindowsProcessControl): void {
+  if (removeControlRootBestEffort(control.root)) {
     windowsProcessControls.delete(child);
   }
-  return failure;
 }
 
-function requireControlDisposed(child: ChildProcess, control: WindowsProcessControl): void {
-  const failure = disposeControl(child, control);
-  if (failure !== undefined) {
-    throw new Error("Windows managed-process control directory could not be retired.", {
-      cause: failure,
-    });
+function retireControl(child: ChildProcess, control: WindowsProcessControl): void {
+  try {
+    removeWindowsControlRoot(control.root);
+  } catch (error) {
+    throw windowsControlRetirementFailure(error);
   }
+  windowsProcessControls.delete(child);
 }
 
 function disposeControlAfterWrapperExit(child: ChildProcess, control: WindowsProcessControl): void {
@@ -383,14 +357,14 @@ async function forceAndWaitForWrapperExit(
       }
     } else {
       try {
-        requireControlDisposed(child, control);
+        retireControl(child, control);
       } catch (error) {
         cleanupErrors.push(error);
       }
     }
   } else {
     try {
-      requireControlDisposed(child, control);
+      retireControl(child, control);
     } catch (error) {
       cleanupErrors.push(error);
     }
@@ -482,7 +456,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (await wrapperExitedWithin(child, WRAPPER_EXIT_TIMEOUT_MS)) {
-        requireControlDisposed(child, control);
+        retireControl(child, control);
         return;
       }
       await forceAndWaitForWrapperExit(child, control);
@@ -504,7 +478,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (confirmation === "CONTAINED") {
-        requireControlDisposed(child, control);
+        retireControl(child, control);
         return;
       }
       if (confirmation !== undefined) {
@@ -515,8 +489,12 @@ export async function waitForWindowsManagedProcessContainment(
           "Windows containment confirmation and wrapper cleanup both failed.",
         );
       }
-      requireControlDisposed(child, control);
-      throw new Error("Windows Job Object wrapper exited before it confirmed process containment.");
+      await failAfterForcingWrapperExit(
+        child,
+        control,
+        new Error("Windows Job Object wrapper exited before it confirmed process containment."),
+        "Windows containment confirmation and wrapper cleanup both failed.",
+      );
     }
     const remainingMs = deadline - performance.now();
     if (remainingMs <= 0) {

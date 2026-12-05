@@ -10,6 +10,13 @@ import { createPublicApiExtractor } from "../dist/capabilities/public-api-compat
 import { loadStrictYamlFile } from "../dist/features/configuration-input/node.js";
 import { assertSchema } from "../dist/schema-catalog.js";
 
+import {
+  assertCurrentRuntimeTransitions,
+  currentRuntimeSignatures,
+  reviewedCurrentRuntimeApprovals,
+  reviewedCurrentRuntimeSignature,
+} from "./managed-runtime-signature-fixture.ts";
+
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const packageName = "@agent-teams/docs-protocol-agent-teams";
 // Closed, reviewed formatter delta; released and migration evidence remain byte-exact.
@@ -158,7 +165,25 @@ const reviewedOfflineRuntimeSignatures = [
   },
 ];
 
+const reviewedCurrentRuntimeSignatures = currentRuntimeSignatures(reviewedOfflineRuntimeSignatures);
+
+function reviewedCurrentRuntimeItem(item, approvals) {
+  return {
+    ...item,
+    signature: reviewedCurrentRuntimeSignature(item, approvals, reviewedCurrentRuntimeSignatures),
+  };
+}
+
 function reviewedPatchedRuntimeItem(item, approvals, currentPolicy = false) {
+  if (currentPolicy) {
+    const current = reviewedCurrentRuntimeSignatures.find(
+      ({ reference }) => reference === item.canonicalReference,
+    );
+    if (current !== undefined && item.signature === current.after) {
+      reviewedCurrentRuntimeItem(item, approvals);
+      item = { ...item, signature: current.before };
+    }
+  }
   const row = reviewedPatchedRuntimeSignatures.find(
     ({ reference }) => reference === item.canonicalReference,
   );
@@ -294,6 +319,24 @@ test("ADR-0079 runtime signatures bind exact successors and reject unapproved te
   assert.equal(
     `sha256:${new NodeChangeFingerprint().sha256(JSON.stringify(evidence))}`,
     reviewedOfflineRuntimeApprovals[1].fingerprint,
+  );
+  const currentApprovals = [...approvals, ...reviewedCurrentRuntimeApprovals];
+  const currentChanged = assertCurrentRuntimeTransitions({
+    previous: changed,
+    approvals: currentApprovals,
+    rows: reviewedCurrentRuntimeSignatures,
+    normalizePrevious: reviewedPatchedRuntimeItem,
+  });
+  const currentEvidence = {
+    ...evidence,
+    entrypoints: evidence.entrypoints.map((entrypoint) => ({
+      ...entrypoint,
+      changed: currentChanged,
+    })),
+  };
+  assert.equal(
+    `sha256:${new NodeChangeFingerprint().sha256(JSON.stringify(currentEvidence))}`,
+    reviewedCurrentRuntimeApprovals[1].fingerprint,
   );
   const historical = {
     canonicalReference: `${packageName}!QualifiedDocsCohortV1#runtime:member`,
@@ -434,10 +477,13 @@ test("managed composition preserves published function declarations and planner 
           "released item must match its exact reviewed extractor side and approved successor",
         );
       }
-      const nativeItem = reviewedPatchedRuntimeItem(
-        reviewedGeneration3Item(releasedIsNative ? item : (toolChange?.after ?? item)),
+      const nativeItem = reviewedCurrentRuntimeItem(
+        reviewedPatchedRuntimeItem(
+          reviewedGeneration3Item(releasedIsNative ? item : (toolChange?.after ?? item)),
+          policy.approvedBreakingChanges,
+          true,
+        ),
         policy.approvedBreakingChanges,
-        true,
       );
       const acceptedConsumerIntegrationDesiredState =
         item.canonicalReference === `${packageName}!ConsumerIntegrationDesiredState:type`

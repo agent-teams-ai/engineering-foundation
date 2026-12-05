@@ -18,10 +18,12 @@ import { readRepositoryRuntimePolicy } from "../tools/runtime-policy.mts";
 // Reuse setup-node's pinned Nodes. pnpm/setup installs a self-contained executable,
 // so fetch the exact declared JavaScript package separately for direct-Node tests.
 const workspace = resolve(fileURLToPath(new URL("..", import.meta.url)));
-// The root packageManager selects Bun; this managed qualification still needs
-// the Node profile's exact pnpm tool from the existing closed runtime authority.
+// This retained custody checkpoint requires pnpm 11.20.0 independently of the
+// current physical builder/target. Validate the repository profile first, then
+// preserve the exact historical tool rather than reinterpreting that checkpoint.
 export async function readManagedTestPnpmVersion(root = workspace) {
-  return (await readRepositoryRuntimePolicy(root)).toolchain.pnpm.version;
+  await readRepositoryRuntimePolicy(root);
+  return "11.20.0";
 }
 
 async function download(url, limit) {

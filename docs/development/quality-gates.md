@@ -15,6 +15,7 @@ weakening the merge gate.
 | Terminology | `pnpm docs:terminology:check` | Canonical glossary sections, qualification scopes, and entry-point links |
 | Architecture | `pnpm foundation:check` | All declared deterministic capabilities, including docs and ADR governance |
 | Workflow security | `pnpm security:workflows` | Pinned Actionlint and Zizmor capability qualification for all workflows and local actions |
+| Documentation snapshot qualification | `pnpm docs:references:e2e` | Real pinned Lychee over offline two-repository fixtures; requires explicit `DOCS_REFERENCE_LYCHEE` executable |
 | Buf capability qualification E2E | `pnpm buf-qualification:e2e` | Real pinned Buf `FILE` compatible, breaking and fabricated-evidence scenarios |
 | Patterns | `pnpm architecture:patterns` | Consumer-owned deterministic AST prohibitions |
 | Dead code | `pnpm dead-code:check` | Unused files, exports, types, and dependencies |
@@ -66,58 +67,22 @@ existing pnpm execution path.
 
 ### Installed schema namespace
 
-Foundation's core packaged-schema reader uses the module-derived installed package
-root and Node's non-native callback `fs.realpath` consistently for that root and
-its members. Ordinary regular-file hardlinks inside this installed namespace are
-supported, including pnpm installations whose Windows native realpath selects a
-second name in the pnpm store. Root aliases may resolve to the package directory;
-lexical escapes and symlinks or junctions below that root remain refused. The
-existing 1 MiB bound, regular-file checks, bigint handle/name identity and mutation
-checks, and handle closure remain required. Shared repository-input and audit
-evidence reader defaults are unchanged.
+Foundation's packaged-schema reader uses the module-derived installed package
+root and the shared contained-file observer. Its callback `fs.realpath` keeps
+regular-file hardlinks inside that installed namespace, including pnpm
+installations whose Windows native resolver can select another store name.
+Root aliases may resolve to the package directory; lexical escapes and symlinks
+or junctions below that root remain refused. The existing 1 MiB bound,
+regular-file checks, bigint handle/name identity, mutation checks and handle
+closure remain required.
 
-This is a cooperative stable installation: do not reinstall the package or mutate
-its shared store files during a read. The observation does not establish archive
-provenance or protection against hostile concurrent writers. The ordinary packed
-consumer retains its default pnpm installation and exercises real public schema
-commands and audit assertions. The correction is candidate source with a patch
-Changeset, not a claim about already published `4.2.1` bytes.
-
-### Repository Windows installation and fixtures
-
-On Windows, the ordinary Node-profile installer passes pnpm 11.20.0's native
-`--package-import-method=copy` option. The
-[observed Windows admission failure](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46750192488/job/143013584771)
-resolved a regular hardlinked compiler manifest to its external store path.
-The installer recreates its owned projection before installation and copies
-dependency files into it, preserving the existing compiler-file containment
-checks. Copies require additional disk space and copy I/O compared with shared
-hardlinks. The flag belongs to this repository's Node profile; SDK consumers
-continue to use their own package-manager policy and the independent installed
-consumer checks. The frozen lock, ignored lifecycle scripts and engine/peer
-checks remain required.
-
-The Bun 1.4.3 engine/peer fixture creates its unique disposable directory under
-`os.homedir()` on Windows. CI records the actual filesystems for that parent and
-`RUNNER_TEMP`, and requires NTFS for this lockfile-writing fixture. Its first
-lockfile install previously failed with `ENOTSUP` from `NtSetInformationFile`
-in the [Windows temporary directory](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46750192488/job/143011191627).
-The [runner's announced ReFS rollout](https://github.com/actions/runner-images/issues/15315)
-provides environment context; the original failure had no filesystem metadata.
-The fixture's commands, frozen install and engine/peer refusals remain required.
-Its `finally` removes only the unique directory, and failure diagnostics remain
-in the original temporary directory. Other tests retain their ordinary temporary
-placement. Bun lockfile creation on ReFS remains unqualified.
-
-The real Windows Bun changed-workflow CLI fixture also supplies a separate unique
-directory under that NTFS parent through the Bun child's `TEMP` and `TMP`.
-Its [observed original failure](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46750192488/job/143011191597)
-was `EFAULT` while removing the CLI's private `foundation-changed-index-*`
-directory beneath the runner temporary path. The production adapter already
-honors native `tmpdir()`; the fixture keeps the real Bun CLI and source checkout,
-and the Node driver removes only its owned temporary parent with bounded retries.
-The Node-profile variant retains its original environment. Bun temporary-index
-cleanup on ReFS remains unqualified, and persistent cleanup failures still fail.
+This correction is included in Foundation `4.2.2` through
+[PR #512](https://github.com/agent-teams-ai/engineering-foundation/pull/512) and
+[release PR #514](https://github.com/agent-teams-ai/engineering-foundation/pull/514).
+The installed-schema cases exercise the shared reader with real hardlinks,
+package-root aliases, rejected paths and observed file-handle lifecycles.
+Use a stable installation during each read: these observations do not establish
+archive provenance or protect against hostile concurrent writers.
 
 Local Node 26 test and package routes require the explicit physical Node 24 port
 `PACK_TEST_GENERATION2_NODE` for the retained generation2 suites, matching native
@@ -157,6 +122,11 @@ does not claim networked, hosted, or external-tool capability qualification. `no
 is the single local command matching the union of Linux merge lanes: workflow
 security, the deterministic check, Buf, hermetic registry installation, published-version
 compatibility, dead-code analysis, and parser parity.
+It also requires the explicit `DOCS_REFERENCE_LYCHEE` path to verified Lychee
+0.24.2 for the offline documentation-snapshot qualification. The required
+`linux-static` lane provisions that checksum-pinned binary and runs the same
+`docs:references:e2e` command. This adds no network execution to local-reference
+capability checks; see [stable references](../reference/stable-documentation-references.md#snapshot-section-check).
 
 During the single [native API baseline transition](../architecture/public-api-compatibility.md#release-qualification-remains-required),
 the private Foundation driver additionally authenticates fixed historical npm

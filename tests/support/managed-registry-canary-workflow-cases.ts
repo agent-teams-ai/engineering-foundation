@@ -87,7 +87,7 @@ test("workflow is manual and capture plus digest precede the earliest installed 
   assert.match(source, /PUBLIC_CANARY_NODE_EXECUTABLE/u);
   assert.match(
     source,
-    /pnpm\/setup@703c52620218391530e48b9e8870d5c0082e1b9b[\s\S]*?version: "11\.20\.0"/u,
+    /pnpm\/setup@703c52620218391530e48b9e8870d5c0082e1b9b[\s\S]*?version: "11\.28\.10"/u,
   );
   assert.doesNotMatch(
     source,
@@ -104,8 +104,8 @@ test("workflow is manual and capture plus digest precede the earliest installed 
     source.slice(publicPnpm),
     /version: \$\{\{ steps\.select-cohort-runtime\.outputs\.pnpm \}\}/u,
   );
-  assert.match(source, /policy_identity\?\.version !== "3\.2\.0"/u);
-  assert.match(source, /qualification_runtime\?\.pnpm_version !== "11\.24\.0"/u);
+  assert.match(source, /policy_identity\?\.version !== "3\.3\.0"/u);
+  assert.match(source, /qualification_runtime\?\.pnpm_version !== "11\.28\.10"/u);
   assert.match(source, /Run read-only six-package public managed registry canary/u);
   const qualificationSource = await readFile(
     new URL("../../scripts/public-managed-registry-canary-qualification.mts", import.meta.url),

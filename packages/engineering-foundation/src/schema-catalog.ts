@@ -5,7 +5,7 @@ import {
   createInstalledPackagedSchemaReader,
   createContributedSchemaCatalog,
 } from "./features/configuration-input/module.js";
-import { installedSchemaFileReader } from "./features/configuration-input/node.js";
+import { containedFileObservation } from "./source-inventory/node.js";
 import { FOUNDATION_SCHEMA_IDS } from "./schema-ids.js";
 import { SCAFFOLD_SCHEMA_DEPENDENCIES } from "./scaffolding/schemas.js";
 import {
@@ -21,7 +21,7 @@ export const {
   schemaIds: FOUNDATION_SCHEMA_IDS,
   dependencyContributions: [TRANSACTION_SCHEMA_DEPENDENCIES, SCAFFOLD_SCHEMA_DEPENDENCIES],
   readSchema: createInstalledPackagedSchemaReader({
-    files: installedSchemaFileReader,
+    files: containedFileObservation,
     schemaFiles: TRANSACTION_SCHEMA_FILES,
     readAuthoringSchema: readDocumentAuthoringSchema,
   }),

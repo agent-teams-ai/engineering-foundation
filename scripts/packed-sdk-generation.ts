@@ -92,6 +92,7 @@ export async function assertGeneratedSdkPublicApi(fixture: {
     await writeFile(join(regenerated, "client.ts"), "changed SDK fixture\n");
     await assert.rejects(run, reportsDrift);
     await rm(join(regenerated, "client.ts"));
+    await assert.rejects(run, reportsDrift);
     await writeFile(join(regenerated, "extra.ts"), original);
     await assert.rejects(run, reportsDrift);
     await writeFile(join(regenerated, "client.ts"), original);

@@ -738,6 +738,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/managed-runtime-probe-fixture.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-parent-settings.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-install-fixture.ts
+      - packages/docs-protocol-agent-teams/tests/managed-runtime-default-probe.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-reconciliation-mutations.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-v3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-fixture.ts
@@ -1913,6 +1914,7 @@ boundaries:
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-repository.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-tree-observer.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-document-parser.ts
+      - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/html-anchor-parser.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-reference-target.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-runtime.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-syntax-reader.ts
@@ -1923,6 +1925,7 @@ boundaries:
       packages:
         - github-slugger
         - mdast-util-to-string
+        - parse5
         - remark-frontmatter
         - remark-gfm
         - remark-parse
@@ -2392,6 +2395,7 @@ boundaries:
       - packages/engineering-foundation/src/process-execution/windows-command-launch.ts
       - packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process.ts
+      - packages/engineering-foundation/src/process-execution/windows-control-retirement.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts
       - packages/engineering-foundation/src/process-execution/windows-process-host.ts
     allow:
@@ -3912,7 +3916,6 @@ boundaries:
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/ajv/schema-catalog.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/ajv/contributed-schema-catalog.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/installed-packaged-schema-reader.ts
-      - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/installed-schema-file-reader.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/outbound/filesystem/packaged-schema-reader.ts
       - packages/engineering-foundation/src/features/configuration-input/adapters/inbound/yaml/strict-yaml-file-loader.ts
     allow:
@@ -3922,11 +3925,9 @@ boundaries:
         - yaml
         - ajv
       builtins:
-        - node:fs
         - node:fs/promises
         - node:path
         - node:url
-        - node:util
       runtimeReferences: []
   - id: foundation.configuration-input.composition
     roots:
@@ -4101,6 +4102,7 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
+      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters

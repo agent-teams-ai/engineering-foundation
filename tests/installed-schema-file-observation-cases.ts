@@ -1,15 +1,26 @@
 import assert from "node:assert/strict";
-import { realpathSync } from "node:fs";
-import { appendFile, link, lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { realpath as callbackRealpath, realpathSync } from "node:fs";
+import {
+  appendFile,
+  link,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { promisify } from "node:util";
 import { createPackagedSchemaReader } from "../packages/engineering-foundation/dist/features/configuration-input/module.js";
-import { installedSchemaFileReader } from "../packages/engineering-foundation/dist/features/configuration-input/node.js";
-import { createInstalledSchemaFileReader } from "../packages/engineering-foundation/dist/features/configuration-input/adapters/outbound/filesystem/installed-schema-file-reader.js";
 import { CapabilityInputError } from "../packages/engineering-foundation/dist/features/validation-reporting/api.js";
 import {
   ContainedFileReadError,
+  containedFileObservation,
   readContainedRegularFile,
 } from "../packages/engineering-foundation/dist/source-inventory/node.js";
 
@@ -24,7 +35,7 @@ async function fixture(t: TestContext) {
   return { root, packageRoot };
 }
 
-function reader(packageRoot: string, files = installedSchemaFileReader) {
+function reader(packageRoot: string, files = containedFileObservation) {
   return createPackagedSchemaReader({
     packageRoot,
     files,
@@ -85,7 +96,7 @@ export function registerInstalledSchemaFileObservationCases(): void {
     const outside = join(root, "outside.schema.json");
     await writeFile(outside, SCHEMA_BYTES);
     await assert.rejects(
-      installedSchemaFileReader.read({ root: packageRoot, candidate: outside, maxBytes: 1024 }),
+      containedFileObservation.read({ root: packageRoot, candidate: outside, maxBytes: 1024 }),
       failsAs("escape"),
     );
   });
@@ -130,37 +141,42 @@ export function registerInstalledSchemaFileObservationCases(): void {
       let closeCalls = 0;
       let mutated = false;
       let release: (() => Promise<void>) | undefined;
-      const observedFiles = createInstalledSchemaFileReader((input, operations) =>
-        readContainedRegularFile(input, {
-          ...operations,
-          async open(path, flags) {
-            const handle = await operations.open(path, flags);
-            openCalls += 1;
-            release = handle.close;
-            let observations = 0;
-            return {
-              read: handle.read,
-              async stat() {
-                const metadata = await handle.stat();
-                observations += 1;
-                if (scenario === "growth" && observations === 1) {
-                  await appendFile(member, " ");
-                  mutated = true;
-                }
-                return metadata;
-              },
-              async close() {
-                await handle.close();
-                closeCalls += 1;
-                release = undefined;
-                if (scenario === "close-failure") {
-                  throw new Error("Fixture reports failure after closing its real handle.");
-                }
-              },
-            };
-          },
-        }),
-      );
+      const observedFiles = {
+        ...containedFileObservation,
+        read: (input: Parameters<typeof readContainedRegularFile>[0]) =>
+          readContainedRegularFile(input, {
+            lstat,
+            realpath: promisify(callbackRealpath),
+            stat: (path) => stat(path, { bigint: true }),
+            async open(path, flags) {
+              const handle = await open(path, flags);
+              openCalls += 1;
+              release = () => handle.close();
+              let observations = 0;
+              return {
+                read: (buffer, offset, length, position) =>
+                  handle.read(buffer, offset, length, position),
+                async stat() {
+                  const metadata = await handle.stat({ bigint: true });
+                  observations += 1;
+                  if (scenario === "growth" && observations === 1) {
+                    await appendFile(member, " ");
+                    mutated = true;
+                  }
+                  return metadata;
+                },
+                async close() {
+                  await handle.close();
+                  closeCalls += 1;
+                  release = undefined;
+                  if (scenario === "close-failure") {
+                    throw new Error("Fixture reports failure after closing its real handle.");
+                  }
+                },
+              };
+            },
+          }),
+      };
       try {
         const observed = reader(packageRoot, observedFiles)("value");
         if (scenario === "stable") {

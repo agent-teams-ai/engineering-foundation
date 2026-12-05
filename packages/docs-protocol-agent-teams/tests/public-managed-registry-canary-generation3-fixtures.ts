@@ -105,7 +105,7 @@ export const cohortV3QualificationChecks = [
 
 interface RuntimePolicyFixture {
   readonly policyId: "agent-teams.docs-protocol-current-policy";
-  readonly policyVersion: "3.2.0";
+  readonly policyVersion: "3.3.0";
   readonly sourceDigest: `sha256:${string}`;
   readonly managedRuntime: {
     readonly pnpm: ">=11.17.0 <12";
@@ -114,7 +114,7 @@ interface RuntimePolicyFixture {
       readonly node: ">=26.12.1 <27";
       readonly qualificationRuntime: {
         readonly nodeVersion: "26.12.1";
-        readonly pnpmVersion: "11.24.0";
+        readonly pnpmVersion: "11.28.10";
         readonly platform: "linux";
         readonly architecture: "x64";
       };
@@ -208,7 +208,7 @@ function readRuntimePolicy(): RuntimePolicyFixture {
       "agent-teams.docs-protocol-current-policy",
       "runtime policy policyId",
     ),
-    policyVersion: requireLiteral(root["policyVersion"], "3.2.0", "runtime policy policyVersion"),
+    policyVersion: requireLiteral(root["policyVersion"], "3.3.0", "runtime policy policyVersion"),
     sourceDigest: requireDigest(root["sourceDigest"], "runtime policy sourceDigest"),
     managedRuntime: {
       pnpm: requireLiteral(
@@ -227,7 +227,7 @@ function readRuntimePolicy(): RuntimePolicyFixture {
           ),
           pnpmVersion: requireLiteral(
             qualificationRuntime["pnpmVersion"],
-            "11.24.0",
+            "11.28.10",
             "runtime policy qualificationRuntime.pnpmVersion",
           ),
           platform: requireLiteral(
@@ -512,7 +512,7 @@ export function successorQualificationFixture(): SuccessorQualificationFixture {
           ),
           pnpmVersion: requireLiteral(
             successorCohort.runtime.qualificationRuntime.pnpmVersion,
-            "11.24.0",
+            "11.28.10",
             "successor cohort qualification pnpm version",
           ),
           platform: requireLiteral(

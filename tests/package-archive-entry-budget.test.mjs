@@ -13,6 +13,12 @@ import { preparePackages } from "../scripts/prepare-package.mjs";
 import { tarArchive } from "./pack-publishable-artifacts-support.mjs";
 
 const FOUNDATION_PACKAGE = "@agent-teams/engineering-foundation";
+const EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS = Object.freeze([
+  "dist/process-execution/windows-control-retirement.d.ts",
+  "dist/process-execution/windows-control-retirement.d.ts.map",
+  "dist/process-execution/windows-control-retirement.js",
+  "dist/process-execution/windows-control-retirement.js.map",
+]);
 const F3_PRODUCTION_MODULES = JSON.parse(
   await readFile(
     new URL("./fixtures/package-archive-budget/f3-production-modules.json", import.meta.url),
@@ -151,14 +157,6 @@ const EXPECTED_NEW_MODULE_ARTIFACTS = Object.freeze([
   "dist/process-execution/windows-command-launch.js.map",
 ]);
 
-const EXPECTED_INSTALLED_SCHEMA_ARTIFACTS = Object.freeze(
-  [".js", ".js.map", ".d.ts", ".d.ts.map"].map(
-    (suffix) =>
-      "dist/features/configuration-input/adapters/outbound/filesystem/installed-schema-file-reader" +
-      suffix,
-  ),
-);
-
 const EXPECTED_SDK_GENERATION_ARTIFACTS = Object.freeze(
   [
     "dist/sdk-generation",
@@ -270,21 +268,35 @@ test("admits the complete built Foundation package inventory and rejects one add
     2_992,
     "Requalify the complete package inventory when its membership changes",
   );
-  assert.equal(EXPECTED_INSTALLED_SCHEMA_ARTIFACTS.length, 4);
-  assert.equal(new Set(EXPECTED_INSTALLED_SCHEMA_ARTIFACTS).size, 4);
-  for (const path of EXPECTED_INSTALLED_SCHEMA_ARTIFACTS) {
+  assert.equal(
+    createHash("sha256")
+      .update([...paths].toSorted().join("\n") + "\n")
+      .digest("hex"),
+    "ea8f676f631419b72f69209daed1863b44eaa67ee937b4048a91d0e07748617c",
+    "The complete qualified package membership must remain exact",
+  );
+  assert.equal(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.length, 4);
+  assert.equal(new Set(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS).size, 4);
+  for (const path of EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
-  const beforeInstalledSchemaPaths = [...paths].filter(
-    (path) => !EXPECTED_INSTALLED_SCHEMA_ARTIFACTS.includes(path),
+  const beforeWindowsControlRetirementPaths = [...paths].filter(
+    (path) => !EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.includes(path),
   );
-  assert.equal(beforeInstalledSchemaPaths.length, 2_988);
+  assert.equal(beforeWindowsControlRetirementPaths.length, 2_988);
+  assert.equal(
+    createHash("sha256")
+      .update(beforeWindowsControlRetirementPaths.toSorted().join("\n") + "\n")
+      .digest("hex"),
+    "8a793df6783f62e6648668c5970451fde1dc1e2b5f08ce0fcced9bab2f76ccff",
+    "Private Windows control retirement must retain every previously qualified artifact",
+  );
   assert.equal(EXPECTED_SDK_GENERATION_ARTIFACTS.length, 12);
   assert.equal(new Set(EXPECTED_SDK_GENERATION_ARTIFACTS).size, 12);
   for (const path of EXPECTED_SDK_GENERATION_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
-  const beforeSdkGenerationPaths = beforeInstalledSchemaPaths.filter(
+  const beforeSdkGenerationPaths = beforeWindowsControlRetirementPaths.filter(
     (path) => !EXPECTED_SDK_GENERATION_ARTIFACTS.includes(path),
   );
   assert.equal(beforeSdkGenerationPaths.length, 2_976);

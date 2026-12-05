@@ -1,7 +1,8 @@
-import { realpathSync, type BigIntStats } from "node:fs";
+import { realpath as callbackRealpath, type BigIntStats } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
+import { observePackagePath } from "./package-path-observation.ts";
 
 import {
   inspectCompressedTarArchive,
@@ -56,40 +57,33 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
-function describeStats(value: BigIntStats | undefined) {
-  return value === undefined
-    ? null
-    : {
-        regular: value.isFile(),
-        directory: value.isDirectory(),
-        symbolicLink: value.isSymbolicLink(),
-        nlink: String(value.nlink),
-        dev: String(value.dev),
-        ino: String(value.ino),
-      };
-}
-
-async function physicalPathMismatchDiagnostic(
-  path: string,
-  nativePath: string,
+async function physicalPathObservation(
+  requested: string,
+  expected: string,
+  physical: string,
   leaf: BigIntStats | undefined,
 ): Promise<string> {
-  const [nonNative, nativeLeaf] = await Promise.allSettled([
-    Promise.resolve().then(() => realpathSync(path)),
-    lstat(nativePath, { bigint: true }),
-  ]);
-  // Failure-only observations do not authorize the rejected path. The limit is
-  // in JavaScript code units; no file contents or environment values are read.
-  return JSON.stringify({
-    observation: "after-physical-path-refusal",
-    logicalPath: resolve(path),
-    nativePath,
-    nonNativePath: nonNative.status === "fulfilled" ? nonNative.value : null,
-    nonNativeStatus: nonNative.status,
-    retainedLogicalLeaf: describeStats(leaf),
-    nativeLeaf: nativeLeaf.status === "fulfilled" ? describeStats(nativeLeaf.value) : null,
-    nativeLeafStatus: nativeLeaf.status,
-  }).slice(0, 16_384);
+  try {
+    return JSON.stringify({
+      requested: requested.slice(0, 512),
+      expected: expected.slice(0, 512),
+      physical: physical.slice(0, 512),
+      leaf:
+        leaf === undefined
+          ? null
+          : {
+              kind: leaf.isFile() ? "file" : leaf.isDirectory() ? "directory" : "other",
+              dev: leaf.dev.toString(),
+              ino: leaf.ino.toString(),
+              mode: leaf.mode.toString(),
+              nlink: leaf.nlink.toString(),
+              size: leaf.size.toString(),
+            },
+      portable: await observePackagePath(expected, leaf),
+    });
+  } catch {
+    return '{"observationError":"formatting-unavailable"}';
+  }
 }
 
 export async function assertPhysicalPath(path: string, directory = false): Promise<BigIntStats> {
@@ -114,15 +108,19 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  const nativePath = await realpath(path);
-  if (nativePath !== resolve(path)) {
-    let diagnostic = "unavailable";
-    try {
-      diagnostic = await physicalPathMismatchDiagnostic(path, nativePath, leaf);
-    } catch {
-      // Preserve the original refusal if diagnostic observation fails.
-    }
-    fail(`path is not physical: ${path}; observation=${diagnostic}`);
+  const physicalPath = await new Promise<string>((_resolve, reject) => {
+    callbackRealpath(path, (error, canonicalPath) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      _resolve(canonicalPath);
+    });
+  });
+  const expectedPath = resolve(path);
+  if (physicalPath !== expectedPath) {
+    const observation = await physicalPathObservation(path, expectedPath, physicalPath, leaf);
+    fail(`path is not physical: ${path}; observation=${observation}`);
   }
   if (leaf === undefined) {
     fail("physical path has no leaf");

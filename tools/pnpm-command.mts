@@ -19,24 +19,6 @@ function isReadOnlyPack(args: readonly string[]): boolean {
   );
 }
 
-function isPinnedInstall(args: readonly string[]): boolean {
-  if (
-    args[0] !== "install" ||
-    (args[1] !== "--frozen-lockfile" && args[1] !== "--lockfile-only") ||
-    args[2] !== "--ignore-scripts" ||
-    args[3] !== "--engine-strict"
-  ) {
-    return false;
-  }
-  return (
-    args.length === 4 ||
-    (process.platform === "win32" &&
-      args.length === 5 &&
-      args[1] === "--frozen-lockfile" &&
-      args[4] === "--package-import-method=copy")
-  );
-}
-
 function matchesArguments(args: readonly string[]): boolean {
   if (isReadOnlyPack(args)) {
     return true;
@@ -57,7 +39,13 @@ function matchesArguments(args: readonly string[]): boolean {
   ) {
     return true;
   }
-  if (isPinnedInstall(args)) {
+  if (
+    args.length === 4 &&
+    args[0] === "install" &&
+    (args[1] === "--frozen-lockfile" || args[1] === "--lockfile-only") &&
+    args[2] === "--ignore-scripts" &&
+    args[3] === "--engine-strict"
+  ) {
     return true;
   }
   return allowedArguments.some(
@@ -217,6 +205,11 @@ async function main(): Promise<number> {
     "--pm-on-fail=ignore",
     ...(isReadOnlyPack(args) ? ["--config.ignore-scripts=true"] : []),
     ...args,
+    // Keep frozen Windows installations physically inside their package owners.
+    // Default store imports have resolved compiler files back to the shared CAS.
+    ...(process.platform === "win32" && args[0] === "install" && args[1] === "--frozen-lockfile"
+      ? ["--package-import-method=copy"]
+      : []),
   ];
   const policy = await readRepositoryRuntimePolicy(repositoryRoot);
   const node = await verifiedNode();

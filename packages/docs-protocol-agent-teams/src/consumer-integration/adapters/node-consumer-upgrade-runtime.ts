@@ -85,7 +85,10 @@ export async function managedUpgradeRuntime(
     root,
   );
   assertRuntimeObservation(JSON.parse(result.stdout), major);
-  const childEnvironment = { ...env, PATH: `${dirname(node)}${delimiter}${env["PATH"] ?? ""}` };
+  const childEnvironment: NodeJS.ProcessEnv = {
+    ...env,
+    PATH: `${dirname(node)}${delimiter}${env["PATH"] ?? ""}`,
+  };
   const run: typeof execute = (executable, args, cwd, codes, childEnv) =>
     execute(
       executable === "corepack" || executable === process.execPath ? node : executable,
@@ -114,25 +117,37 @@ export async function managedUpgradeRuntime(
     typeof manager === "string"
       ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
       : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.24.0")) {
+  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.28.10")) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
     );
   }
-  const managerProbe = await run("corepack", ["pnpm", "--version"], root, [0], {
-    ...childEnvironment,
-    // pnpm's version fast path drops CLI ignore flags. Both supported env
-    // spellings must forbid local/global hooks despite ambient false values.
-    pnpm_config_ignore_pnpmfile: "true",
-    PNPM_CONFIG_IGNORE_PNPMFILE: "true",
-    ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
-  });
-  if (managerProbe.stdout.trim() !== pin[1]) {
-    throw new ConsumerIntegrationNodeError(
-      "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
-      "Observed pnpm differs from the exact consumer packageManager pin.",
-    );
+  // With project selection disabled, pnpm must not inspect the consumer's
+  // packageManager before the adapter can classify a wrong Corepack default.
+  const probeUsesDefault = childEnvironment["COREPACK_ENABLE_PROJECT_SPEC"] === "0";
+  const probeRoot = probeUsesDefault
+    ? await mkdtemp(join(tmpdir(), "docs-managed-pnpm-version-probe-"))
+    : root;
+  try {
+    const managerProbe = await run("corepack", ["pnpm", "--version"], probeRoot, [0], {
+      ...childEnvironment,
+      // pnpm's version fast path drops CLI ignore flags. Both supported env
+      // spellings must forbid local/global hooks despite ambient false values.
+      pnpm_config_ignore_pnpmfile: "true",
+      PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+      ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
+    });
+    if (managerProbe.stdout.trim() !== pin[1]) {
+      throw new ConsumerIntegrationNodeError(
+        "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
+        "Observed pnpm differs from the exact consumer packageManager pin.",
+      );
+    }
+  } finally {
+    if (probeUsesDefault) {
+      await rm(probeRoot, { recursive: true, force: true });
+    }
   }
   return run;
 }

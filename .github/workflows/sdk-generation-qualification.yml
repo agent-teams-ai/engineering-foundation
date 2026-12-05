@@ -10,7 +10,6 @@ on:
       - "scripts/sdk-documented-example.ts"
       - "scripts/packed-sdk-generation.ts"
       - "scripts/fixtures/sdk-service-client.go"
-      - "docs/reference/universal-sdk.md"
       - ".github/workflows/sdk-generation-qualification.yml"
 
 permissions:
@@ -70,7 +69,7 @@ jobs:
         env:
           pnpm_config_pm_on_fail: ignore
         with:
-          version: "11.20.0"
+          version: "11.28.10"
           install: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

@@ -5,9 +5,9 @@ or language bindings for a native component. Universal SDK is the common
 development workflow in Engineering Foundation. Your SDK keeps its own API,
 runtime, package identity and release. Foundation is a **development dependency**.
 
-The owner-required [organization standard at its reviewed revision](https://github.com/agent-teams-ai/.github/blob/02f7c7d8b32dd0b1c6d816cc207a2f791bb270f2/docs/universal-sdk-standard.md)
+The owner-required [organization standard at its reviewed revision](https://github.com/agent-teams-ai/.github/blob/835d6226f9e6437826e36dfbc067cadf0325d170/docs/universal-sdk-standard.md)
 applies to organization-owned SDK work. Its central repository publication is
-pending in [organization PR #503](https://github.com/agent-teams-ai/.github/pull/503).
+tracked in [organization PR #555](https://github.com/agent-teams-ai/.github/pull/555).
 This guide implements the local workflow; each SDK records its own adoption and
 executed evidence. External projects use the same public tools without an
 organization account, product catalog or managed enrollment. Select only the
@@ -40,10 +40,10 @@ This installs tooling, not product behavior. Keep the compiler at 7.0.2 or newer
 and pin its tested version. Existing organization consumers must use their
 accepted dependency profile; the example is not a silent cohort upgrade.
 
-The candidate source in [Foundation PR #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
-also repairs packaged-schema reads in ordinary Windows pnpm hardlink installations.
-That correction has a patch Changeset and awaits release; published `4.2.2` does
-not contain it. The accepted version above is not silently upgraded. See the
+Foundation `4.2.2` includes the shared packaged-schema namespace correction from
+[Foundation PR #512](https://github.com/agent-teams-ai/engineering-foundation/pull/512),
+published through [release PR #514](https://github.com/agent-teams-ai/engineering-foundation/pull/514).
+Ordinary Windows pnpm hardlink installations use that released reader. See the
 [installed schema namespace](../development/quality-gates.md#installed-schema-namespace)
 for its supported file ownership and stability requirements.
 
@@ -91,7 +91,7 @@ owns release baselines. Do not create a second API checker or auto-accept a base
 This runnable example has two sibling directories, `sdk` and `consumer`. It is
 a pure, same-release library: the exported result type and implementation share
 one package. An independently versioned contract needs its own package instead.
-Use Node 26.12.1 and pnpm 11.20.0 for the qualified example.
+The qualification uses the repository pins: Node 26.12.1 and pnpm 11.28.10.
 
 Save this as `sdk/package.json`:
 

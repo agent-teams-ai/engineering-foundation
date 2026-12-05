@@ -94,7 +94,7 @@ async function prepareProjection(
     JSON.stringify({
       name: "ci-input-proof-rc-projection",
       private: true,
-      packageManager: "pnpm@11.20.0",
+      packageManager: "pnpm@11.28.10",
     }),
   );
   await copyFile(resolve(root, "pnpm-workspace.yaml"), resolve(projection, "pnpm-workspace.yaml"));

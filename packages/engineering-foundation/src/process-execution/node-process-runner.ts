@@ -21,7 +21,7 @@ import {
   isWindowsLaunchCode,
   isWindowsLaunchPhase,
   type ProcessFailureFacts,
-} from "../features/validation-reporting/domain/process-failure-facts.js";
+} from "./domain/process-failure-facts.js";
 
 import {
   processFailure,

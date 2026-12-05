@@ -39,10 +39,7 @@ const reasons = new Set<string>([
 
 function boundedInteger(value: unknown, minimum: number, maximum: number): value is number {
   return (
-    typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= minimum &&
-    value <= maximum
+    typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum
   );
 }
 

@@ -62,18 +62,48 @@ try {
     clean.generationDrift.observedGeneratedOutputDigest,
   );
   const changedPath = "gen/go/identity/v1/identity.pb.go";
+  const changedRoot = join(root, "changed");
+  await cp(input.expectedRoot, changedRoot, { recursive: true });
   await appendFile(
-    join(input.regeneratedRoot, changedPath),
+    join(changedRoot, changedPath),
     "\n// changed qualification fixture\n",
   );
-  const drift = await compareGeneratedSdkDirectories(input);
+  const drift = await compareGeneratedSdkDirectories({
+    expectedRoot: input.expectedRoot,
+    regeneratedRoot: changedRoot,
+  });
   assert.deepEqual(drift.changedPaths, [changedPath]);
+  assert.deepEqual(drift.missingPaths, []);
+  assert.deepEqual(drift.unexpectedPaths, []);
   assert.notEqual(
     drift.generationDrift.expectedGeneratedOutputDigest,
     drift.generationDrift.observedGeneratedOutputDigest,
   );
+
+  const missingRoot = join(root, "missing");
+  await cp(input.expectedRoot, missingRoot, { recursive: true });
+  await rm(join(missingRoot, changedPath));
+  const missing = await compareGeneratedSdkDirectories({
+    expectedRoot: input.expectedRoot,
+    regeneratedRoot: missingRoot,
+  });
+  assert.deepEqual(missing.missingPaths, [changedPath]);
+  assert.deepEqual(missing.changedPaths, []);
+  assert.deepEqual(missing.unexpectedPaths, []);
+
+  const unexpectedRoot = join(root, "unexpected");
+  await cp(input.expectedRoot, unexpectedRoot, { recursive: true });
+  await appendFile(join(unexpectedRoot, "unexpected-sdk-output.ts"), "export {};\n");
+  const unexpected = await compareGeneratedSdkDirectories({
+    expectedRoot: input.expectedRoot,
+    regeneratedRoot: unexpectedRoot,
+  });
+  assert.deepEqual(unexpected.unexpectedPaths, ["unexpected-sdk-output.ts"]);
+  assert.deepEqual(unexpected.missingPaths, []);
+  assert.deepEqual(unexpected.changedPaths, []);
+
   process.stdout.write(
-    "Native Identity TypeScript/Go SDK generation and drift comparison passed.\n",
+    "Native Identity TypeScript/Go SDK generation and changed/missing/unexpected drift controls passed.\n",
   );
 } finally {
   await rm(root, { recursive: true, force: true });

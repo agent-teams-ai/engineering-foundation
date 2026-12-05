@@ -106,10 +106,16 @@ function removeControlRootBestEffort(root: string): Error | undefined {
       return undefined;
     } catch (error) {
       const failure =
-        error instanceof Error ? error : new Error("Windows control-root removal failed.", { cause: error });
-      const code = "code" in failure && typeof failure.code === "string" ? failure.code : undefined;
-      if (retry === CONTROL_ROOT_REMOVE_RETRIES || code === undefined ||
-          !TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(code)) {
+        error instanceof Error
+          ? error
+          : new Error("Windows control-root removal failed.", { cause: error });
+      const code =
+        "code" in failure && typeof failure.code === "string" ? failure.code : undefined;
+      if (
+        retry === CONTROL_ROOT_REMOVE_RETRIES ||
+        code === undefined ||
+        !TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(code)
+      ) {
         return failure;
       }
       Atomics.wait(controlRootRetryWait, 0, 0, CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);

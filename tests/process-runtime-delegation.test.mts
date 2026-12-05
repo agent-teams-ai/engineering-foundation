@@ -1,4 +1,4 @@
-import { registerWrapperCaptureCleanupCases } from "./process-runtime-wrapper-cleanup-cases.mts";
+import { registerWrapperCaptureCleanupCases } from "./process-runtime-wrapper-cleanup-cases.ts";
 import { registerProcessRuntimeProtocolCases } from "./process-runtime-protocol-cases.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";

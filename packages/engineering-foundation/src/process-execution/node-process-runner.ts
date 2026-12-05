@@ -18,6 +18,12 @@ import {
 } from "node-or-bun";
 
 import {
+  isWindowsLaunchCode,
+  isWindowsLaunchPhase,
+  type ProcessFailureFacts,
+} from "./domain/process-failure-facts.js";
+
+import {
   processFailure,
   processExitResult,
   processExitFailure,
@@ -34,6 +40,7 @@ import {
   waitForWindowsManagedProcessContainment,
 } from "./windows-managed-process.js";
 import {
+  appendWrapperStderr,
   createWrapperStderrDiagnostics,
   observeWrapperStderr,
   type WrapperStderrDiagnostics,
@@ -275,6 +282,36 @@ export function spawnNodeManagedProcess(
   return child;
 }
 
+function describeManagedProcessLaunchFailure(
+  wrapperStderr: readonly Buffer[],
+): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
+  const stderr = Buffer.concat(wrapperStderr).toString("utf8");
+  const commandFailure = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Managed command could not be started:"));
+  if (commandFailure !== undefined) {
+    const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
+    return {
+      launchPhase: "managed-command",
+      ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
+    };
+  }
+  const phaseLine = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
+  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
+  return isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {};
+}
+
+async function drainWrapperStderr(
+  source: AsyncIterable<Uint8Array>,
+  diagnostics: WrapperStderrDiagnostics,
+): Promise<void> {
+  for await (const chunk of source) {
+    appendWrapperStderr(diagnostics, chunk);
+  }
+}
+
 async function cleanupManagedChild(child: ChildProcess, cause: CompletionCause): Promise<void> {
   if (process.platform === "win32" && cause === "exited") {
     await waitForWindowsManagedProcessContainment(child);
@@ -331,11 +368,16 @@ function createManagedNodeAdapter(
           const settlements = await Promise.allSettled([
             running.cleanup("failed"),
             Promise.race([running.closeCapture(), captureTimeout]),
+            // Drain bounded wrapper stderr concurrently with capture closure.
+            // A diagnostic drain failure must not replace the initiating launch failure.
+            Promise.race([drainWrapperStderr(running.stderr, diagnostics), captureTimeout]),
           ]);
           captureDeadline.abort();
-          const failures = settlements.flatMap((settlement) =>
-            settlement.status === "rejected" ? [settlement.reason as unknown] : [],
-          );
+          const failures = settlements
+            .slice(0, 2)
+            .flatMap((settlement) =>
+              settlement.status === "rejected" ? [settlement.reason as unknown] : [],
+            );
           const initiatingError = new ProcessRuntimeError(
             "launch",
             "Windows command launch failed.",
@@ -379,7 +421,12 @@ function settleProcessRuntimeError(
   switch (error.code) {
     case "invalid-input":
     case "launch":
-      throw processFailure(request, "could not be started.", error, { reason: "launch" });
+      throw processFailure(request, "could not be started.", error, {
+        reason: "launch",
+        ...(process.platform === "win32"
+          ? describeManagedProcessLaunchFailure(diagnostics.chunks)
+          : {}),
+      });
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {
         reason: "output-limit",

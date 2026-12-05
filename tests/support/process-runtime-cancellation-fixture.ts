@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { ProcessTimeoutError } from "../../packages/engineering-foundation/dist/process-execution/api.js";
 import { executeManagedProcess } from "../../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
-import { readProcessFailureFacts } from "../../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
+import { readProcessFailureFacts } from "../../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
 
 export async function waitForFixtureMarker(
   marker: string,

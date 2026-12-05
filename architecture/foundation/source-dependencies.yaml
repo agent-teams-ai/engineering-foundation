@@ -2264,7 +2264,6 @@ boundaries:
   - id: foundation.validation-reporting.error
     roots:
       - packages/engineering-foundation/src/features/validation-reporting/foundation-error.ts
-      - packages/engineering-foundation/src/features/validation-reporting/process-failure-facts.ts
     allow:
       boundaries: []
       packages: []
@@ -2272,7 +2271,6 @@ boundaries:
       runtimeReferences: []
     entrypoints:
       - packages/engineering-foundation/src/features/validation-reporting/foundation-error.ts
-      - packages/engineering-foundation/src/features/validation-reporting/process-failure-facts.ts
   - id: foundation.local-mode.application
     roots:
       - packages/engineering-foundation/src/local-mode/application/inspection-failures.ts
@@ -2400,6 +2398,7 @@ boundaries:
       - packages/engineering-foundation/src/process-execution/windows-process-host.ts
     allow:
       boundaries:
+        - foundation.process-execution.domain
         - foundation.process-execution.application
         - foundation.validation-reporting.error
         - foundation.core
@@ -3532,6 +3531,7 @@ boundaries:
       - packages/engineering-foundation/src/features/validation-reporting/api.ts
     allow:
       boundaries:
+        - foundation.process-execution.domain
         - foundation.core
         - foundation.validation-reporting.error
       packages: []
@@ -3539,6 +3539,7 @@ boundaries:
       runtimeReferences: []
     entrypoints:
       - packages/engineering-foundation/src/features/validation-reporting/api.ts
+      - packages/engineering-foundation/src/features/validation-reporting/application/process-failure-facts.ts
   - id: foundation.check.application
     roots:
       - packages/engineering-foundation/src/features/foundation-check/application
@@ -3959,12 +3960,23 @@ boundaries:
       runtimeReferences: []
     entrypoints:
       - packages/engineering-foundation/src/workspace-inventory/module.ts
+  - id: foundation.process-execution.domain
+    roots:
+      - packages/engineering-foundation/src/process-execution/domain
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints:
+      - packages/engineering-foundation/src/process-execution/domain/process-failure-facts.ts
   - id: foundation.process-execution.application
     roots:
       - packages/engineering-foundation/src/process-execution/application
       - packages/engineering-foundation/src/process-execution/api.ts
     allow:
       boundaries:
+        - foundation.process-execution.domain
         - foundation.core
         - foundation.validation-reporting.application
         - foundation.validation-reporting.error

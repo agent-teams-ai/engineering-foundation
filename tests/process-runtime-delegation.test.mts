@@ -19,7 +19,7 @@ import {
   describeManagedProcessCleanupFailure,
   observeWrapperStderr,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
-import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
+import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
 import {
   requireAdmittedNodeExecutable,
   verifyRepositoryRuntimeExecutable,

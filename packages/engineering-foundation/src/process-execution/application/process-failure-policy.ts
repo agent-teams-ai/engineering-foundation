@@ -1,8 +1,8 @@
 import {
   associateProcessFailureFacts,
   readProcessFailureFacts,
-  type ProcessFailureFacts,
-} from "../../features/validation-reporting/process-failure-facts.js";
+} from "../../features/validation-reporting/application/process-failure-facts.js";
+import type { ProcessFailureFacts } from "../domain/process-failure-facts.js";
 import { FoundationError } from "../../features/validation-reporting/foundation-error.js";
 import { ProcessCancellationError, ProcessTimeoutError } from "./errors.js";
 import type { ManagedProcessResult, ProcessRequest } from "./process.js";

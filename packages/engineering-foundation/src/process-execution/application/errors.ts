@@ -1,4 +1,4 @@
-import { associateProcessFailureFacts } from "../../features/validation-reporting/process-failure-facts.js";
+import { associateProcessFailureFacts } from "../../features/validation-reporting/application/process-failure-facts.js";
 import { FoundationError } from "../../features/validation-reporting/foundation-error.js";
 
 export class ProcessCancellationError extends FoundationError {

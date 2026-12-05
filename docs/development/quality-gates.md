@@ -65,6 +65,25 @@ projections refuse; this direct phase never installs dependencies automatically.
 Reprepare it after source changes. An admitted Node projection retains its
 existing pnpm execution path.
 
+### Installed schema namespace
+
+Foundation's packaged-schema reader uses the module-derived installed package
+root and the shared contained-file observer. Its callback `fs.realpath` keeps
+regular-file hardlinks inside that installed namespace, including pnpm
+installations whose Windows native resolver can select another store name.
+Root aliases may resolve to the package directory; lexical escapes and symlinks
+or junctions below that root remain refused. The existing 1 MiB bound,
+regular-file checks, bigint handle/name identity, mutation checks and handle
+closure remain required.
+
+This correction is included in Foundation `4.2.2` through
+[PR #512](https://github.com/agent-teams-ai/engineering-foundation/pull/512) and
+[release PR #514](https://github.com/agent-teams-ai/engineering-foundation/pull/514).
+The installed-schema cases exercise the shared reader with real hardlinks,
+package-root aliases, rejected paths and observed file-handle lifecycles.
+Use a stable installation during each read: these observations do not establish
+archive provenance or protect against hostile concurrent writers.
+
 Local Node 26 test and package routes require the explicit physical Node 24 port
 `PACK_TEST_GENERATION2_NODE` for the retained generation2 suites, matching native
 CI. Preserve host Git hooks and supply the required author/committer identity

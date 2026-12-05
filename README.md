@@ -37,6 +37,7 @@ the [open-source Docs Protocol workflow](docs/reference/open-source-docs-protoco
 | Let an agent query those same documents through MCP | Optional [`@agent-teams/docs-protocol-mcp`](packages/docs-protocol-mcp/README.md), installed with a qualified Docs pair |
 | Enforce source boundaries, contracts or repository policy | [`@agent-teams/engineering-foundation`](packages/engineering-foundation/README.md); enable only the applicable consumer-owned capabilities |
 | Run compiler, formatter and linter presets | [`stack-toolchain`](packages/stack-toolchain/README.md), a separate development dependency |
+| Build a library SDK, service client or native language binding | [Universal SDK authoring](docs/reference/universal-sdk.md); selected native tools and installed-consumer qualification |
 | Maintain an already managed Agent Teams documentation cohort | [`@agent-teams/docs-protocol-agent-teams`](packages/docs-protocol-agent-teams/README.md), with its existing admission and upgrade procedure |
 
 Choose the capability needed by the repository; installing a package does not

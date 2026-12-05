@@ -1,4 +1,4 @@
-import { processFailureMessage } from "./process-failure-facts.js";
+import { processFailureMessage } from "../process-failure-facts.js";
 import { FoundationError } from "../foundation-error.js";
 
 type UnexpectedFailureCauseKind =

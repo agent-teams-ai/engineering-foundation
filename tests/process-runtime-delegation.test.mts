@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { readFile, symlink, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
+import { PassThrough, Readable } from "node:stream";
 import test, { after } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { ProcessRuntimeError } from "node-or-bun";
 import { foundationCommandFailure } from "../packages/engineering-foundation/dist/features/command-host/application/command-failure.js";
@@ -12,6 +14,7 @@ import {
   NodeProcessRunner,
   executeManagedProcess,
   terminatePosixProcessGroup,
+  closeWrapperCaptureAfterDiagnostics,
 } from "../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
 import {
   appendWrapperStderr,
@@ -19,7 +22,7 @@ import {
   describeManagedProcessCleanupFailure,
   observeWrapperStderr,
 } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
-import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
+import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
 import {
   requireAdmittedNodeExecutable,
   verifyRepositoryRuntimeExecutable,
@@ -373,6 +376,109 @@ void test("wrapper diagnostics forward once and retain a sliding copied last 64K
     true,
   );
 });
+
+void test("launch diagnostics retain delayed pipe bytes before destructive capture closure", async () => {
+  const stderr = new PassThrough({ autoDestroy: false });
+  const diagnostics = createWrapperStderrDiagnostics();
+  let closes = 0;
+  const capture = {
+    stderr,
+    closeCapture: async () => {
+      closes += 1;
+      await new Promise<void>((resolve) => {
+        stderr.once("close", resolve);
+        stderr.destroy();
+      });
+    },
+  };
+  const closure = closeWrapperCaptureAfterDiagnostics(capture, diagnostics, new Error("launch"));
+  stderr.write("Managed command could not be started: ");
+  await nextTurn();
+  assert.equal(closes, 0, "capture closure must not discard the pending diagnostic suffix");
+  stderr.end("ENOENT\n");
+  await closure;
+  assert.equal(closes, 1);
+  assert.equal(stderr.destroyed, true);
+  assert.equal(
+    Buffer.concat(diagnostics.chunks).toString("utf8"),
+    "Managed command could not be started: ENOENT\n",
+  );
+});
+
+void test(
+  "a stalled diagnostic drain still permits successful capture closure",
+  { timeout: 5_000 },
+  async () => {
+    const stderr = new PassThrough({ autoDestroy: false });
+    const diagnostics = createWrapperStderrDiagnostics();
+    let closes = 0;
+    await closeWrapperCaptureAfterDiagnostics(
+      {
+        stderr,
+        closeCapture: async () => {
+          closes += 1;
+          await new Promise<void>((resolve) => {
+            stderr.once("close", resolve);
+            stderr.destroy();
+          });
+        },
+      },
+      diagnostics,
+      new Error("launch"),
+    );
+    assert.equal(closes, 1);
+    assert.equal(stderr.destroyed, true);
+    assert.equal(diagnostics.bytes, 0);
+  },
+);
+
+void test("diagnostic read failure preserves the actual capture closure failure", async () => {
+  const diagnostics = createWrapperStderrDiagnostics();
+  const readFailure = new Error("diagnostic read failed");
+  const closeFailure = new Error("capture closure failed");
+  let closes = 0;
+  await assert.rejects(
+    closeWrapperCaptureAfterDiagnostics(
+      {
+        stderr: (async function* source() {
+          yield Buffer.from("partial diagnostic");
+          throw readFailure;
+        })(),
+        closeCapture: async () => {
+          closes += 1;
+          throw closeFailure;
+        },
+      },
+      diagnostics,
+      new Error("launch"),
+    ),
+    (error: unknown) => error === closeFailure,
+  );
+  assert.equal(closes, 1);
+  assert.equal(Buffer.concat(diagnostics.chunks).toString("utf8"), "partial diagnostic");
+});
+
+void test(
+  "capture closure retains its own bounded failure after diagnostic EOF",
+  { timeout: 5_000 },
+  async () => {
+    const cause = new Error("initiating launch failure");
+    await assert.rejects(
+      closeWrapperCaptureAfterDiagnostics(
+        {
+          stderr: Readable.from([]),
+          closeCapture: () => new Promise<void>(() => {}),
+        },
+        createWrapperStderrDiagnostics(),
+        cause,
+      ),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message === "Windows launch capture closure timed out." &&
+        error.cause === cause,
+    );
+  },
+);
 
 async function runtimeGateFixture(packageManager: "bun" | "pnpm" = "bun"): Promise<string> {
   const root = mkdtempSync(join(fixtureRoot, "runtime-gate-"));

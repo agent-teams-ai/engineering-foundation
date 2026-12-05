@@ -13,18 +13,14 @@ import {
   isProcessRuntimeError,
   type CompletionCause,
   type ProcessAdapter,
+  type RunningProcess,
   ProcessRuntimeError,
   type Request as ProcessRuntimeRequest,
 } from "node-or-bun";
 
 import {
-  isWindowsLaunchCode,
-  isWindowsLaunchPhase,
-  type ProcessFailureFacts,
-} from "./domain/process-failure-facts.js";
-
-import {
   processFailure,
+  processLaunchFailureFacts,
   processExitResult,
   processExitFailure,
   processCancelled,
@@ -284,31 +280,61 @@ export function spawnNodeManagedProcess(
 
 function describeManagedProcessLaunchFailure(
   wrapperStderr: readonly Buffer[],
-): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
+): ReturnType<typeof processLaunchFailureFacts> {
   const stderr = Buffer.concat(wrapperStderr).toString("utf8");
   const commandFailure = stderr
     .split(/\r?\n/u)
     .find((line) => line.startsWith("Managed command could not be started:"));
   if (commandFailure !== undefined) {
     const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
-    return {
-      launchPhase: "managed-command",
-      ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
-    };
+    return processLaunchFailureFacts(code, "managed-command");
   }
   const phaseLine = stderr
     .split(/\r?\n/u)
     .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
   const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
-  return isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {};
+  return processLaunchFailureFacts(undefined, phase);
 }
 
 async function drainWrapperStderr(
   source: AsyncIterable<Uint8Array>,
   diagnostics: WrapperStderrDiagnostics,
 ): Promise<void> {
-  for await (const chunk of source) {
-    appendWrapperStderr(diagnostics, chunk);
+  const deadline = new AbortController();
+  const read = async () => {
+    for await (const chunk of source) {
+      appendWrapperStderr(diagnostics, chunk);
+    }
+  };
+  try {
+    await Promise.race([
+      read(),
+      delay(PROCESS_CLEANUP_STEP_MS, undefined, { signal: deadline.signal }),
+    ]);
+  } catch {
+    // Best-effort diagnostics must not replace the initiating launch failure.
+  } finally {
+    deadline.abort();
+  }
+}
+
+/** Read bounded diagnostics before destructive close, preserving a separate close budget. */
+export async function closeWrapperCaptureAfterDiagnostics(
+  running: Pick<RunningProcess, "stderr" | "closeCapture">,
+  diagnostics: WrapperStderrDiagnostics,
+  cause: unknown,
+): Promise<void> {
+  await drainWrapperStderr(running.stderr, diagnostics);
+  const deadline = new AbortController();
+  try {
+    await Promise.race([
+      running.closeCapture(),
+      delay(PROCESS_CLEANUP_STEP_MS, undefined, { signal: deadline.signal }).then(() => {
+        throw new Error("Windows launch capture closure timed out.", { cause });
+      }),
+    ]);
+  } finally {
+    deadline.abort();
   }
 }
 
@@ -359,25 +385,12 @@ function createManagedNodeAdapter(
               (deadline !== undefined && performance.now() >= deadline),
           );
         } catch (cause) {
-          const captureDeadline = new AbortController();
-          const captureTimeout = delay(PROCESS_CLEANUP_STEP_MS, undefined, {
-            signal: captureDeadline.signal,
-          }).then(() => {
-            throw new Error("Windows launch capture closure timed out.", { cause });
-          });
-          const settlements = await Promise.allSettled([
-            running.cleanup("failed"),
-            Promise.race([running.closeCapture(), captureTimeout]),
-            // Drain bounded wrapper stderr concurrently with capture closure.
-            // A diagnostic drain failure must not replace the initiating launch failure.
-            Promise.race([drainWrapperStderr(running.stderr, diagnostics), captureTimeout]),
-          ]);
-          captureDeadline.abort();
-          const failures = settlements
-            .slice(0, 2)
-            .flatMap((settlement) =>
-              settlement.status === "rejected" ? [settlement.reason as unknown] : [],
-            );
+          // Start the diagnostic reader before rollback can close the wrapper.
+          const captureClosure = closeWrapperCaptureAfterDiagnostics(running, diagnostics, cause);
+          const settlements = await Promise.allSettled([running.cleanup("failed"), captureClosure]);
+          const failures = settlements.flatMap((settlement) =>
+            settlement.status === "rejected" ? [settlement.reason as unknown] : [],
+          );
           const initiatingError = new ProcessRuntimeError(
             "launch",
             "Windows command launch failed.",

@@ -9,7 +9,7 @@ import {
   ProcessCancellationError,
   ProcessTimeoutError,
 } from "../packages/engineering-foundation/dist/process-execution/api.js";
-import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
+import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
 
 export function registerProcessRuntimeProtocolCases(
   fixtureRoot: string,

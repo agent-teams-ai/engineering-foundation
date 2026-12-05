@@ -3539,6 +3539,7 @@ boundaries:
       runtimeReferences: []
     entrypoints:
       - packages/engineering-foundation/src/features/validation-reporting/api.ts
+      - packages/engineering-foundation/src/features/validation-reporting/application/process-failure-facts.ts
   - id: foundation.check.application
     roots:
       - packages/engineering-foundation/src/features/foundation-check/application

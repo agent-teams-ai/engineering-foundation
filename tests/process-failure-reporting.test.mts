@@ -13,7 +13,7 @@ import {
 import {
   associateProcessFailureFacts,
   readProcessFailureFacts,
-} from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
+} from "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
 import {
   processFailure,
   processCleanupFailure,
@@ -134,7 +134,7 @@ function hostileReport(scenario: string, key: string, expected: string) {
     import.meta.url,
   ).href;
   const facts = new URL(
-    "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js",
+    "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js",
     import.meta.url,
   ).href;
   const renderer = new URL(
@@ -484,7 +484,7 @@ void test(
           import.meta.url,
         ).href;
         const facts = new URL(
-          "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js",
+          "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js",
           import.meta.url,
         ).href;
         // The missing requested command fails inside the Windows host, after launch.
@@ -559,7 +559,7 @@ void test(
           import.meta.url,
         ).href;
         const facts = new URL(
-          "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js",
+          "../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js",
           import.meta.url,
         ).href;
         const child = spawnSync(

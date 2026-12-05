@@ -33,7 +33,7 @@ Foundation/Stack versions. For an external project using the published
 Foundation API, the installation is:
 
 ```sh
-pnpm add --save-dev --save-exact @agent-teams/engineering-foundation@4.2.1
+pnpm add --save-dev --save-exact @agent-teams/engineering-foundation@4.2.2
 ```
 
 This installs tooling, not product behavior. Keep the compiler at 7.0.2 or newer
@@ -42,7 +42,7 @@ accepted dependency profile; the example is not a silent cohort upgrade.
 
 The candidate source in [Foundation PR #511](https://github.com/agent-teams-ai/engineering-foundation/pull/511)
 also repairs packaged-schema reads in ordinary Windows pnpm hardlink installations.
-That correction has a patch Changeset and awaits release; published `4.2.1` does
+That correction has a patch Changeset and awaits release; published `4.2.2` does
 not contain it. The accepted version above is not silently upgraded. See the
 [installed schema namespace](../development/quality-gates.md#installed-schema-namespace)
 for its supported file ownership and stability requirements.
@@ -114,7 +114,7 @@ Save this as `sdk/package.json`:
     "sdk:check": "pnpm sdk:pack && pnpm --dir ../consumer install --ignore-scripts --no-frozen-lockfile && pnpm --dir ../consumer check"
   },
   "devDependencies": {
-    "@agent-teams/engineering-foundation": "4.2.1",
+    "@agent-teams/engineering-foundation": "4.2.2",
     "typescript": "7.0.2"
   }
 }

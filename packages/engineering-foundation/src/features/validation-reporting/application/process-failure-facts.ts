@@ -66,8 +66,7 @@ function validExitMetadata(facts: ProcessFailureFactsInput): boolean {
   return (
     (facts.exitCode === undefined ||
       (facts.reason === "exit" && boundedInteger(facts.exitCode, 0, 4_294_967_295))) &&
-    (facts.signal === undefined ||
-      (facts.reason === "exit" && isProcessSignal(facts.signal))) &&
+    (facts.signal === undefined || (facts.reason === "exit" && isProcessSignal(facts.signal))) &&
     (facts.timeoutMs === undefined ||
       (facts.reason === "timeout" && boundedInteger(facts.timeoutMs, 1, 2_147_483_647)))
   );

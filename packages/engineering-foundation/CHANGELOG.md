@@ -1,5 +1,22 @@
 # @agent-teams/engineering-foundation
 
+## 4.2.3
+
+### Patch Changes
+
+- [#518](https://github.com/agent-teams-ai/engineering-foundation/pull/518) [`4555113`](https://github.com/agent-teams-ai/engineering-foundation/commit/45551135783cc73482540724f384c8355bef0fcf) Thanks [@777genius](https://github.com/777genius)! - Retain bounded Windows managed-command launch diagnostics as finite error codes and phases, without exposing raw process errors or paths.
+
+- [#513](https://github.com/agent-teams-ai/engineering-foundation/pull/513) [`d7bfd51`](https://github.com/agent-teams-ai/engineering-foundation/commit/d7bfd512a4a70c65659a5b31008f58c91b96272b) Thanks [@777genius](https://github.com/777genius)! - Observe explicit HTML anchor names and IDs on supported anchor elements in the
+  GitHub Markdown profile. Stable section links continue to resolve after heading
+  renames, while code, comments and raw-text content do not create anchors. Keep
+  ordinary generated heading slugs and the existing local resolution contract.
+
+  Version Feature Module Standard with the Foundation release because its canonical
+  packed manifest binds the exact Foundation development dependency.
+
+- Updated dependencies [[`d7bfd51`](https://github.com/agent-teams-ai/engineering-foundation/commit/d7bfd512a4a70c65659a5b31008f58c91b96272b)]:
+  - @agent-teams/document-authoring@0.3.10
+
 ## 4.2.2
 
 ### Patch Changes

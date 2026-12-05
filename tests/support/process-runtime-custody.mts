@@ -11,7 +11,7 @@ import {
   executeManagedProcess,
   type NodeManagedProcessRuntimeContext,
 } from "../../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
-import { readProcessFailureFacts } from "../../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
+import { readProcessFailureFacts } from "../../packages/engineering-foundation/dist/features/validation-reporting/application/process-failure-facts.js";
 
 const windowsFixtureFiles = [
   "normal-identity.json",

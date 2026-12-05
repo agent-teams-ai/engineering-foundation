@@ -377,14 +377,14 @@ async function forceAndWaitForWrapperExit(
       }
     } else {
       try {
-        disposeControl(child, control);
+        requireControlDisposed(child, control);
       } catch (error) {
         cleanupErrors.push(error);
       }
     }
   } else {
     try {
-      disposeControl(child, control);
+      requireControlDisposed(child, control);
     } catch (error) {
       cleanupErrors.push(error);
     }

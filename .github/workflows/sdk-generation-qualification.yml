@@ -5,6 +5,7 @@ on:
     paths:
       - "packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/**"
       - "scripts/sdk-generation-e2e.ts"
+      - "docs/reference/universal-sdk.md"
       - "scripts/sdk-service-e2e.ts"
       - "scripts/sdk-documented-example.ts"
       - "scripts/packed-sdk-generation.ts"

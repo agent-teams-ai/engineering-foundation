@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import type { ValidateFunction } from "ajv";
-import { FoundationError, capabilityFailureReport, foundationReport } from "../packages/engineering-foundation/dist/features/validation-reporting/api.js";
+import {
+  FoundationError,
+  capabilityFailureReport,
+  foundationReport,
+} from "../packages/engineering-foundation/dist/features/validation-reporting/api.js";
 import { associateProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
 import { renderFoundationReportText } from "../packages/engineering-foundation/dist/features/foundation-check/adapters/inbound/cli/report-renderer.js";
 
@@ -71,7 +75,12 @@ function hostileFactsScenario(scenario: string, key: string) {
   }
 }
 
-function hostileReport(scenario: string, key: string, expected: string, validate: ValidateFunction) {
+function hostileReport(
+  scenario: string,
+  key: string,
+  expected: string,
+  validate: ValidateFunction,
+) {
   const api = new URL(
     "../packages/engineering-foundation/dist/features/validation-reporting/api.js",
     import.meta.url,
@@ -149,6 +158,11 @@ export function registerProcessFailurePrototypeCases(validate: ValidateFunction)
   });
 
   void test("throwing prototype-mutating reflection retains generic fallback", () => {
-    hostileReport("throwing-reflection", "signal", "An unexpected process failure occurred.", validate);
+    hostileReport(
+      "throwing-reflection",
+      "signal",
+      "An unexpected process failure occurred.",
+      validate,
+    );
   });
 }

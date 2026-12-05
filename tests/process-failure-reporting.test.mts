@@ -1,4 +1,7 @@
-import { processFailureSecret as secret, registerProcessFailurePrototypeCases } from "./process-failure-prototype-cases.mts";
+import {
+  processFailureSecret as secret,
+  registerProcessFailurePrototypeCases,
+} from "./process-failure-prototype-cases.mts";
 import { registerWindowsLaunchReportingCase } from "./process-failure-native-cases.mts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

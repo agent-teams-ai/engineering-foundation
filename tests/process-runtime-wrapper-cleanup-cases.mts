@@ -4,11 +4,23 @@ import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { ProcessRuntimeError } from "node-or-bun";
 import { readProcessFailureFacts } from "../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
-import { closeWrapperCaptureAfterDiagnostics, executeManagedProcess, terminatePosixProcessGroup } from "../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
-import { appendWrapperStderr, createWrapperStderrDiagnostics, describeManagedProcessCleanupFailure, observeWrapperStderr } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
+import {
+  closeWrapperCaptureAfterDiagnostics,
+  executeManagedProcess,
+  terminatePosixProcessGroup,
+} from "../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
+import {
+  appendWrapperStderr,
+  createWrapperStderrDiagnostics,
+  describeManagedProcessCleanupFailure,
+  observeWrapperStderr,
+} from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
 
 /** Register the original capture lifetime cases in the existing runtime delegation census. */
-export function registerWrapperCaptureCleanupCases(fixtureRoot: string, childRuntime: string): void {
+export function registerWrapperCaptureCleanupCases(
+  fixtureRoot: string,
+  childRuntime: string,
+): void {
   registerNativeCleanupCase(fixtureRoot, childRuntime);
   registerBoundedWrapperDiagnosticCase();
   void test("launch diagnostics retain delayed pipe bytes before destructive capture closure", async () => {

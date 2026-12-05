@@ -1,6 +1,9 @@
 # Generated SDK output observation
 
-Development-only candidate entrypoint. The existing native generator and the
+Start with the [Universal SDK authoring guide](universal-sdk.md) for profile
+selection, a complete checked script and the other-language workflow.
+
+Development-only public entrypoint, introduced in Foundation 4.2.0. The existing native generator and the
 consumer's reviewed generation config remain the only generation authority.
 The expected and regenerated directories must contain only the complete
 generated file set, and must be distinct absolute directories.
@@ -29,4 +32,5 @@ Buf qualifier, consumer native generators and language tests for those
 claims. The consumer must stage complete reviewed inputs, verify tools and
 keep the generation/check route read-only. Do not use this entrypoint from
 product runtime. Only the supported exact packed or released coordinate may
-be consumed. No publication or real-consumer migration is claimed yet.
+be consumed. The owning delivery record distinguishes artifact qualification,
+publication and actual consumer migration.

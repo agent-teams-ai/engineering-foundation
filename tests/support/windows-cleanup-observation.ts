@@ -121,6 +121,6 @@ export async function assertWindowsFixtureRetired(input: CleanupInput): Promise<
       cleanupFailure,
       retirementPhase,
     });
-    throw new Error(`Windows fixture cleanup failed: ${diagnostic}`);
+    throw new Error(`Windows fixture cleanup failed: ${diagnostic}`, { cause: cleanupFailure });
   }
 }

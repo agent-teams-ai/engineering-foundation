@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { registerInstalledSchemaFileObservationCases } from "./installed-schema-file-observation-cases.ts";
 import assert from "node:assert/strict";
 import { readFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -348,6 +349,7 @@ function registerHistoricalSchemaCase(): void {
 
 export function registerCapabilityPolicySchemaCases(): void {
   registerSchemaCatalogCases();
+  registerInstalledSchemaFileObservationCases();
   registerSuppressionSnapshotCase();
   registerHistoricalSchemaCase();
 }

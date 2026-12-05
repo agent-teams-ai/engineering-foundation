@@ -330,3 +330,84 @@ includes the required FMS patch release without changing its optional peer
 range. Final-head full CI and independent review remain merge gates. Supported
 publication, actual product migration and wider native platform qualification
 are separate outcomes and are not claimed by these fixture results.
+
+## 9. Universal SDK authoring completion — 2026-12-01
+
+Owner assignment: make the workflow convenient for all organization SDKs and
+external authors, record the required agent route, qualify other-language use,
+then adopt it in Sync Foundation. The organization owns the
+[mandatory standard at its reviewed revision](https://github.com/agent-teams-ai/.github/blob/835d6226f9e6437826e36dfbc067cadf0325d170/docs/universal-sdk-standard.md);
+Foundation owns the [executable authoring guide](../reference/universal-sdk.md).
+The standard follows owner direction; its central repository publication is
+tracked in [organization PR #555](https://github.com/agent-teams-ai/.github/pull/555).
+The assigned Sync migration and other SDK adoption evidence remain separate from
+this tooling implementation.
+
+Audit found a usable public observation mechanism and native generators, but
+scattered navigation, a synthetic packed observation example, no actual
+cross-language service call in the SDK generation workflow, and native calls
+through an ambient PYTHONPATH. Those gaps do not justify a new runtime SDK,
+generator, language registry, packaging engine or API-diff mechanism.
+
+The bounded completion reuses the public APIs available in Foundation 4.2.2:
+
+- One Library / Service / Native guide, routed from AGENTS, README, documentation
+  index and public API reference. Existing repository native commands own
+  `sdk:check` and `sdk:pack`; only a generating profile has `sdk:generate`.
+- The Library walkthrough contains the complete package, implementation and
+  external consumer. Its literal examples are built and packed, then installed
+  and called outside the workspace. The consumer verifies typed refusal,
+  private-export rejection and development-tool isolation; it is repeated after
+  removing author source/build paths and freezing its accepted install lock.
+- The actual documented read-only generation checker is extracted from a fixed
+  reviewed code block, strictly compiled against the installed public archive,
+  and executed with matching, changed, missing and unexpected output. Accepted
+  source stays unchanged. This replaces the old synthetic inline-program smoke.
+- The real service fixture packs the pinned Identity TS contract, installs it
+  in an external project, strictly compiles the documented consumer and calls
+  one loopback Connect endpoint from actual generated TS and Go clients. uint64,
+  absence and unauthenticated typed failure are independent expectations.
+  This is transport conformance, not Identity business policy or product adoption.
+- Rust/Python remains the pinned upstream scalar component. Two binding
+  generations are compared; an isolated Python environment refuses the missing
+  native library, then runs upstream success/error tests with the real library.
+  Native wheel publication and additional target OS/architectures are not claimed.
+
+The shared production API and dependencies do not change. Native tooling stays
+in explicit qualification jobs, all maintained TypeScript helpers stay in the
+required strict CI project, and the complete current-head/base native CI remains
+required. Additional language support needs its own real artifact, native
+compiler and behavior evidence; adding a generator name is insufficient.
+
+Earlier execution evidence: the documented observation example passed from a fresh project
+using public Foundation 4.2.1, Node 26.12.1, pnpm 11.20.0 and strict TypeScript
+7.0.2. The literal Library walkthrough also passed build, pack, independent
+installation, behavior/isolation assertions and its frozen rerun after removing
+author source/build paths. The observation check included matching, changed,
+missing and extra files and refuses runner timeouts, killed processes, signals,
+unconfirmed cleanup and host-side causes.
+The initial native workflow at `0f794f7583497ae209ddbda1b0caab44fa571bc1`
+[passed isolated Rust/Python calls](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/46732272618).
+Its service fixture exposed a missing explicit Node-types setting in the strict
+standalone compiler configuration; that setting is now present in both standalone
+TypeScript fixtures. These results do not qualify a later source revision.
+Final-head full CI, native workflow and independent review remain required and
+are recorded on the implementation PR. Historical section 8 results remain bound
+to their historical source.
+
+## 10. Integrate the authoring qualification with released fixes — 2026-12-05
+
+Integrate PR #511 candidate `d0f75335b5b46f1eca304787e39979bf2ed00c6e` with
+main `d7bfd512a4a70c65659a5b31008f58c91b96272b`. Keep the released shared schema
+observer, Windows control retirement, private-index cleanup, package custody and
+current managed-tool policy. Remove the superseded private schema adapter and
+its already-delivered release proposal. Retain the installed-schema behavioral
+cases against the shared observer and preserve the exact package membership.
+
+The SDK delta remains the documented Library / Service / Native route, literal
+installed examples and independent changed, missing and unexpected generation
+controls. The Library qualification now follows Foundation's pnpm 11.28.10 pin;
+historical pnpm 11.20.0 evidence above retains its original scope. The standard's
+current candidate is organization PR #555. Current-head full CI, native SDK
+qualification and independent review must complete before merge; earlier runs
+are not evidence for this integration.

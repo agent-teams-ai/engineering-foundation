@@ -6,7 +6,7 @@ import {
   type ProcessSignal,
   type WindowsLaunchCode,
   type WindowsLaunchPhase,
-} from "../domain/process-failure-facts.js";
+} from "../../../process-execution/domain/process-failure-facts.js";
 
 interface ProcessFailureFactsInput {
   readonly reason: unknown;

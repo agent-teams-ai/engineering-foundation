@@ -88,6 +88,20 @@ async function installedVersion(manifest: string, name: string): Promise<string>
 
 async function verifyInstalledSyntaxGraph(stackManifest: string): Promise<void> {
   const stack = createRequire(stackManifest);
+  const eslintManifest = await realpath(stack.resolve("eslint/package.json"));
+  assert.equal(await installedVersion(eslintManifest, "eslint"), "10.16.0");
+  const eslint = createRequire(eslintManifest);
+  const configArray = createRequire(eslint.resolve("@eslint/config-array"));
+  for (const issuer of [eslint, configArray]) {
+    assert.equal(
+      await installedVersion(issuer.resolve("minimatch/package.json"), "minimatch"),
+      "11.0.10",
+    );
+  }
+  assert.equal(
+    await installedVersion(eslint.resolve("cross-spawn/package.json"), "cross-spawn"),
+    "7.1.2",
+  );
   const parserManifest = await realpath(stack.resolve("eslint-parser-oxc/package.json"));
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
@@ -217,7 +231,7 @@ export async function qualifyInstalledEslintSyntax(consumerRoot: string): Promis
   const installed = createRequire(join(resolve(consumerRoot), "package.json"));
   assert.equal(
     await installedVersion(installed.resolve("eslint/package.json"), "eslint"),
-    "10.3.0",
+    "10.16.0",
   );
   const toolchain = createRequire(installed.resolve("stack-toolchain/package.json"));
   const compilerManifest = toolchain.resolve("typescript/package.json");
@@ -262,7 +276,7 @@ export async function verifyInstalledEslintSyntaxArtifacts(
   // This artifact-owned pin constrains the parser's range without a direct runtime import.
   assert.equal(dependencies["@typescript-eslint/visitor-keys"], "8.73.0");
   assert.equal(dependencies["@eslint/core"], "1.2.1");
-  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.3.0");
+  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.16.0");
   assert.equal(record(record(metadata["peerDependenciesMeta"])["eslint"])["optional"], true);
   const root = dirname(manifest);
   const notices = await readFile(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");

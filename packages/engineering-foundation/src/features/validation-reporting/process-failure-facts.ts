@@ -173,7 +173,9 @@ function hasOnlyOwnDataProperties(descriptors: PropertyDescriptorMap): boolean {
 }
 
 function descriptorValue(descriptors: PropertyDescriptorMap, key: string): unknown {
-  return descriptors[key]?.value;
+  // The descriptor map inherits Object.prototype. Read only its own property
+  // descriptor so prototype pollution cannot forge absent process observations.
+  return Object.getOwnPropertyDescriptor(descriptors, key)?.value;
 }
 
 function validExitMetadata(facts: ProcessFailureFactsInput): boolean {

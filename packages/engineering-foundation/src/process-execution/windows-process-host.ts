@@ -45,12 +45,14 @@ function readRequest(): HostRequest {
 }
 
 function reportLaunchFailure(request: HostRequest, error: unknown): void {
-  writeFileSync(request.launchPath, "FAILED", { encoding: "utf8", flag: "wx" });
   const message = error instanceof Error ? error.message : String(error);
-  process.stderr.write(`Managed command could not be started: ${message}\n`);
-  process.exitCode = 1;
+  // Publish FAILED only after stderr has flushed, so the parent can drain the
+  // bounded wrapper diagnostic before it begins launch rollback.
+  process.stderr.write(`Managed command could not be started: ${message}\n`, () => {
+    writeFileSync(request.launchPath, "FAILED", { encoding: "utf8", flag: "wx" });
+    process.exitCode = 1;
+  });
 }
-
 if (process.platform !== "win32") {
   process.stderr.write("The managed Windows process host can only run on Windows.\n");
   process.exitCode = 1;
@@ -85,7 +87,8 @@ if (process.platform !== "win32") {
         }
       });
       child.once("close", (exitCode) => {
-        process.exit(exitCode ?? 1);
+        // Let pending stderr callbacks finish before the host process exits.
+        process.exitCode = exitCode ?? 1;
       });
     }
   } catch (error) {

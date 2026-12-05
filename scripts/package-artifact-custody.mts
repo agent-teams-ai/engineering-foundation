@@ -56,22 +56,24 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
+function describeStats(value: BigIntStats | undefined) {
+  return value === undefined
+    ? null
+    : {
+        regular: value.isFile(),
+        directory: value.isDirectory(),
+        symbolicLink: value.isSymbolicLink(),
+        nlink: String(value.nlink),
+        dev: String(value.dev),
+        ino: String(value.ino),
+      };
+}
+
 async function physicalPathMismatchDiagnostic(
   path: string,
   nativePath: string,
   leaf: BigIntStats | undefined,
 ): Promise<string> {
-  const metadata = (value: BigIntStats | undefined) =>
-    value === undefined
-      ? null
-      : {
-          regular: value.isFile(),
-          directory: value.isDirectory(),
-          symbolicLink: value.isSymbolicLink(),
-          nlink: String(value.nlink),
-          dev: String(value.dev),
-          ino: String(value.ino),
-        };
   const [nonNative, nativeLeaf] = await Promise.allSettled([
     Promise.resolve().then(() => realpathSync(path)),
     lstat(nativePath, { bigint: true }),
@@ -84,8 +86,8 @@ async function physicalPathMismatchDiagnostic(
     nativePath,
     nonNativePath: nonNative.status === "fulfilled" ? nonNative.value : null,
     nonNativeStatus: nonNative.status,
-    retainedLogicalLeaf: metadata(leaf),
-    nativeLeaf: nativeLeaf.status === "fulfilled" ? metadata(nativeLeaf.value) : null,
+    retainedLogicalLeaf: describeStats(leaf),
+    nativeLeaf: nativeLeaf.status === "fulfilled" ? describeStats(nativeLeaf.value) : null,
     nativeLeafStatus: nativeLeaf.status,
   }).slice(0, 16_384);
 }

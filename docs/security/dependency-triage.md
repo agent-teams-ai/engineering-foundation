@@ -1,12 +1,46 @@
 # Development dependency advisory triage
 
-Initial review: 2026-10-20. The Nx HTTP client and Verdaccio query parser
-selections were updated on 2026-11-28. Scope: the repository's Bun and Node/pnpm
+Initial review: 2026-10-20. The ESLint host selection was reviewed on 2026-12-05;
+the Nx HTTP client and Verdaccio query parser selections were updated on
+2026-11-28. Scope: the repository's Bun and Node/pnpm
 development profiles, after the Nx 23.3.0 and Verdaccio 6.10.6 refresh. The
 retained formatter and response-cache assessments below retain their original
 review date. This record does not
 change Dependency Review policy, dismiss alerts, or declare arbitrary upstream
 uses safe. See the [repository security baseline](repository-security-baseline.md).
+
+## ESLint host security successor
+
+Stack Toolchain's exact optional ESLint peer moves from 10.3.0 to 10.16.0 through
+the shared native catalogs. The old ESLint host constrains `minimatch` to the
+affected 10.x line; its separate config-array path had resolved 11.0.9. Upstream
+[ESLint #21492](https://github.com/eslint/eslint/pull/21492) admits minimatch 11,
+and the selected host and config-array ranges both admit the patched 11.0.10.
+The affected older versions are covered by
+[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249),
+[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+
+The host's compatible `cross-spawn` range admits 7.1.2, covering the Windows
+command and argument handling advisories
+[GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f),
+[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) and
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+The normal Bun and pnpm locks select the fixes; no new override is introduced.
+Existing packed npm and pnpm consumers inspect both actual minimatch resolution
+paths and cross-spawn, qualify the public syntax API and preserve their real
+locks through frozen reinstall. The source-derived 10.3.0 rule provenance is
+historical attribution, not a requirement to install that old host.
+
+This is a breaking exact-peer update for Stack's 0.x line and therefore uses a
+minor Changeset with the [consumer migration](../../packages/stack-toolchain/README.md#compiler-free-eslint-syntax-rules).
+It does not establish that every repository development dependency is patched:
+Nx, test-exclude, glob and Verdaccio have separate older minimatch paths that
+need their own compatible parent updates. The Bun development graph also retains
+older cross-spawn selections under foreground-child and spawndamnit outside the
+qualified ESLint path. Existing advisory assessments and
+original update or consumer-test failures remain evidence; a lock refresh or a
+passing Linux test does not dismiss an advisory or prove Windows exposure absent.
 
 ## Patched parser selection
 

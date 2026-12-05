@@ -376,9 +376,13 @@ function createManagedNodeAdapter(
             ]),
           ]);
           captureDeadline.abort();
-          const failures = settlements.slice(0, 2).flatMap((settlement) =>
-            settlement.status === "rejected" ? [settlement.reason as unknown] : [],
-          );
+          const failures = settlements
+            .slice(0, 2)
+            .flatMap((settlement) =>
+              settlement.status === "rejected"
+                ? [settlement.reason as unknown]
+                : [],
+            );
           const initiatingError = new ProcessRuntimeError(
             "launch",
             "Windows command launch failed.",

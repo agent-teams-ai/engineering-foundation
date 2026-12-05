@@ -1360,6 +1360,12 @@
           "role": "platform",
           "layers": [
             {
+              "role": "domain",
+              "roots": [
+                "packages/engineering-foundation/src/process-execution/domain"
+              ]
+            },
+            {
               "role": "application",
               "roots": [
                 "packages/engineering-foundation/src/process-execution/application",
@@ -2081,12 +2087,6 @@
           "id": "validation-reporting",
           "role": "platform",
           "layers": [
-            {
-              "role": "domain",
-              "roots": [
-                "packages/engineering-foundation/src/features/validation-reporting/domain"
-              ]
-            },
             {
               "role": "application",
               "roots": [

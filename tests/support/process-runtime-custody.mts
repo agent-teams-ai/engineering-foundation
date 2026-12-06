@@ -104,6 +104,28 @@ export async function waitForFixtureMarker(
   }
 }
 
+export function retainedFixtureSource(
+  identityMarker: string,
+  childReadyMarker: string,
+  readyMarker?: string,
+  releaseMarker?: string,
+): string {
+  const descendant = `const fs=require("node:fs");process.on("SIGTERM",()=>{});fs.writeFileSync(${JSON.stringify(childReadyMarker)},"ready");setInterval(()=>{},1000);`;
+  const ready = readyMarker === undefined ? "" : `fs.writeFileSync(${JSON.stringify(readyMarker)},"ready");`;
+  const release =
+    releaseMarker === undefined
+      ? `setInterval(()=>{},1000);`
+      : `await waitFor(${JSON.stringify(releaseMarker)});process.exit(0);`;
+  return [
+    `const fs=require("node:fs");const cp=require("node:child_process");`,
+    `const child=cp.spawn(process.execPath,["-e",${JSON.stringify(descendant)}],{stdio:"ignore"});`,
+    `child.once("error",error=>{process.stderr.write(String(error));process.exitCode=91;});`,
+    `fs.writeFileSync(${JSON.stringify(identityMarker)},JSON.stringify({parent:process.pid,descendant:child.pid,host:process.ppid}));const deadline=Date.now()+${String(managedLifetimeMs)};`,
+    `const waitFor=async path=>{while(!fs.existsSync(path)){if(Date.now()>=deadline)throw new Error("marker readiness expired");await new Promise(resolve=>setTimeout(resolve,2));}};`,
+    `(async()=>{await waitFor(${JSON.stringify(childReadyMarker)});${ready}${release}})().catch(error=>{process.stderr.write(String(error));process.exitCode=93;});`,
+  ].join("");
+}
+
 export async function observeOwnedPid(pid: number): Promise<Observation> {
   let processState = "unobserved";
   if (process.platform === "linux") {

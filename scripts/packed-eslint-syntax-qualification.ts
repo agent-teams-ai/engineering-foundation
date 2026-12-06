@@ -90,10 +90,8 @@ async function installedFile(modules: string, candidate: string): Promise<string
   // Preserve installed file identity for a hardlinked package leaf.
   const filename = join(await realpath(dirname(candidate)), basename(candidate));
   assert.ok(filename.startsWith(modules + sep), "Candidate must resolve from this installation");
-  assert.ok(
-    (await lstat(filename)).isFile(),
-    "Installed metadata and entries must be regular files",
-  );
+  const metadata = await lstat(filename);
+  assert.ok(metadata.isFile(), "Installed metadata and entries must be regular files");
   return filename;
 }
 
@@ -102,9 +100,8 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
   const eslintManifest = await installedFile(modules, stack.resolve("eslint/package.json"));
   assert.equal(await installedVersion(eslintManifest, "eslint"), "10.16.0");
   const eslint = createRequire(eslintManifest);
-  const configArray = createRequire(
-    await installedFile(modules, eslint.resolve("@eslint/config-array")),
-  );
+  const configArrayPath = eslint.resolve("@eslint/config-array");
+  const configArray = createRequire(await installedFile(modules, configArrayPath));
   for (const issuer of [eslint, configArray]) {
     assert.equal(
       await installedVersion(
@@ -114,17 +111,11 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
       "11.0.10",
     );
   }
-  assert.equal(
-    await installedVersion(
-      await installedFile(modules, eslint.resolve("cross-spawn/package.json")),
-      "cross-spawn",
-    ),
-    "7.1.2",
-  );
-  const parserManifest = await installedFile(
-    modules,
-    stack.resolve("eslint-parser-oxc/package.json"),
-  );
+  const crossSpawnPath = eslint.resolve("cross-spawn/package.json");
+  const crossSpawnManifest = await installedFile(modules, crossSpawnPath);
+  assert.equal(await installedVersion(crossSpawnManifest, "cross-spawn"), "7.1.2");
+  const parserPath = stack.resolve("eslint-parser-oxc/package.json");
+  const parserManifest = await installedFile(modules, parserPath);
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
   const scopeManifest = await installedFile(
@@ -148,10 +139,8 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     [scope, "@typescript-eslint/types"],
     [scope, "@typescript-eslint/visitor-keys"],
   ] as const) {
-    assert.equal(
-      await installedVersion(await installedFile(modules, issuer.resolve(`${name}/package.json`)), name),
-      "8.73.0",
-    );
+    const manifest = await installedFile(modules, issuer.resolve(`${name}/package.json`));
+    assert.equal(await installedVersion(manifest, name), "8.73.0");
   }
 }
 

@@ -24,7 +24,10 @@ import { BunPackageScriptRunner } from "../packages/engineering-foundation/dist/
 import { repositorySourceRoot } from "./support/repository-source.ts";
 import { retainBunIndexOwnerObservation } from "./support/git-index-snapshot-bun-evidence.ts";
 import { nodeTestFailureDetail } from "../packages/engineering-foundation/dist/capabilities/quality-gate-runner/adapters/inbound/node-test-execution/failure-diagnostics.js";
-import { managedProcessCleanupFailure, windowsControlRetirementFailure } from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
+import {
+  managedProcessCleanupFailure,
+  windowsControlRetirementFailure,
+} from "../packages/engineering-foundation/dist/process-execution/windows-managed-process-diagnostics.js";
 import { foundationCommandFailure } from "../packages/engineering-foundation/dist/features/command-host/adapters/inbound/cli/command-error.js";
 
 // The CLI serializes no native cause; use the reporter's final level for selected fields only.
@@ -51,7 +54,8 @@ function workflowFailureDiagnostic(stdout) {
 function assertWorkflowSucceeded(result, profile) {
   const diagnostic = result.status === 0 ? undefined : workflowFailureDiagnostic(result.stdout);
   try {
-    assert.equal(result.status, 0, diagnostic ? `${diagnostic.code} (${profile})` : "workflow exit");
+    const message = diagnostic ? `${diagnostic.code} (${profile})` : "workflow exit";
+    assert.equal(result.status, 0, message);
   } catch (error) {
     if (error instanceof assert.AssertionError && diagnostic !== undefined) {
       error.cause = diagnostic;
@@ -60,7 +64,7 @@ function assertWorkflowSucceeded(result, profile) {
   }
 }
 
-test("workflow failure diagnostics survive the mandatory runner without replacing exit assertions", () => {
+test("workflow diagnostics survive mandatory execution without replacing exit assertions", () => {
   const reported = (stdout) => {
     let detail;
     assert.throws(
@@ -88,11 +92,7 @@ test("workflow failure diagnostics survive the mandatory runner without replacin
     windowsControlRetirementFailure(
       Object.assign(new Error("UNSELECTED_NATIVE_MESSAGE"), { code: "EPERM" }),
     ),
-    [
-      Buffer.from(
-        "Windows Job Object runner failed [phase=managed-run]: UNSELECTED_WRAPPER_DETAIL",
-      ),
-    ],
+    [Buffer.from("Windows Job Object runner failed [phase=managed-run]: UNSELECTED_WRAPPER_DETAIL")],
     true,
   );
   const { envelope, exitCode } = foundationCommandFailure(cleanupFailure);

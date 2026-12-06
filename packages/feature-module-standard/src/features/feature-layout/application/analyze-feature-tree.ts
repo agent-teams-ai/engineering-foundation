@@ -89,27 +89,33 @@ function buildNodes(input: FeatureModuleInput, problems: Diagnostic[]): FeatureN
 
 type Entry = Readonly<{ name: string; directory: boolean }>;
 
-// Direct children of a directory as the files and empty directories reveal them.
-function entriesOf(
-  dir: string,
+// Index direct entries once. Walking all source paths again for each nested
+// feature makes source layout validation quadratic in the size of a module.
+// Keep the original discovery order and the same directory-vs-file merge rule.
+function indexEntries(
   paths: readonly string[],
   emptyDirectories: readonly string[],
-): Entry[] {
-  const entries = new Map<string, boolean>();
-  for (const path of paths) {
-    if (!path.startsWith(`${dir}/`)) {
-      continue;
+): (directory: string) => Entry[] {
+  const indexed = new Map<string, Map<string, boolean>>();
+  function add(path: string, finalDirectory: boolean): void {
+    const parts = segments(path);
+    for (let index = 1; index < parts.length; index += 1) {
+      const parent = parts.slice(0, index).join("/");
+      const name = parts[index];
+      if (name === undefined) { continue; }
+      let entries = indexed.get(parent);
+      if (entries === undefined) {
+        entries = new Map<string, boolean>();
+        indexed.set(parent, entries);
+      }
+      const isDirectory = index < parts.length - 1 || finalDirectory;
+      entries.set(name, isDirectory || entries.get(name) === true);
     }
-    const rest = segments(path.slice(dir.length + 1));
-    entries.set(rest[0] ?? "", rest.length > 1 || entries.get(rest[0] ?? "") === true);
   }
-  for (const path of emptyDirectories) {
-    const rest = path.startsWith(`${dir}/`) ? segments(path.slice(dir.length + 1)) : [];
-    if (rest.length > 0) {
-      entries.set(rest[0] ?? "", true);
-    }
-  }
-  return [...entries].map(([name, directory]) => ({ name, directory }));
+  for (const path of paths) { add(path, false); }
+  for (const path of emptyDirectories) { add(path, true); }
+  return (directory) => [...(indexed.get(directory) ?? new Map<string, boolean>())]
+    .map(([name, isDirectory]) => ({ name, directory: isDirectory }));
 }
 
 function checkContainer(
@@ -287,20 +293,21 @@ function checkDirectories(
   problems: Diagnostic[],
 ): void {
   const emptyDirectories = (input.emptyDirectories ?? []).filter((path) => isPortablePath(path));
+  const entriesOf = indexEntries(files, emptyDirectories);
   for (const featuresRoot of input.featuresRoots ?? []) {
     checkContainer(
       featuresRoot,
       nodes,
-      entriesOf(featuresRoot, files, emptyDirectories),
+      entriesOf(featuresRoot),
       problems,
       { top: true },
     );
   }
   for (const node of nodes) {
-    const entries = entriesOf(node.root, files, emptyDirectories);
+    const entries = entriesOf(node.root);
     checkEntries(node, entries, input, nested, problems);
     const container = `${node.root}/${FEATURE_CONTAINER}`;
-    const containerEntries = entriesOf(container, files, emptyDirectories);
+    const containerEntries = entriesOf(container);
     if (
       nested &&
       (containerEntries.length > 0 || entries.some((entry) => entry.name === FEATURE_CONTAINER))

@@ -275,7 +275,8 @@ test("quality closure rejects a manifest path replacement after opening it", asy
             progress.removalCompleted = true;
             const retained = await lstat(retainedPath, { bigint: true });
             assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
-            const replacement = await open(manifestPath, "wx");
+            const replacementPath = `${manifestPath}.replacement`;
+            const replacement = await open(replacementPath, "wx");
             try {
               const replacementMetadata = await replacement.stat({ bigint: true });
               assert.ok(replacementMetadata.isFile());
@@ -287,6 +288,7 @@ test("quality closure rejects a manifest path replacement after opening it", asy
             } finally {
               await replacement.close();
             }
+            await rename(replacementPath, manifestPath);
             progress.replacementWriteCompleted = true;
             const replacementMetadata = await lstat(manifestPath, { bigint: true });
             assert.ok(replacementMetadata.isFile());

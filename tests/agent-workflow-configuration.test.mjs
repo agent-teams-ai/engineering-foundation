@@ -83,6 +83,7 @@ test("workflow diagnostics survive mandatory execution without replacing exit as
     );
     return detail.cause;
   };
+  const phase = "Windows Job Object runner failed [phase=managed-run]: UNSELECTED_WRAPPER_DETAIL";
   const cleanupFailure = managedProcessCleanupFailure(
     {
       command: "UNSELECTED_COMMAND".repeat(100),
@@ -92,7 +93,7 @@ test("workflow diagnostics survive mandatory execution without replacing exit as
     windowsControlRetirementFailure(
       Object.assign(new Error("UNSELECTED_NATIVE_MESSAGE"), { code: "EPERM" }),
     ),
-    [Buffer.from("Windows Job Object runner failed [phase=managed-run]: UNSELECTED_WRAPPER_DETAIL")],
+    [Buffer.from(phase)],
     true,
   );
   const { envelope, exitCode } = foundationCommandFailure(cleanupFailure);

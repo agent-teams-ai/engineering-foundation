@@ -9,6 +9,8 @@ import {
 } from "./markdown-runtime.js";
 import { isAlias, isMap, isNode, isPair, parseDocument, visit as visitYaml } from "yaml";
 
+import { htmlAnchorIds } from "./html-anchor-parser.js";
+
 import type {
   MarkdownAnchorObservation,
   MarkdownDocumentObservation,
@@ -49,6 +51,11 @@ interface AstDefinitionNode extends AstNode {
 interface AstHeadingNode extends AstNode {
   readonly depth: number;
   readonly type: "heading";
+}
+
+interface AstHtmlNode extends AstNode {
+  readonly type: "html";
+  readonly value: string;
 }
 
 interface AstReferenceNode extends AstNode {
@@ -117,6 +124,12 @@ function isDefinitionNode(value: unknown): value is AstDefinitionNode {
 function isHeadingNode(value: unknown): value is AstHeadingNode {
   return (
     isAstNode(value) && value.type === "heading" && typeof astProperty(value, "depth") === "number"
+  );
+}
+
+function isHtmlNode(value: unknown): value is AstHtmlNode {
+  return (
+    isAstNode(value) && value.type === "html" && typeof astProperty(value, "value") === "string"
   );
 }
 
@@ -277,11 +290,21 @@ function headingsFromMarkdown(markdown: ParsedMarkdown): readonly MarkdownHeadin
 }
 
 function githubAnchorObservation(
+  markdown: ParsedMarkdown,
   headings: readonly MarkdownHeadingObservation[],
 ): MarkdownAnchorObservation {
   const slugger = new GithubSlugger();
+  const html: string[] = [];
+  visitMarkdown(markdown.tree, (node) => {
+    if (isHtmlNode(node)) {
+      html.push(node.value);
+    }
+  });
+  // Keep HTML context across inline nodes: parsing each opening tag separately
+  // would turn anchor-shaped text inside script or textarea into real targets.
+  const explicitIds = html.length === 0 ? [] : htmlAnchorIds(html.join("\n"));
   return {
-    ids: headings.map((heading) => slugger.slug(heading.text)),
+    ids: [...new Set([...headings.map((heading) => slugger.slug(heading.text)), ...explicitIds])],
     profile: "github",
   };
 }
@@ -378,7 +401,7 @@ export function observeMarkdownDocument(
   const markdown = parseMarkdown(source);
   const headings = headingsFromMarkdown(markdown);
   return {
-    anchorObservations: [githubAnchorObservation(headings)],
+    anchorObservations: [githubAnchorObservation(markdown, headings)],
     frontmatter: frontmatterFromMarkdown(source, markdown),
     headings,
     references: referencesFromMarkdown(markdown),

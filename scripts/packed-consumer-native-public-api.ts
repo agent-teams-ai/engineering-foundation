@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { writeSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { captureFailure, runCommand } from "./pack-test-support.mjs";
+import { observePackagePath } from "./package-path-observation.ts";
 import type { PublicApiAuditReport } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api-audit-report.js";
 import type { PublicApiAuditRequest } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/contract/public-api-audit.js";
 import type { PublicApiSnapshot } from "../packages/engineering-foundation/dist/capabilities/public-api-compatibility/application/model/public-api.js";
@@ -42,6 +44,51 @@ async function validator<T>(root: string, name: string) {
   );
   return new Ajv2020({ strict: true, allErrors: true }).compile<T>(record(schema));
 }
+function failureOutput(value: unknown): { type: string; length?: number; prefix?: string } {
+  return typeof value === "string"
+    ? { type: "string", length: value.length, prefix: value.slice(0, 4096) }
+    : { type: typeof value };
+}
+
+function failureScalar(value: unknown): string | number | boolean | null | undefined {
+  if (typeof value === "string") {
+    return value.slice(0, 80);
+  }
+  return value === null ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+    ? value
+    : undefined;
+}
+
+function retainUnexpectedExitEvidence(
+  result: Record<string, unknown>,
+  expectedExitCode: number,
+): void {
+  try {
+    if (result["code"] === expectedExitCode) {
+      return;
+    }
+    writeSync(
+      2,
+      `${JSON.stringify({
+        schemaVersion: 1,
+        phase: "packed-native-public-api-unexpected-exit",
+        observation: "captured child result; before original assertions",
+        expectedExitCode,
+        code: failureScalar(result["code"]),
+        signal: failureScalar(result["signal"]),
+        timedOut: failureScalar(result["timedOut"]),
+        terminationConfirmed: failureScalar(result["terminationConfirmed"]),
+        stdout: failureOutput(result["stdout"]),
+        stderr: failureOutput(result["stderr"]),
+      })}\n`,
+    );
+  } catch {
+    // Evidence must never replace the original assertion or child failure.
+  }
+}
+
 async function failedJson(
   root: string,
   cli: string,
@@ -52,6 +99,7 @@ async function failedJson(
     runCommand(process.execPath, [cli, ...args], root),
   );
   const result = record(failure);
+  retainUnexpectedExitEvidence(result, exitCode);
   assert.equal(result["code"], exitCode);
   assert.equal(result["signal"], null);
   assert.equal(result["timedOut"], false);
@@ -60,6 +108,67 @@ async function failedJson(
   const stdout = result["stdout"];
   assert.ok(typeof stdout === "string");
   return JSON.parse(stdout) as unknown;
+}
+async function postFailureSchemaObservation(cli: string): Promise<string> {
+  const fixturePackageRoot = dirname(dirname(cli));
+  const observation: Record<string, unknown> = {
+    observation: "post-failure; not an atomic rejected-path snapshot",
+    cli,
+    fixturePackageRoot,
+  };
+  try {
+    observation["fixturePhysicalRoot"] = await realpath(fixturePackageRoot);
+    const readerModule = createRequire(cli).resolve(
+      "./features/configuration-input/adapters/outbound/filesystem/installed-packaged-schema-reader.js",
+    );
+    const readerPackageRoot = resolve(dirname(readerModule), "../../../../../..");
+    observation["readerModule"] = readerModule;
+    observation["readerPackageRoot"] = readerPackageRoot;
+    const readerPhysicalRoot = await realpath(readerPackageRoot);
+    observation["readerPhysicalRoot"] = readerPhysicalRoot;
+    observation["schemas"] = await Promise.all(
+      ["package-public-api-audit-request/v1", "package-public-api-audit-report/v1"].map(
+        async (schemaId) => {
+          const requestedPath = resolve(readerPackageRoot, `schemas/${schemaId}.schema.json`);
+          const candidate = resolve(readerPhysicalRoot, relative(readerPackageRoot, requestedPath));
+          try {
+            const physicalPath = await realpath(candidate);
+            const relativePath = relative(readerPhysicalRoot, physicalPath);
+            return {
+              schemaId,
+              requestedPath,
+              candidate,
+              physicalPath,
+              relativePath,
+              contained:
+                relativePath !== ".." &&
+                !relativePath.startsWith(`..${sep}`) &&
+                !isAbsolute(relativePath),
+              portable: await observePackagePath(candidate),
+            };
+          } catch (error) {
+            return { schemaId, requestedPath, candidate, error: String(error) };
+          }
+        },
+      ),
+    );
+  } catch (error) {
+    observation["error"] = String(error);
+  }
+  // Compare complete paths above; bound strings only in this diagnostic projection.
+  return JSON.stringify(observation, (_key, value: unknown) =>
+    typeof value === "string" && value.length > 512 ? value.slice(0, 511) + "…" : value,
+  );
+}
+async function assertNoAuditErrors(
+  errors: PublicApiAuditReport["errors"],
+  cli: string,
+): Promise<void> {
+  assert.deepEqual(
+    errors,
+    [],
+    errors.length === 0 ? undefined : await postFailureSchemaObservation(cli),
+  );
 }
 async function nativeStandardLibraryPaths(root: string): Promise<ReadonlySet<string>> {
   const consumer = createRequire(join(root, "package.json"));
@@ -242,6 +351,7 @@ export async function preparePackedNativePublicApiBaseline(
     );
     const validate = await validator<PublicApiAuditReport>(root, "package-public-api-audit-report");
     assert.ok(validate(parsed), JSON.stringify(validate.errors));
+    await assertNoAuditErrors(parsed.errors, cli);
     assert.equal(parsed.foundationVersion, fixture.packedManifest.version);
     assert.equal(parsed.releaseEligible, false);
     assert.equal(parsed.evidenceComplete, false);
@@ -253,7 +363,6 @@ export async function preparePackedNativePublicApiBaseline(
       archiveInventoryCompletenessVerified: false,
       buildExecutionVerified: false,
     });
-    assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.observations.length, 4);
     assert.deepEqual(
       parsed.comparisons.map((comparison) => [

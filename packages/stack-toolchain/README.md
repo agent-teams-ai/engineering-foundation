@@ -27,7 +27,7 @@ separate packages rather than mandatory dependencies of every installation.
 ### Compiler-free ESLint syntax rules
 
 The typed ESM subpath `stack-toolchain/eslint-syntax` exports `parser`, `plugin`
-and `configs.recommended` for an explicit ESLint **10.3.0** host. It retains the
+and `configs.recommended` for an explicit ESLint **10.16.0** host. It retains the
 twenty syntax-only rules from typescript-eslint **8.59.1** under their existing
 `@typescript-eslint` rule names. Parsing uses the public native
 `eslint-parser-oxc` **0.1.1** API and the actual **8.73.0** scope-manager
@@ -68,6 +68,19 @@ a real lockfile, use frozen installs, and requalify dependency updates. The npm
 and pnpm packed-consumer gates inspect that graph and preserve their generated
 locks through frozen reinstalls; no dependency override is embedded in the
 published package.
+
+The ESLint host successor changes the exact optional peer from **10.3.0** to
+**10.16.0**. Upgrade an explicitly installed ESLint development dependency with
+Stack Toolchain and refresh the compatible `minimatch` and `cross-spawn`
+selections with the consumer's native package manager. A host update alone can
+retain affected versions in an existing lockfile. Verify both installed
+minimatch paths and cross-spawn, then retain the new lock for frozen installs.
+The qualified ESLint and config-array paths both resolve
+`minimatch` **11.0.10**, and ESLint resolves `cross-spawn` **7.1.2**. This removes
+the affected older selections from this syntax-tool graph without embedding a
+dependency override. Consumers with an explicit 10.3.0 host must update it; the
+new exact peer does not accept that host. The retained rule implementation and
+its ESLint 10.3.0 provenance remain unchanged by this host update.
 
 This is syntax linting: no compiler `Program`, semantic type information or
 typed ESLint rule support is exposed. Native parsing reports malformed source as

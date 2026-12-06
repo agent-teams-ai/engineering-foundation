@@ -56,6 +56,7 @@ policies:
   reservedScopes:
     - "@agent-teams/"
   developmentOnlyPackages:
+    - "@types/node"
     - eslint
     - oxlint
     - oxlint-tsgolint

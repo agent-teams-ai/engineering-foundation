@@ -1,7 +1,8 @@
-import type { BigIntStats } from "node:fs";
+import { realpath as callbackRealpath, type BigIntStats } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, realpath } from "node:fs/promises";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { observePackagePath } from "./package-path-observation.ts";
 
 import {
   inspectCompressedTarArchive,
@@ -56,6 +57,35 @@ function sameIdentity(first: BigIntStats, second: BigIntStats) {
   return first.dev === second.dev && first.ino === second.ino;
 }
 
+async function physicalPathObservation(
+  requested: string,
+  expected: string,
+  physical: string,
+  leaf: BigIntStats | undefined,
+): Promise<string> {
+  try {
+    return JSON.stringify({
+      requested: requested.slice(0, 512),
+      expected: expected.slice(0, 512),
+      physical: physical.slice(0, 512),
+      leaf:
+        leaf === undefined
+          ? null
+          : {
+              kind: leaf.isFile() ? "file" : leaf.isDirectory() ? "directory" : "other",
+              dev: leaf.dev.toString(),
+              ino: leaf.ino.toString(),
+              mode: leaf.mode.toString(),
+              nlink: leaf.nlink.toString(),
+              size: leaf.size.toString(),
+            },
+      portable: await observePackagePath(expected, leaf),
+    });
+  } catch {
+    return '{"observationError":"formatting-unavailable"}';
+  }
+}
+
 export async function assertPhysicalPath(path: string, directory = false): Promise<BigIntStats> {
   let current = resolve(path);
   let leaf: BigIntStats | undefined;
@@ -78,17 +108,27 @@ export async function assertPhysicalPath(path: string, directory = false): Promi
     }
     current = parent;
   }
-  // Native Windows realpath may select another name for a hardlinked leaf.
-  // Require physical directory ancestry while retaining the installed leaf.
   const directoryPath = directory ? path : dirname(path);
-  if ((await realpath(directoryPath)) !== resolve(directoryPath)) {
-    fail(`path is not physical: ${path}`);
+  const physicalDirectory = await new Promise<string>((_resolve, reject) => {
+    callbackRealpath(directoryPath, (error, canonicalPath) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      _resolve(canonicalPath);
+    });
+  });
+  const physicalPath = directory ? physicalDirectory : join(physicalDirectory, basename(path));
+  const expectedPath = resolve(path);
+  if (physicalPath !== expectedPath) {
+    const observation = await physicalPathObservation(path, expectedPath, physicalPath, leaf);
+    fail(`path is not physical: ${path}; observation=${observation}`);
   }
   if (leaf === undefined) {
     fail("physical path has no leaf");
   }
   if (!directory) {
-    const currentLeaf = await lstat(resolve(path), { bigint: true });
+    const currentLeaf = await lstat(expectedPath, { bigint: true });
     if (currentLeaf.isSymbolicLink() || !currentLeaf.isFile() || !sameIdentity(leaf, currentLeaf)) {
       fail(`physical file changed during verification: ${path}`);
     }

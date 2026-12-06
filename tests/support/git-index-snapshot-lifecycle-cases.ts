@@ -87,14 +87,14 @@ function registerReadLifetimeCases(): void {
       assert.equal(settled, false, "the pending admitted read still owns the snapshot");
       assert.deepEqual(await fs.readFile(join(owned, "index")), fixture.bytes);
       assert.ok(retained !== undefined);
-      await assert.rejects(retained("git", [], { cwd: fixture.root }), /already closing/u);
+      await assert.rejects(retained("git", [], { cwd: fixture.root }), /snapshot is closed to new reads/u);
       assert.equal(count, 2, "closed admission must not call the executor");
       release.resolve();
       await rejected;
       assert.ok(delayed !== undefined);
       assert.equal((await delayed).stdout, "tracked.txt\0");
       await assert.rejects(fs.lstat(owned), { code: "ENOENT" });
-      await assert.rejects(retained("git", [], { cwd: fixture.root }), /already closing/u);
+      await assert.rejects(retained("git", [], { cwd: fixture.root }), /snapshot is closed to new reads/u);
       assert.equal(count, 2);
       assert.deepEqual(await fs.readFile(fixture.index), fixture.bytes);
       assert.equal(
@@ -222,8 +222,7 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
   let observedNativeFailure: unknown;
   let operationCalled = false;
   try {
-    // This isolated child selects the real Windows branch on every host. Native
-    // Windows qualification still runs the same cases with its own filesystem.
+    // Exercise the Windows platform profile on every host and retain a native POSIX control.
     if (scenario !== "posix") {
       Object.defineProperty(process, "platform", { value: "win32" });
     }
@@ -281,11 +280,9 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
         throw error;
       }
     };
-    fs.rm = async (path, options) => {
+    fs.rm = async () => {
       recursiveRemovals += 1;
-      assert.equal(scenario, "posix", "Windows snapshot cleanup must not traverse the root");
-      assert.deepEqual(options, { recursive: true });
-      await original.rm(path, options);
+      throw new Error("Snapshot cleanup must not recursively traverse the root on any host");
     };
     syncBuiltinESMExports();
     if ("bun" in process.versions) {
@@ -352,7 +349,7 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
       failure = error;
     }
     assert.notEqual(owned, "", "the selected cleanup transport must be activated");
-    if (["complete", "partial", "absent-index", "posix"].includes(scenario)) {
+    if (["complete", "partial", "absent-index", "missing-root"].includes(scenario)) {
       assert.equal(failure, undefined);
       assert.equal(value, "original operation value");
       await assert.rejects(original.lstat(owned), { code: "ENOENT" });
@@ -364,7 +361,7 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
       assert.notEqual(failure, undefined);
       if (scenario === "root-file" || scenario === "root-link") {
         assert.ok(failure instanceof Error);
-        assert.match(failure.message, /not a physical directory/u);
+        assert.match(failure.message, /physical directory/u);
       } else {
         assert.equal(
           failure,
@@ -387,7 +384,7 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
           "retained foreign index",
         );
       }
-      if (scenario === "directory-leaf" || scenario === "unknown-directory") {
+      if (scenario === "directory-leaf" || scenario === "unknown-directory" || scenario === "posix") {
         const name = scenario === "directory-leaf" ? "index" : "unknown";
         assert.equal(await fs.readFile(join(owned, name, "canary"), "utf8"), "retained child");
       }
@@ -407,23 +404,17 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
     const firstLeafFailure = ["directory-leaf", "unlink-error", "nonerror-enoent"].includes(
       scenario,
     );
-    if (scenario === "posix") {
-      assert.equal(recursiveRemovals, 1);
-      assert.equal(directoryRemovals, 0);
-      assert.deepEqual(unlinks, []);
-    } else {
-      assert.equal(recursiveRemovals, 0);
-      const names = noLeafAttempt
-        ? []
-        : firstLeafFailure
-          ? ["index"]
-          : ["index", "index.lock", "index~pid.lock"];
-      assert.deepEqual(
-        unlinks,
-        names.map((name) => join(owned, name)),
-      );
-      assert.equal(directoryRemovals, noLeafAttempt || firstLeafFailure ? 0 : 1);
-    }
+    assert.equal(recursiveRemovals, 0);
+    const names = noLeafAttempt
+      ? []
+      : firstLeafFailure
+        ? ["index"]
+        : ["index", "index.lock", "index~pid.lock"];
+    assert.deepEqual(
+      unlinks,
+      names.map((name) => join(owned, name)),
+    );
+    assert.equal(directoryRemovals, noLeafAttempt || firstLeafFailure ? 0 : 1);
     if (scenario !== "absent-index") {
       assert.equal(await fs.readFile(sourceIndex, "utf8"), "original index");
     }

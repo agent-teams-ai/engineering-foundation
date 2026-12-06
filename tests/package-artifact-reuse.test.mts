@@ -8,6 +8,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   readdir,
   realpath,
@@ -195,25 +196,39 @@ test("installed payload verification accepts hardlinks and rejects changed bytes
   await mkdir(installation);
   await runCommand("tar", ["-xzf", target.archivePath, "-C", installation], fixture.parent);
   const packageRoot = join(installation, "package");
-  const installedLicense = join(packageRoot, "LICENSE");
-  const storeLicense = join(fixture.parent, "store-LICENSE");
-  await rename(installedLicense, storeLicense);
-  await link(storeLicense, installedLicense);
-  const installedMetadata = await lstat(installedLicense, { bigint: true });
-  const storeMetadata = await lstat(storeLicense, { bigint: true });
-  assert.ok(installedMetadata.isFile());
-  assert.equal(installedMetadata.isSymbolicLink(), false);
-  assert.equal(installedMetadata.dev, storeMetadata.dev);
-  assert.equal(installedMetadata.ino, storeMetadata.ino);
-  assert.ok(installedMetadata.nlink > 1n);
+  const license = join(packageRoot, "LICENSE");
+  const licenseAlias = join(fixture.parent, "installed-license-alias");
+  await rename(license, licenseAlias);
+  await link(licenseAlias, license);
+  const before = await lstat(license, { bigint: true });
+  const alias = await lstat(licenseAlias, { bigint: true });
+  assert.equal(before.isFile(), true);
+  assert.equal(before.isSymbolicLink(), false);
+  assert.ok(before.nlink > 1n);
+  assert.deepEqual([alias.dev, alias.ino, alias.nlink], [before.dev, before.ino, before.nlink]);
+  const handle = await open(license, "r");
+  try {
+    const opened = await handle.stat({ bigint: true });
+    assert.deepEqual(
+      [opened.dev, opened.ino, opened.nlink],
+      [before.dev, before.ino, before.nlink],
+    );
+  } finally {
+    await handle.close();
+  }
   await verifyInstalledTargetPayload(packageRoot, target);
-  const originalLicense = await readFile(installedLicense);
-  await writeFile(storeLicense, "changed fixture license\n");
+  const after = await lstat(license, { bigint: true });
+  assert.deepEqual(
+    [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
+    [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
+  );
+  const originalLicense = await readFile(license);
+  await writeFile(licenseAlias, "changed fixture license\n");
   await assert.rejects(
     verifyInstalledTargetPayload(packageRoot, target),
     /differs from original qualified bytes/u,
   );
-  await writeFile(storeLicense, originalLicense);
+  await writeFile(licenseAlias, originalLicense);
   await verifyInstalledTargetPayload(packageRoot, target);
   await writeFile(join(packageRoot, "dist", "index.js"), "export const forged = true;\n");
   await assert.rejects(

@@ -1,6 +1,7 @@
 {
   "extends": "../tsconfig.ci-tooling.json",
   "include": [
+    "docs-reference-snapshots*.ts",
     "**/*.mts",
     "mandatory-node-cli-isolation.ts",
     "public-api-native-migration-version.ts",
@@ -54,6 +55,9 @@
     "release-candidate-*.ts",
     "packed-release-checks.ts",
     "packed-sdk-generation.ts",
+    "packed-sdk-library.ts",
+    "sdk-documented-example.ts",
+    "sdk-service-e2e.ts",
     "pack-quality-assets.ts",
     "packed-stack-toolchain-qualification.ts",
     "packed-eslint-syntax-qualification.ts",

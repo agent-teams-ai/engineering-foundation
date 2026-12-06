@@ -58,7 +58,7 @@ export const COHORT_V3_RUNTIME = Object.freeze({
   pnpm: ">=11.17.0 <12",
   qualificationRuntime: Object.freeze({
     nodeVersion: "26.12.1",
-    pnpmVersion: "11.24.0",
+    pnpmVersion: "11.28.10",
     platform: "linux",
     architecture: "x64",
   }),

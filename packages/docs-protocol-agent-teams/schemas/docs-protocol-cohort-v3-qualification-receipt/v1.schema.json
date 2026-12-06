@@ -65,7 +65,7 @@
       "required": ["id", "version", "sourceDigest"],
       "properties": {
         "id": { "const": "agent-teams.docs-protocol-current-policy" },
-        "version": { "const": "3.2.0" },
+        "version": { "const": "3.3.0" },
         "sourceDigest": { "$ref": "#/$defs/digest" }
       }
     },
@@ -83,7 +83,7 @@
           "required": ["nodeVersion", "pnpmVersion", "platform", "architecture"],
           "properties": {
             "nodeVersion": { "const": "26.12.1" },
-            "pnpmVersion": { "const": "11.24.0" },
+            "pnpmVersion": { "const": "11.28.10" },
             "platform": { "const": "linux" },
             "architecture": { "const": "x64" }
           }

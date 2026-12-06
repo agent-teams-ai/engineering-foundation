@@ -8,9 +8,13 @@ import test from "node:test";
 
 const root = new URL("../../../", import.meta.url);
 const policyPath = "architecture/foundation/docs-protocol-current-policy-v3.json";
-const schemaPath = "architecture/contracts/docs-protocol-current-policy/v3.2.schema.json";
+const schemaPath = "architecture/contracts/docs-protocol-current-policy/v3.3.schema.json";
 const assetPath = "packages/docs-protocol-agent-teams/assets/runtime-policy.v1.json";
 const historicalDigests = new Map([
+  [
+    "architecture/contracts/docs-protocol-current-policy/v3.2.schema.json",
+    "sha256:1541fce9ca63c71889d2a513d996e38ccd5a23f3cf624b34e9548c8629087814",
+  ],
   [
     "architecture/contracts/docs-protocol-current-policy/v3.1.schema.json",
     "sha256:eb9c29a214accd1f7b07b3fb04bac26613ace2a751593ad35411fe968f17f1b0",
@@ -40,7 +44,7 @@ const digest = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("h
 
 test("Windows-style CRLF checkout preserves current policy and exact historical bytes", async () => {
   assert.equal(policyPath, "architecture/foundation/docs-protocol-current-policy-v3.json");
-  assert.equal(schemaPath, "architecture/contracts/docs-protocol-current-policy/v3.2.schema.json");
+  assert.equal(schemaPath, "architecture/contracts/docs-protocol-current-policy/v3.3.schema.json");
   const directory = await mkdtemp(join(tmpdir(), "foundation-policy-checkout-"));
   const git = (...args) => execFileSync("git", args, { cwd: directory, stdio: "pipe" });
   try {

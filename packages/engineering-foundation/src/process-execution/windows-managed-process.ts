@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { lstatSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import fileSystemPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
@@ -14,6 +14,8 @@ import {
   waitForWindowsCommandLaunch,
 } from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
+import { windowsControlRetirementFailure } from "./windows-managed-process-diagnostics.js";
+import { removeWindowsControlRoot } from "./windows-control-retirement.js";
 
 export {
   describeManagedProcessCleanupFailure,
@@ -42,23 +44,6 @@ const CONTROL_CONFIRMATION_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_TIMEOUT_MS = 5_000;
 const WRAPPER_EXIT_CONFIRMATION_GRACE_MS = 1_000;
 const CONTROL_POLL_INTERVAL_MS = 10;
-const CONTROL_ROOT_REMOVE_RETRIES = 3;
-const CONTROL_ROOT_REMOVE_RETRY_DELAY_MS = 50;
-const CONTROL_ROOT_MEMBERS = [
-  "request.json",
-  "launched",
-  "cancel",
-  "contained.tmp",
-  "contained",
-] as const;
-const controlRootRetryWait = new Int32Array(new SharedArrayBuffer(4));
-const TRANSIENT_CONTROL_ROOT_REMOVE_CODES = new Set([
-  "EBUSY",
-  "EMFILE",
-  "ENFILE",
-  "ENOTEMPTY",
-  "EPERM",
-]);
 
 // The packaged native helper owns the JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
 // contract. Its TerminateRemainingProcessesAndWait(job) path confirms that
@@ -85,81 +70,13 @@ function createControl(): WindowsProcessControl {
   };
 }
 
-function canRetryControlRootRemoval(error: unknown, retry: number): boolean {
-  return (
-    retry < CONTROL_ROOT_REMOVE_RETRIES &&
-    error instanceof Error &&
-    "code" in error &&
-    typeof error.code === "string" &&
-    TRANSIENT_CONTROL_ROOT_REMOVE_CODES.has(error.code)
-  );
-}
-
-function isMissingControlPath(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
-/** The flat protocol inventory retains native errors and rejects unexpected contents. */
-function removeControlRoot(root: string): void {
-  try {
-    const metadata = lstatSync(root);
-    if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
-      throw new Error("Windows native control root is not a physical directory.");
-    }
-  } catch (error) {
-    if (isMissingControlPath(error)) {
-      return;
-    }
-    throw error;
-  }
-  for (const member of CONTROL_ROOT_MEMBERS) {
-    const path = join(root, member);
-    try {
-      const metadata = lstatSync(path);
-      if (metadata.isFile() || metadata.isSymbolicLink()) {
-        unlinkSync(path);
-      } else if (metadata.isDirectory()) {
-        rmdirSync(path);
-      } else {
-        throw new Error("Windows native control member has an unsupported file type.");
-      }
-    } catch (error) {
-      if (!isMissingControlPath(error)) {
-        throw error;
-      }
-    }
-  }
-  try {
-    rmdirSync(root);
-  } catch (error) {
-    if (!isMissingControlPath(error)) {
-      throw error;
-    }
-  }
-  try {
-    lstatSync(root);
-  } catch (error) {
-    if (isMissingControlPath(error)) {
-      return;
-    }
-    throw error;
-  }
-  throw new Error("Windows native control directory remains after removal.");
-}
-
 function removeControlRootBestEffort(root: string): boolean {
-  for (let retry = 0; retry <= CONTROL_ROOT_REMOVE_RETRIES; retry += 1) {
-    try {
-      removeControlRoot(root);
-      return true;
-    } catch (error) {
-      if (!canRetryControlRootRemoval(error, retry)) {
-        return false;
-      }
-      Atomics.wait(controlRootRetryWait, 0, 0, CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);
-    }
+  try {
+    removeWindowsControlRoot(root);
+    return true;
+  } catch {
+    return false;
   }
-  return false;
 }
 
 function disposeControl(child: ChildProcess, control: WindowsProcessControl): void {
@@ -168,21 +85,13 @@ function disposeControl(child: ChildProcess, control: WindowsProcessControl): vo
   }
 }
 
-/** Awaited cleanup must reject retained control artifacts, not report containment alone. */
-async function retireControl(child: ChildProcess, control: WindowsProcessControl): Promise<void> {
-  for (let retry = 0; ; retry += 1) {
-    try {
-      removeControlRoot(control.root);
-    } catch (error) {
-      if (!canRetryControlRootRemoval(error, retry)) {
-        throw new Error("Windows native control directory could not be retired.", { cause: error });
-      }
-      await delay(CONTROL_ROOT_REMOVE_RETRY_DELAY_MS);
-      continue;
-    }
-    windowsProcessControls.delete(child);
-    return;
+function retireControl(child: ChildProcess, control: WindowsProcessControl): void {
+  try {
+    removeWindowsControlRoot(control.root);
+  } catch (error) {
+    throw windowsControlRetirementFailure(error);
   }
+  windowsProcessControls.delete(child);
 }
 
 function disposeControlAfterWrapperExit(child: ChildProcess, control: WindowsProcessControl): void {
@@ -394,14 +303,14 @@ async function forceAndWaitForWrapperExit(
       }
     } else {
       try {
-        await retireControl(child, control);
+        retireControl(child, control);
       } catch (error) {
         cleanupErrors.push(error);
       }
     }
   } else {
     try {
-      await retireControl(child, control);
+      retireControl(child, control);
     } catch (error) {
       cleanupErrors.push(error);
     }
@@ -493,7 +402,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (await wrapperExitedWithin(child, WRAPPER_EXIT_TIMEOUT_MS)) {
-        await retireControl(child, control);
+        retireControl(child, control);
         return;
       }
       await forceAndWaitForWrapperExit(child, control);
@@ -515,7 +424,7 @@ export async function waitForWindowsManagedProcessContainment(
         );
       }
       if (confirmation === "CONTAINED") {
-        await retireControl(child, control);
+        retireControl(child, control);
         return;
       }
       if (confirmation !== undefined) {
@@ -530,7 +439,7 @@ export async function waitForWindowsManagedProcessContainment(
         child,
         control,
         new Error("Windows Job Object wrapper exited before it confirmed process containment."),
-        "Windows containment confirmation and control retirement both failed.",
+        "Windows containment confirmation and wrapper cleanup both failed.",
       );
     }
     const remainingMs = deadline - performance.now();

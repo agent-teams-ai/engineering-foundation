@@ -71,7 +71,7 @@ test("Gen3 valid observation and lock closure emits the exact namespace receipt"
   assert.equal(validate(receipt), true, JSON.stringify(validate.errors));
 });
 
-test("public qualification refuses the actual repository builder as the current managed target", async (t) => {
+test("public qualification refuses the retained pnpm11.20 custody manager as the current managed target", async (t) => {
   const [schemaInput, assetInput] = await Promise.all([
     readFile(new URL("../schemas/managed-runtime-policy/v1.schema.json", import.meta.url), "utf8"),
     readFile(new URL("../assets/runtime-policy.v1.json", import.meta.url), "utf8"),
@@ -80,7 +80,12 @@ test("public qualification refuses the actual repository builder as the current 
   assert.match(parsedPolicy.sourceDigest, /^sha256:[0-9a-f]{64}$/u);
   const actualPolicy = parsedPolicy as PackedRuntimePolicyFixture;
   const publicRequest = createRequestFixture(actualPolicy);
-  const fixture = await createManagedPnpmFixture(t, "qualification-builder", "bun@1.4.3", false);
+  const fixture = await createManagedPnpmFixture(
+    t,
+    "qualification-retained-manager",
+    "bun@1.4.3",
+    false,
+  );
   observeAtManagedPnpmFixture(fixture, () => {
     const observed = createNodeDocsProtocolQualificationRuntimeObserver()();
     if (observed.pnpmVersion !== undefined) {
@@ -95,7 +100,7 @@ test("public qualification refuses the actual repository builder as the current 
   });
 });
 
-test("public qualification observes the separately provisioned real pnpm11.24 target", async (t) => {
+test("public qualification observes the separately provisioned real pnpm11.28.10 target", async (t) => {
   const [schemaInput, assetInput] = await Promise.all([
     readFile(new URL("../schemas/managed-runtime-policy/v1.schema.json", import.meta.url), "utf8"),
     readFile(new URL("../assets/runtime-policy.v1.json", import.meta.url), "utf8"),
@@ -430,7 +435,7 @@ test("real process observer refuses caller-spoofed runtime and declared profile 
     );
     assert.throws(() => wrongObserver(request), /observed Node runtime mismatch/u);
   }
-  for (const pnpmVersion of ["11.18.0", "11.20.0"]) {
+  for (const pnpmVersion of ["11.18.0", "11.20.0", "11.24.0", "11.29.0"]) {
     const wrongObserver = createDocsProtocolQualificationV3(
       observeLockfile,
       () => ({ ...exactRuntime, pnpmVersion }),

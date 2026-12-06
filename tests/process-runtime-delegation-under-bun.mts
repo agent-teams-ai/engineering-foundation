@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmdirSync, rmSync, unlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeSync } from "node:fs";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -19,6 +19,7 @@ import { readProcessFailureFacts } from "../packages/engineering-foundation/dist
 import {
   observeOwnedPid,
   proveDarwinRetainedGroup,
+  removeWindowsFixtureRoot,
   waitForFixtureMarker,
   type Observation,
 } from "./support/process-runtime-custody.mts";
@@ -102,10 +103,6 @@ type FailedReadinessEvidence = {
 type Settlement =
   | { settled: true; value?: ManagedProcessResult; error?: unknown }
   | { settled: false };
-type WindowsCleanupMode = "normal" | "cancel" | "failure";
-type WindowsFixtureCustody = { wrapper: number; control: string; requestPath: string };
-type FixtureFailure = { error: unknown };
-type WindowsProofFailure = FixtureFailure & { phase: string };
 
 function managedRequest(source: string, signal?: AbortSignal) {
   return {
@@ -212,7 +209,9 @@ async function proveDescendantCleanup(mode: "normal" | "cancel"): Promise<Eviden
     ),
     runtimeContext,
   );
-  void run.catch(() => {});
+  void run.catch(() => {
+    return;
+  });
   let identity: Identity | undefined;
   let outcome: Outcome | undefined;
   try {
@@ -300,7 +299,9 @@ async function proveFailedReadinessCleanup(): Promise<FailedReadinessEvidence> {
     managedRequest(retainedFixtureSource(markers.identity, markers.childReady), controller.signal),
     runtimeContext,
   );
-  void run.catch(() => {});
+  void run.catch(() => {
+    return;
+  });
   let identity: Identity | undefined;
   let markerFailure = "";
   let outcome: FailedReadinessEvidence["outcome"] | undefined;
@@ -413,7 +414,9 @@ async function proveFailedReadinessCleanup(): Promise<FailedReadinessEvidence> {
   }
 }
 
-async function readOwnedWindowsWrapper(identity: Identity): Promise<WindowsFixtureCustody> {
+async function readOwnedWindowsWrapper(
+  identity: Identity,
+): Promise<{ wrapper: number; control: string }> {
   assert.ok(
     typeof identity.host === "number" && Number.isSafeInteger(identity.host) && identity.host > 0,
   );
@@ -422,7 +425,7 @@ async function readOwnedWindowsWrapper(identity: Identity): Promise<WindowsFixtu
   )?.[1];
   assert.ok(systemRoot !== undefined && systemRoot !== "" && isAbsolute(systemRoot));
   // Query only our recorded host. CommandLine is used solely to recover its
-  // private request path. Never log CommandLine or the requested command.
+  // private request path; neither it nor the requested command is logged.
   const query = spawnSync(
     join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
     [
@@ -473,122 +476,36 @@ async function readOwnedWindowsWrapper(identity: Identity): Promise<WindowsFixtu
   assert.equal(request.cwd, fixtureRoot);
   assert.equal(request.launchPath, join(control, "launched"));
   assert.equal(await readFile(request.launchPath, "utf8"), "STARTED");
-  return { wrapper: parsed.wrapper, control, requestPath: parsed.request };
+  return { wrapper: parsed.wrapper, control };
 }
 
-async function observeWindowsControlEntry(path: string) {
-  try {
-    const entry = await lstat(path);
-    return {
-      path,
-      state: "present",
-      mode: entry.mode,
-      isFile: entry.isFile(),
-      isDirectory: entry.isDirectory(),
-      isSymbolicLink: entry.isSymbolicLink(),
-    };
-  } catch (error) {
-    const code =
-      error instanceof Error &&
-      "code" in error &&
-      typeof error.code === "string" &&
-      /^[A-Z0-9_]{1,40}$/u.test(error.code)
-        ? error.code
-        : "UNKNOWN";
-    return { path, state: "unobserved", code };
-  }
-}
-
-async function reportWindowsFixtureFailure(
-  mode: WindowsCleanupMode,
-  proofPhase: string,
-  custody: WindowsFixtureCustody | undefined,
-  primaryFailure: FixtureFailure | undefined,
-  retirementFailure?: FixtureFailure,
-): Promise<void> {
-  try {
-    const controlEntries =
-      custody === undefined
-        ? []
-        : await Promise.all(
-            [
-              custody.control,
-              custody.requestPath,
-              join(custody.control, "launched"),
-              join(custody.control, "cancel"),
-              join(custody.control, "contained"),
-            ].map(observeWindowsControlEntry),
-          );
-    process.stderr.write(
-      `${JSON.stringify({
-        phase: "Windows-fixture-failure",
-        mode,
-        proofPhase,
-        controlEntries,
-        primaryFailurePresent: primaryFailure !== undefined,
-        primaryFacts: readProcessFailureFacts(primaryFailure?.error) ?? null,
-        retirementFailurePresent: retirementFailure !== undefined,
-        retirementFacts: readProcessFailureFacts(retirementFailure?.error) ?? null,
-      })}\n`,
-    );
-  } catch {
-    // Diagnostic observation or output must never replace the retained failures.
-  }
-}
-
-async function retireWindowsFixture(
-  controller: AbortController,
-  run: Promise<ManagedProcessResult>,
-  identity: Identity | undefined,
-  custody: WindowsFixtureCustody | undefined,
-  mode: WindowsCleanupMode,
-  primaryFailure: WindowsProofFailure | undefined,
-): Promise<void> {
-  const proofPhase = primaryFailure?.phase ?? "complete";
-  try {
-    if (!controller.signal.aborted) {
-      controller.abort(new Error("finish-owned-Windows-fixture"));
-    }
-    const settlement = await settleWithin(run, 35_000);
-    const owned = [custody?.wrapper, identity?.host, identity?.parent, identity?.descendant].filter(
-      (pid): pid is number => pid !== undefined,
-    );
-    const remaining = await Promise.all(owned.map(observeOwnedPid));
-    assert.ok(
-      settlement.settled && remaining.every((value) => value.signalProbe === "missing"),
-      JSON.stringify({
-        phase: "Windows-fixture-retirement",
-        settled: settlement.settled,
-        observations: remaining,
-        requirement: "ESRCH; EPERM is unproven",
-      }),
-    );
-    if (custody !== undefined) {
-      await assert.rejects(
-        lstat(custody.control),
-        { code: "ENOENT" },
-        "Host must retire its native control directory",
-      );
-    }
-  } catch (retirementError) {
-    await reportWindowsFixtureFailure(mode, proofPhase, custody, primaryFailure, {
-      error: retirementError,
+function boundedFailure(error: unknown) {
+  const causes: Record<string, unknown>[] = [];
+  for (let depth = 0; depth < 3; depth++) {
+    const value =
+      typeof error === "object" && error !== null ? (error as Record<string, unknown>) : undefined;
+    const name = value?.["name"];
+    const code = value?.["code"];
+    const message = value?.["message"];
+    causes.push({
+      type: typeof error,
+      name: typeof name === "string" ? name.slice(0, 80) : undefined,
+      code: typeof code === "string" ? code.slice(0, 80) : undefined,
+      message:
+        typeof message === "string"
+          ? message.replace(/\b(?:stdout|stderr)=.*/su, "[captured output omitted]").slice(0, 512)
+          : undefined,
+      facts: readProcessFailureFacts(error),
     });
-    if (primaryFailure !== undefined) {
-      throw new AggregateError(
-        [primaryFailure.error, retirementError],
-        `Windows ${mode} fixture and retirement both failed.`,
-        { cause: retirementError },
-      );
+    if (value === undefined || !Object.hasOwn(value, "cause")) {
+      break;
     }
-    throw retirementError;
+    error = value["cause"];
   }
-  if (primaryFailure !== undefined) {
-    await reportWindowsFixtureFailure(mode, proofPhase, custody, primaryFailure);
-  }
+  return causes;
 }
 
-async function proveWindowsCleanup(mode: WindowsCleanupMode) {
+async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
   const markers = {
     identity: join(fixtureRoot, `${mode}-identity.json`),
     ready: join(fixtureRoot, `${mode}-ready`),
@@ -607,22 +524,101 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
     ),
     runtimeContext,
   );
-  void run.catch(() => {});
+  void run.catch(() => {
+    return;
+  });
   let identity: Identity | undefined;
-  let custody: WindowsFixtureCustody | undefined;
-  let primaryFailure: WindowsProofFailure | undefined;
-  let proofPhase = "readiness";
+  let custody: Awaited<ReturnType<typeof readOwnedWindowsWrapper>> | undefined;
+  let phase = "readiness";
+  let primaryFailed = false;
+  let primaryPhase: string | undefined;
+  let primaryError: unknown;
+  let observations: readonly Observation[] = [];
+
+  async function retireWindowsFixture(): Promise<void> {
+    let settlement: Settlement | undefined;
+    let retirementFailed = false;
+    let retirementError: unknown;
+    try {
+      phase = "final-settlement";
+      if (!controller.signal.aborted) {
+        controller.abort(new Error("finish-owned-Windows-fixture"));
+      }
+      settlement = await settleWithin(run, 35_000);
+      const owned = [
+        custody?.wrapper,
+        identity?.host,
+        identity?.parent,
+        identity?.descendant,
+      ].filter((pid): pid is number => pid !== undefined);
+      phase = "final-pid-observation";
+      const remaining = await Promise.all(owned.map(observeOwnedPid));
+      observations = remaining;
+      assert.ok(
+        settlement.settled && remaining.every((value) => value.signalProbe === "missing"),
+        JSON.stringify({
+          phase: "Windows-fixture-retirement",
+          settled: settlement.settled,
+          observations: remaining,
+          requirement: "ESRCH; EPERM is unproven",
+        }),
+      );
+      if (custody !== undefined) {
+        phase = "final-control-retirement";
+        await assert.rejects(
+          lstat(custody.control),
+          { code: "ENOENT" },
+          "Host must retire its native control directory",
+        );
+      }
+    } catch (error) {
+      retirementFailed = true;
+      retirementError = error;
+      throw error;
+    } finally {
+      if (primaryFailed || retirementFailed) {
+        try {
+          const runObservation = settlement?.settled
+            ? Object.hasOwn(settlement, "error")
+              ? { kind: "rejected", error: boundedFailure(settlement.error) }
+              : { kind: "fulfilled", facts: readProcessFailureFacts(settlement.value) }
+            : { kind: settlement === undefined ? "unobserved" : "pending" };
+          writeSync(
+            2,
+            `${JSON.stringify({
+              phase: "Windows-cleanup-failure",
+              mode,
+              primaryFailed,
+              primaryPhase,
+              primaryError: primaryFailed ? boundedFailure(primaryError) : undefined,
+              retirementFailed,
+              retirementPhase: phase,
+              retirementError: retirementFailed ? boundedFailure(retirementError) : undefined,
+              settlement: runObservation,
+              priorPidObservations: observations
+                .slice(0, 4)
+                .map(({ pid, signalProbe }) => ({ pid, signalProbe })),
+            })}\n`,
+          );
+        } catch {
+          // Diagnostic formatting or output must never replace the escaping failure.
+        }
+      }
+    }
+  }
+
   try {
     await Promise.all([
       waitForFixtureMarker(markers.identity, run, readinessMs),
       waitForFixtureMarker(markers.ready, run, readinessMs),
     ]);
-    proofPhase = "custody";
+    phase = "custody";
     identity = await readOwnedIdentity(markers.identity);
     custody = await readOwnedWindowsWrapper(identity);
     const pids = [identity.parent, identity.descendant, identity.host!, custody.wrapper];
     assert.equal(new Set(pids).size, 4, "Windows custody identities must be distinct");
     const before = await Promise.all(pids.map(observeOwnedPid));
+    observations = before;
     assert.ok(
       before.every((value) => value.signalProbe === "alive"),
       JSON.stringify({ phase: "Windows-before", observations: before }),
@@ -630,7 +626,7 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
     let readinessFailed = false;
     let atMarkerFailure: Observation[] | undefined;
     let outcome: ReturnType<typeof readProcessFailureFacts>;
-    proofPhase = "run-outcome";
+    phase = "managed-outcome";
     if (mode === "normal") {
       await writeFile(markers.release, "release");
       const result = await run;
@@ -653,6 +649,7 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
         /marker readiness timed out/u,
       );
       atMarkerFailure = await Promise.all(pids.map(observeOwnedPid));
+      observations = atMarkerFailure;
       assert.ok(
         atMarkerFailure.every((value) => value.signalProbe === "alive"),
         JSON.stringify({ phase: "Windows-marker-failure", observations: atMarkerFailure }),
@@ -667,8 +664,9 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
         return true;
       });
     }
-    proofPhase = "pid-retirement";
+    phase = "post-run-retirement";
     const after = await Promise.all(pids.map(observeOwnedPid));
+    observations = after;
     assert.ok(
       after.every((value) => value.signalProbe === "missing"),
       JSON.stringify({
@@ -677,7 +675,6 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
         requirement: "ESRCH; EPERM is unproven",
       }),
     );
-    proofPhase = "control-retirement";
     await assert.rejects(readFile(join(custody.control, "request.json")), { code: "ENOENT" });
     await assert.rejects(lstat(custody.control), { code: "ENOENT" });
     assert.ok(outcome);
@@ -694,10 +691,23 @@ async function proveWindowsCleanup(mode: WindowsCleanupMode) {
       qualifiesTransportSuccess: mode !== "failure",
     };
   } catch (error) {
-    primaryFailure = { error, phase: proofPhase };
+    primaryFailed = true;
+    primaryPhase = phase;
+    primaryError = error;
     throw error;
   } finally {
-    await retireWindowsFixture(controller, run, identity, custody, mode, primaryFailure);
+    try {
+      await retireWindowsFixture();
+    } catch (retirementError) {
+      if (primaryFailed) {
+        throw new AggregateError(
+          [primaryError, retirementError],
+          `Windows ${mode} fixture and retirement both failed.`,
+          { cause: retirementError },
+        );
+      }
+      throw retirementError;
+    }
   }
 }
 
@@ -805,16 +815,12 @@ try {
   );
   qualified = true;
 } finally {
-  if (qualified && process.platform === "win32") {
-    // Successful Windows custody leaves only these seven owned markers in this flat fixture.
-    for (const mode of ["normal", "cancel", "failure"]) {
-      unlinkSync(join(fixtureRoot, `${mode}-identity.json`));
-      unlinkSync(join(fixtureRoot, `${mode}-ready`));
+  if (qualified) {
+    if (process.platform === "win32") {
+      removeWindowsFixtureRoot(fixtureRoot);
+    } else {
+      rmSync(fixtureRoot, { recursive: true, force: true });
     }
-    unlinkSync(join(fixtureRoot, "normal-release"));
-    rmdirSync(fixtureRoot);
-  } else if (qualified) {
-    rmSync(fixtureRoot, { recursive: true, force: true });
   } else {
     process.stderr.write(
       `Custody qualification failed; owned fixture evidence retained at ${fixtureRoot}\n`,

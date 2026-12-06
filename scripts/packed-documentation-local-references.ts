@@ -117,6 +117,20 @@ export async function verifyInstalledHistoricalMarkdown(input: {
 
   const admitted = await check(input.cliPath, root, 0);
   assert.deepEqual(admitted.report["summary"], { errors: 0, warnings: 0, infos: 1 });
+  await writeFile(
+    join(root, "docs/guide.md"),
+    '<a name="ready"></a>\n\n# Renamed section\n',
+    "utf8",
+  );
+  const renamed = await check(input.cliPath, root, 0);
+  assert.deepEqual(renamed.report["summary"], { errors: 0, warnings: 0, infos: 1 });
+  await writeFile(join(root, "docs/guide.md"), "# Renamed section\n", "utf8");
+  const removedAnchor = await check(input.cliPath, root, 1);
+  assert.deepEqual(removedAnchor.report["summary"], { errors: 1, warnings: 0, infos: 1 });
+  assert.ok(
+    removedAnchor.diagnostics.some((entry) => entry["ruleId"] === `${capabilityId}.missing-anchor`),
+  );
+  await writeFile(join(root, "docs/guide.md"), "# Ready\n", "utf8");
   assert.equal(admitted.diagnostics.length, 1);
   const diagnostic = admitted.diagnostics[0];
   assert.ok(diagnostic);

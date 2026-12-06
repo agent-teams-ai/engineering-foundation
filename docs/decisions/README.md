@@ -12,6 +12,7 @@ editing the accepted decision.
 ## Accepted
 
 - [ADR-0079: Offline-capable Managed pnpm Policy](0079-offline-capable-managed-pnpm-policy.md)
+- [ADR-0080: Patched Managed pnpm Policy](0080-patched-managed-pnpm-policy.md)
 
 - [ADR-0078: Preserve Declared Managed Consumer Node Compatibility](0078-preserve-declared-managed-consumer-node-compatibility.md)
 

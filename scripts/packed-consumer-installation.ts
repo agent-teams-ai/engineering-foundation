@@ -15,6 +15,7 @@ interface PackedConsumerInstallation {
   readonly documentAuthoringArchiveFileSpecifier: string;
   readonly mutationArchiveFileSpecifier: string;
   readonly toolingVersions: {
+    readonly nodeTypes: string;
     readonly oxlint: string;
     readonly oxlintTsgolint: string;
     readonly typescript: string;
@@ -46,6 +47,7 @@ function consumerManifest(
       "spec:mutation": "consumer-owned-mutation-tests",
     },
     devDependencies: {
+      "@types/node": "catalog:",
       eslint: "catalog:",
       [foundationPackage]: foundationVersion,
       "jsonc-parser": "catalog:",
@@ -67,7 +69,7 @@ async function writeInstallManifests(input: PackedConsumerInstallation): Promise
   );
   await writeFile(
     join(input.consumerRoot, "pnpm-workspace.yaml"),
-    `${process.platform === "win32" ? "packageImportMethod: copy\n" : ""}packages:\n  - "packages/*"\noverrides:\n  "@agent-teams/engineering-foundation": ${JSON.stringify(input.archiveFileSpecifier)}\n  "@agent-teams/document-authoring": ${JSON.stringify(input.documentAuthoringArchiveFileSpecifier)}\n  "@agent-teams/repository-mutation": ${JSON.stringify(input.mutationArchiveFileSpecifier)}\n  "stack-toolchain": ${JSON.stringify(input.stackToolchainArchiveFileSpecifier)}\ncatalogMode: strict\ncatalog:\n  eslint: 10.3.0\n  jsonc-parser: 3.3.1\n  oxlint: ${input.toolingVersions.oxlint}\n  oxlint-tsgolint: ${input.toolingVersions.oxlintTsgolint}\n  typescript: ${input.toolingVersions.typescript}\n${Object.entries(
+    `${process.platform === "win32" ? "packageImportMethod: copy\n" : ""}packages:\n  - "packages/*"\noverrides:\n  "@agent-teams/engineering-foundation": ${JSON.stringify(input.archiveFileSpecifier)}\n  "@agent-teams/document-authoring": ${JSON.stringify(input.documentAuthoringArchiveFileSpecifier)}\n  "@agent-teams/repository-mutation": ${JSON.stringify(input.mutationArchiveFileSpecifier)}\n  "stack-toolchain": ${JSON.stringify(input.stackToolchainArchiveFileSpecifier)}\ncatalogMode: strict\ncatalog:\n  "@types/node": ${input.toolingVersions.nodeTypes}\n  eslint: 10.16.0\n  jsonc-parser: 3.3.1\n  oxlint: ${input.toolingVersions.oxlint}\n  oxlint-tsgolint: ${input.toolingVersions.oxlintTsgolint}\n  typescript: ${input.toolingVersions.typescript}\n${Object.entries(
       input.effectDependencies?.pins ?? {},
     )
       .map(([name, version]) => `  ${JSON.stringify(name)}: ${JSON.stringify(version)}\n`)
@@ -87,15 +89,15 @@ export async function installPackedPackage(
   input: PackedConsumerInstallation,
 ): Promise<InstalledManifest> {
   await writeInstallManifests(input);
-  const importArguments = process.platform === "win32" ? ["--package-import-method=copy"] : [];
+  const packageImportArgs = process.platform === "win32" ? ["--package-import-method=copy"] : [];
   await input.runPnpm(
-    ["install", "--ignore-scripts", "--no-frozen-lockfile", ...importArguments],
+    ["install", "--ignore-scripts", "--no-frozen-lockfile", ...packageImportArgs],
     input.consumerRoot,
   );
   if (input.effectDependencies !== undefined) {
     const lock = await readFile(join(input.consumerRoot, "pnpm-lock.yaml"));
     await input.runPnpm(
-      ["install", "--ignore-scripts", "--frozen-lockfile", ...importArguments],
+      ["install", "--ignore-scripts", "--frozen-lockfile", ...packageImportArgs],
       input.consumerRoot,
     );
     assert.deepEqual(await readFile(join(input.consumerRoot, "pnpm-lock.yaml")), lock);

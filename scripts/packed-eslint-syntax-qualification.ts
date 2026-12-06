@@ -87,37 +87,48 @@ async function installedVersion(manifest: string, name: string): Promise<string>
 }
 
 async function installedFile(modules: string, candidate: string): Promise<string> {
-  // A native leaf realpath can select a hardlink's store name and change its issuer.
+  // Preserve installed file identity for a hardlinked package leaf.
   const filename = join(await realpath(dirname(candidate)), basename(candidate));
   assert.ok(filename.startsWith(modules + sep), "Candidate must resolve from this installation");
-  assert.ok(
-    (await lstat(filename)).isFile(),
-    "Installed metadata and entries must be regular files",
-  );
+  assert.ok((await lstat(filename)).isFile(), "Installed metadata and entries must be regular files");
   return filename;
 }
 
 async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string): Promise<void> {
   const stack = createRequire(stackManifest);
-  const parserManifest = await installedFile(
-    modules,
-    stack.resolve("eslint-parser-oxc/package.json"),
+  const eslintManifest = await installedFile(modules, stack.resolve("eslint/package.json"));
+  assert.equal(await installedVersion(eslintManifest, "eslint"), "10.16.0");
+  const eslint = createRequire(eslintManifest);
+  const configArray = createRequire(await installedFile(modules, eslint.resolve("@eslint/config-array")));
+  for (const issuer of [eslint, configArray]) {
+    assert.equal(
+      await installedVersion(
+        await installedFile(modules, issuer.resolve("minimatch/package.json")),
+        "minimatch",
+      ),
+      "11.0.10",
+    );
+  }
+  assert.equal(
+    await installedVersion(
+      await installedFile(modules, eslint.resolve("cross-spawn/package.json")),
+      "cross-spawn",
+    ),
+    "7.1.2",
   );
+  const parserManifest = await installedFile(modules, stack.resolve("eslint-parser-oxc/package.json"));
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
-  const scopeManifest = await installedFile(
-    modules,
-    stack.resolve("@typescript-eslint/scope-manager/package.json"),
-  );
+  const scopeManifest = await installedFile(modules, stack.resolve("@typescript-eslint/scope-manager/package.json"));
   assert.equal(
     scopeManifest,
     await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager/package.json")),
-    "Parser and retained rules must resolve the same installed scope package",
+    "Parser and retained rules must resolve the same physical scope package",
   );
   assert.equal(
     await installedFile(modules, stack.resolve("@typescript-eslint/scope-manager")),
     await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager")),
-    "Parser and retained rules must resolve the same installed scope entry",
+    "Parser and retained rules must resolve the same physical scope entry",
   );
   assert.equal(await installedVersion(scopeManifest, "@typescript-eslint/scope-manager"), "8.73.0");
   const scope = createRequire(scopeManifest);
@@ -126,13 +137,7 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     [scope, "@typescript-eslint/types"],
     [scope, "@typescript-eslint/visitor-keys"],
   ] as const) {
-    assert.equal(
-      await installedVersion(
-        await installedFile(modules, issuer.resolve(`${name}/package.json`)),
-        name,
-      ),
-      "8.73.0",
-    );
+    assert.equal(await installedVersion(await installedFile(modules, issuer.resolve(`${name}/package.json`)), name), "8.73.0");
   }
 }
 
@@ -238,7 +243,7 @@ export async function qualifyInstalledEslintSyntax(consumerRoot: string): Promis
   const installed = createRequire(join(resolve(consumerRoot), "package.json"));
   assert.equal(
     await installedVersion(installed.resolve("eslint/package.json"), "eslint"),
-    "10.3.0",
+    "10.16.0",
   );
   const toolchain = createRequire(installed.resolve("stack-toolchain/package.json"));
   const compilerManifest = toolchain.resolve("typescript/package.json");
@@ -282,7 +287,7 @@ export async function verifyInstalledEslintSyntaxArtifacts(
   // This artifact-owned pin constrains the parser's range without a direct runtime import.
   assert.equal(dependencies["@typescript-eslint/visitor-keys"], "8.73.0");
   assert.equal(dependencies["@eslint/core"], "1.2.1");
-  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.3.0");
+  assert.equal(record(metadata["peerDependencies"])["eslint"], "10.16.0");
   assert.equal(record(record(metadata["peerDependenciesMeta"])["eslint"])["optional"], true);
   const root = dirname(manifest);
   const notices = await readFile(join(root, "THIRD_PARTY_NOTICES.md"), "utf8");

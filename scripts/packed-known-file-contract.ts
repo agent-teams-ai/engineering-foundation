@@ -1,86 +1,113 @@
 import assert from "node:assert/strict";
-import { lstat, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { realpath as callbackRealpath, writeSync } from "node:fs";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { QualifiedArchiveRecord } from "./package-artifact-custody.mts";
-import { readBoundedManifest } from "./pack-manifest-policy.ts";
+import { observePackagePath } from "./package-path-observation.ts";
 import { runCommand } from "./pack-test-support.mjs";
 
-function diagnosticText(value: unknown): string | null {
-  return typeof value === "string" ? value.slice(0, 512) : null;
+const observationLabel = "post-failure; not an atomic compiler-resolution snapshot";
+
+function portableRealpath(path: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    callbackRealpath(path, (error, physical) => {
+      if (error === null) {
+        resolve(physical);
+      } else {
+        reject(error);
+      }
+    });
+  });
 }
 
-function diagnosticCode(error: unknown): string {
-  const code = error instanceof Error && "code" in error ? error.code : undefined;
-  return typeof code === "string" && /^E[A-Z0-9_]{1,47}$/u.test(code) ? code : "UNAVAILABLE";
+function containsPath(root: string, path: string): boolean {
+  const child = relative(root, path);
+  return child !== "" && child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child);
 }
 
-async function observeInstalledPath(path: string) {
-  const [metadata, parent, leaf] = await Promise.allSettled([
-    lstat(path, { bigint: true }),
-    realpath(dirname(path)),
-    realpath(path),
-  ]);
-  return {
-    metadata:
-      metadata.status === "fulfilled"
-        ? {
-            file: metadata.value.isFile(),
-            directory: metadata.value.isDirectory(),
-            symlink: metadata.value.isSymbolicLink(),
-            dev: String(metadata.value.dev),
-            ino: String(metadata.value.ino),
-            nlink: String(metadata.value.nlink),
-            size: String(metadata.value.size),
-          }
-        : { error: diagnosticCode(metadata.reason) },
-    parentLeaf:
-      parent.status === "fulfilled"
-        ? diagnosticText(join(parent.value, basename(path)))
-        : { error: diagnosticCode(parent.reason) },
-    nativeLeaf:
-      leaf.status === "fulfilled"
-        ? diagnosticText(leaf.value)
-        : { error: diagnosticCode(leaf.reason) },
-  };
-}
-
-async function reportKnownFileResolution(root: string, expectedVersion: string): Promise<void> {
-  const packageRoot = join(root, "node_modules/@agent-teams/repository-mutation");
-  const files = await Promise.all(
-    ["package.json", "dist/index.d.ts", "dist/index.js"].map(async (path) => ({
-      path,
-      ...(await observeInstalledPath(join(packageRoot, path))),
-    })),
-  );
-  let manifest: Record<string, unknown>;
+function pathError(error: unknown): Record<string, unknown> {
   try {
-    const value = await readBoundedManifest(join(packageRoot, "package.json"), "installed package");
-    const exports = value["exports"];
-    const entry =
-      exports !== null && typeof exports === "object" && "." in exports ? exports["."] : undefined;
-    manifest = {
-      name: diagnosticText(value["name"]),
-      version: diagnosticText(value["version"]),
-      type: diagnosticText(value["type"]),
-      types: diagnosticText(
-        entry !== null && typeof entry === "object" && "types" in entry ? entry.types : undefined,
-      ),
-      import: diagnosticText(
-        entry !== null && typeof entry === "object" && "import" in entry ? entry.import : undefined,
-      ),
+    if (error === null || typeof error !== "object") {
+      return { type: typeof error };
+    }
+    return {
+      name: "name" in error && typeof error.name === "string" ? error.name.slice(0, 80) : undefined,
+      code: "code" in error && typeof error.code === "string" ? error.code.slice(0, 80) : undefined,
+      message:
+        "message" in error && typeof error.message === "string"
+          ? error.message.slice(0, 512)
+          : undefined,
     };
-  } catch (error) {
-    manifest = { error: diagnosticCode(error) };
+  } catch {
+    return { unavailable: "error-formatting-failed" };
   }
-  process.stderr.write(
-    `Packed known-file compiler resolution: ${JSON.stringify({
-      expectedVersion: diagnosticText(expectedVersion),
-      package: await observeInstalledPath(packageRoot),
-      manifest,
-      files,
-    })}\n`,
-  );
+}
+
+async function observeCompilerFailure(root: string): Promise<void> {
+  const observation: Record<string, unknown> = {
+    event: "packed-known-file-compiler-failure",
+    observation: observationLabel,
+    fixtureRoot: root.slice(0, 512),
+  };
+  try {
+    assert.ok(isAbsolute(root) && resolvePath(root) === root);
+    const nodeModules = join(root, "node_modules");
+    const requestedPackage = join(nodeModules, "@agent-teams/repository-mutation");
+    observation["requestedPackage"] = requestedPackage.slice(0, 512);
+    const physicalRoot = await portableRealpath(root);
+    observation["portableFixtureRoot"] = physicalRoot.slice(0, 512);
+    const physicalModules = await portableRealpath(nodeModules);
+    observation["portableNodeModules"] = physicalModules.slice(0, 512);
+    const physicalPackage = await portableRealpath(requestedPackage);
+    observation["portablePackage"] = physicalPackage.slice(0, 512);
+    const contained =
+      physicalRoot === root &&
+      physicalModules === nodeModules &&
+      containsPath(physicalModules, physicalPackage);
+    observation["contained"] = contained;
+    if (contained) {
+      try {
+        observation["loaderManifestPath"] = createRequire(join(root, "package.json"))
+          .resolve("@agent-teams/repository-mutation/package.json")
+          .slice(0, 512);
+      } catch (error) {
+        observation["loaderError"] = pathError(error);
+      }
+      const files: Record<string, unknown>[] = [];
+      observation["files"] = files;
+      for (const leaf of ["package.json", "dist/index.d.ts", "dist/index.js"]) {
+        const path = join(physicalPackage, leaf);
+        const file: Record<string, unknown> = { leaf };
+        files.push(file);
+        try {
+          file["nativePath"] = (await realpath(path)).slice(0, 512);
+        } catch (error) {
+          file["nativeError"] = pathError(error);
+        }
+        file["portable"] = await observePackagePath(path);
+      }
+    } else {
+      observation["skipped"] = "package-is-not-within-the-owned-node-modules";
+    }
+  } catch (error) {
+    observation["error"] = pathError(error);
+  }
+  try {
+    const output = JSON.stringify(observation);
+    const line =
+      Buffer.byteLength(output, "utf8") + 1 <= 16_384
+        ? output
+        : JSON.stringify({
+            event: "packed-known-file-compiler-failure",
+            observation: observationLabel,
+            unavailable: "diagnostic-output-limit",
+          });
+    writeSync(2, `${line}\n`);
+  } catch {
+    // Diagnostics must preserve the compiler's original failure.
+  }
 }
 
 /** Install the qualified archive as this public API consumer's direct dependency. */
@@ -113,7 +140,6 @@ export async function verifyPackedKnownFileContract(input: {
         "--offline",
         "--ignore-scripts",
         "--strict-peer-dependencies",
-        // The producer's native compiler must retain installed declaration paths too.
         ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
       ],
       root,
@@ -188,9 +214,9 @@ console.log(JSON.stringify({ outcome: "passed", rejections, platform: process.pl
       );
     } catch (error) {
       try {
-        await reportKnownFileResolution(root, input.artifact.packageVersion);
+        await observeCompilerFailure(root);
       } catch {
-        // Diagnostic failure must not replace the original compiler failure.
+        // Failure observation never replaces the original compiler result.
       }
       throw error;
     }

@@ -323,6 +323,8 @@
       "tests/single-current-contract-version.test.mjs",
       "tests/document-command-shell.test.mjs",
       "tests/documentation-local-references.test.mjs",
+      "tests/documentation-explicit-anchors.test.ts",
+      "tests/docs-reference-snapshots.test.ts",
       "packages/engineering-foundation/tests/documentation-historical-references.test.ts",
       "tests/public-api-evidence-safety.test.mjs",
       "tests/scaffolding-qualification.test.mjs",

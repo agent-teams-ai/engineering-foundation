@@ -68,7 +68,7 @@ void test("a clean owned Node projection preserves source and manifest digest tr
     const derived = JSON.parse(await readFile(join(targetRoot, "package.json"), "utf8")) as {
       packageManager: string;
     };
-    assert.equal(derived.packageManager, "pnpm@11.20.0");
+    assert.equal(derived.packageManager, "pnpm@11.28.10");
     assert.equal(evidence.profile, "node");
     const workflowPath = "architecture/foundation/repository-agent-workflow.yaml";
     const sourceWorkflow = await readFile(join(sourceRoot, workflowPath), "utf8");
@@ -562,7 +562,7 @@ void test("producer pnpm install retains closed caller arguments and owns Window
       'const { appendFileSync } = require("node:fs");',
       "const args = process.argv.slice(2);",
       `appendFileSync(${JSON.stringify(observations)}, JSON.stringify(args) + "\\n");`,
-      'if (args.at(-1) === "--version") process.stdout.write("11.20.0\\n");',
+      'if (args.at(-1) === "--version") process.stdout.write("11.28.10\\n");',
     ].join("\n"),
   );
   const invoke = (args: readonly string[]) =>

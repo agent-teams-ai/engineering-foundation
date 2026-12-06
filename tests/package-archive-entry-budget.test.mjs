@@ -13,6 +13,12 @@ import { preparePackages } from "../scripts/prepare-package.mjs";
 import { tarArchive } from "./pack-publishable-artifacts-support.mjs";
 
 const FOUNDATION_PACKAGE = "@agent-teams/engineering-foundation";
+const EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS = Object.freeze([
+  "dist/process-execution/windows-control-retirement.d.ts",
+  "dist/process-execution/windows-control-retirement.d.ts.map",
+  "dist/process-execution/windows-control-retirement.js",
+  "dist/process-execution/windows-control-retirement.js.map",
+]);
 const F3_PRODUCTION_MODULES = JSON.parse(
   await readFile(
     new URL("./fixtures/package-archive-budget/f3-production-modules.json", import.meta.url),
@@ -171,15 +177,15 @@ test("keeps the Foundation archive exception package-specific and bounded", () =
     () => inspectCompressedTarArchive(archiveWithEntries(2_501)),
     /too many entries: 2501/u,
   );
-  const atFoundationLimit = archiveWithEntries(2_988);
+  const atFoundationLimit = archiveWithEntries(2_992);
   assert.throws(() => inspectCompressedTarArchive(atFoundationLimit), /too many entries/u);
   assert.equal(
     inspectCompressedTarArchive(atFoundationLimit, FOUNDATION_PACKAGE).entryCount,
-    2_988,
+    2_992,
   );
   assert.throws(
-    () => inspectCompressedTarArchive(archiveWithEntries(2_989), FOUNDATION_PACKAGE),
-    /too many entries: 2989/u,
+    () => inspectCompressedTarArchive(archiveWithEntries(2_993), FOUNDATION_PACKAGE),
+    /too many entries: 2993/u,
   );
 });
 
@@ -215,7 +221,7 @@ test("applies the same Foundation budget to archive listings", () => {
     "package/package.json",
     "package/LICENSE",
     "package/README.md",
-    ...Array.from({ length: 2_985 }, (_, index) => `package/dist/${index}.js`),
+    ...Array.from({ length: 2_989 }, (_, index) => `package/dist/${index}.js`),
   ];
   const input = {
     archiveBytes: Buffer.from("fixture"),
@@ -233,7 +239,7 @@ test("applies the same Foundation budget to archive listings", () => {
           ...Array.from({ length: 1 }, (_, index) => `package/dist/extra-${index}.js`),
         ].join("\n"),
       }),
-    /too many entries: 2989/u,
+    /too many entries: 2993/u,
   );
 });
 
@@ -259,15 +265,38 @@ test("admits the complete built Foundation package inventory and rejects one add
   }
   assert.equal(
     paths.size,
-    2_988,
+    2_992,
     "Requalify the complete package inventory when its membership changes",
+  );
+  assert.equal(
+    createHash("sha256")
+      .update([...paths].toSorted().join("\n") + "\n")
+      .digest("hex"),
+    "ea8f676f631419b72f69209daed1863b44eaa67ee937b4048a91d0e07748617c",
+    "The complete qualified package membership must remain exact",
+  );
+  assert.equal(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.length, 4);
+  assert.equal(new Set(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS).size, 4);
+  for (const path of EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS) {
+    assert.ok(paths.has(path), path);
+  }
+  const beforeWindowsControlRetirementPaths = [...paths].filter(
+    (path) => !EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.includes(path),
+  );
+  assert.equal(beforeWindowsControlRetirementPaths.length, 2_988);
+  assert.equal(
+    createHash("sha256")
+      .update(beforeWindowsControlRetirementPaths.toSorted().join("\n") + "\n")
+      .digest("hex"),
+    "8a793df6783f62e6648668c5970451fde1dc1e2b5f08ce0fcced9bab2f76ccff",
+    "Private Windows control retirement must retain every previously qualified artifact",
   );
   assert.equal(EXPECTED_SDK_GENERATION_ARTIFACTS.length, 12);
   assert.equal(new Set(EXPECTED_SDK_GENERATION_ARTIFACTS).size, 12);
   for (const path of EXPECTED_SDK_GENERATION_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
-  const beforeSdkGenerationPaths = [...paths].filter(
+  const beforeSdkGenerationPaths = beforeWindowsControlRetirementPaths.filter(
     (path) => !EXPECTED_SDK_GENERATION_ARTIFACTS.includes(path),
   );
   assert.equal(beforeSdkGenerationPaths.length, 2_976);
@@ -365,7 +394,7 @@ test("admits the complete built Foundation package inventory and rejects one add
         ...input,
         listing: [...listing, "package/dist/over-limit.js"].join("\n"),
       }),
-    /too many entries: 2989/u,
+    /too many entries: 2993/u,
   );
 });
 

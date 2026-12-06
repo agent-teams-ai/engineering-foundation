@@ -25,7 +25,7 @@ const cohortSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v3.sch
 const assetSchema = JSON.parse(await read("schemas/managed-runtime-policy/v1.schema.json"));
 const oldSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v2.schema.json"));
 const policySchema = JSON.parse(
-  await read("../../architecture/contracts/docs-protocol-current-policy/v3.2.schema.json"),
+  await read("../../architecture/contracts/docs-protocol-current-policy/v3.3.schema.json"),
 );
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const validatePolicy = ajv.compile(policySchema);
@@ -36,14 +36,14 @@ const digest = (digit) => `sha256:${digit.repeat(64)}`;
 const pkg = { version: "1.0.0", integrity: `sha512-${"A".repeat(86)}==` };
 const valid = () => validCohortV3(hash(source));
 
-test("semantic policy 3.2 uses its own schema identity and preserves historical v3 and v3.1", async () => {
+test("semantic policy 3.3 uses its own schema identity and preserves historical v3, v3.1 and v3.2", async () => {
   const policy = JSON.parse(source);
   assert.equal(
     policySchema.$id,
-    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.2",
+    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.3",
   );
   assert.equal(policy.schemaVersion, 3);
-  assert.equal(policy.policyVersion, "3.2.0");
+  assert.equal(policy.policyVersion, "3.3.0");
   const historicalPolicySchema = JSON.parse(
     await read("../../architecture/contracts/docs-protocol-current-policy/v3.schema.json"),
   );
@@ -63,7 +63,7 @@ test("semantic policy 3.2 uses its own schema identity and preserves historical 
   );
   assert.equal(previousSchema.properties.policyVersion.const, "3.1.0");
   assert.equal(ajv.compile(previousSchema)(policy), false);
-  for (const version of ["3.0.0", "3.1.0"]) {
+  for (const version of ["3.0.0", "3.1.0", "3.2.0"]) {
     const previousVersion = structuredClone(policy);
     previousVersion.policyVersion = version;
     assert.equal(validatePolicy(previousVersion), false);
@@ -75,7 +75,7 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   await assertPreservedPolicyDocuments(read, hash);
   assert.equal(
     hash(source),
-    "sha256:92bf299e57a5bcf90cdf3e4c17c8dd0d3ca2c3f7c6d2d43d38db75ab188fe4cc",
+    "sha256:6f9db6fb7fd340e9c61c96a3152fe512f8d8ac7188966195137e3f4f04f8eaa5",
   );
   assert.equal(validatePolicy(policy), true, JSON.stringify(validatePolicy.errors));
   for (const [family, current] of [
@@ -155,7 +155,7 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   });
   for (const [lane, defaultValue, pnpmVersion, nodeVersion] of [
     ["node-24-production-default", false, "11.20.0", "24.22.3"],
-    ["node-26-managed-qualified", true, "11.24.0", "26.12.1"],
+    ["node-26-managed-qualified", true, "11.28.10", "26.12.1"],
   ]) {
     const selected = policy.managedRuntime.lanes[lane];
     assert.equal(selected.default, defaultValue);

@@ -21,7 +21,7 @@ not repeat their rules.
 | Findings baseline, growth budgets, source graph | [Findings baseline](architecture/findings-baseline.md)                                                          | Implemented                                                                                                                                                            |
 | Executable specifications                       | [Executable specifications](reference/executable-specifications.md)                                             | Accepted and implemented; activation is explicit                                                                                                                       |
 | Public API compatibility                        | [Public API compatibility](architecture/public-api-compatibility.md)                                            | Accepted and implemented; native TypeScript 7 adapter requires release qualification and baseline migration                                                            |
-| SDK engineering (embedded, service, native)     | [Delivery plan](development/sdk-engineering-delivery-plan.md) and [public observation API](reference/sdk-generation.md) | Development-only observation implemented; bounded TS/Go generation and Rust/Python native fixtures qualified; release and product adoption remain separate |
+| Universal SDK (library, service, native) | [Authoring guide](reference/universal-sdk.md), [delivery record](development/sdk-engineering-delivery-plan.md) and [observation API](reference/sdk-generation.md) | Shared development workflow; actual installed consumers and language-specific qualification; product adoption remains owner-scoped |
 | SDK growth S2 remediation                       | [Configuration, projection and evidence](reference/sdk-growth-s2-remediation.md)                                | Local remediation evidence; packed qualification and S3 authority remain separate                                                                                      |
 | SDK growth S3 authority                         | [Trusted authority integration](reference/sdk-growth-s3-authority.md)                                           | EF port/adapter and exact-receipt promotion gate implemented; external qualification and activation remain separate                                                    |
 | SDK growth checkpoint                           | [EF C0 contract](reference/sdk-growth-c0.md)                                                                    | Boundary revision 6; v5 wire bytes retained, authority v3 qualifies metadata roots; external activation remains separate                                               |
@@ -55,6 +55,7 @@ not repeat their rules.
 | Quality input coherence and E2E debt            | [Approved implementation plan](research/quality-inputs-refactor-2026-11-04.md)                                  | Two independent plan review rounds complete; implementation qualification tracked in the plan                                                                          |
 | Compiler-free ESLint syntax rules                | [Bounded delivery plan](research/compiler-free-eslint-syntax-2026-11-23.md)                                      | Parser and one-rule strict prototypes qualified on Linux; full Stack Toolchain export, release and consumer adoption pending                                            |
 | Maintainability budgets                         | [Budget evaluation](research/maintainability-budget-evaluation.md)                                              | Implemented and dogfooded; consumer adoption remains opt-in                                                                                                            |
+| Dependency updates (proposed) | [Dependency update research](research/dependency-profiles-implementation-spec-2026-11-01.md) | Dated proposal; existing-updater pilot before new code; no qualified cross-repo E2E |
 | DeepSeek Harness tooling comparison             | [Strict comparison](research/deepseek-harness-tooling-comparison.md)                                            | Revalidated; selected adaptations adopted                                                                                                                              |
 | Selective quality tools                         | [Execution spikes](research/quality-gate-tool-spikes.md)                                                        | Optional Lychee adopted; agnix, Squawk and publint strict deferred after execution and independent criticism                                                           |
 | Agent architecture standard                     | [Design study](research/agent-architecture-standard-design.md)                                                  | Incubation direction accepted by ADR-0036; normative authority moves to the dedicated repository                                                                       |
@@ -71,6 +72,8 @@ not repeat their rules.
 See the [Feature Module Standard adoption](architecture/feature-module-standard.md) for the local profile, commands and remaining layout migrations.
 
 ## Optional documentation tools
+
+- [Stable documentation references](reference/stable-documentation-references.md#reference-contract): stable section anchors and explicit snapshot checks; source qualification in progress.
 
 - [Hybrid documentation search companion](reference/optional-hybrid-docs-search.md): default hybrid and explicit fast mode after consumer activation; no watcher or core runtime changes.
 
@@ -98,3 +101,9 @@ See the [Feature Module Standard adoption](architecture/feature-module-standard.
 Every target document must state whether it is implemented. A target design must
 not be presented as an available command or package API before conformance proves
 it.
+
+## Paradev implementation reference (2026-12-02; advisory)
+
+[Central source-pinned research dossier](https://github.com/agent-teams-ai/engineering-research/blob/bac02d07ee3bce3a0b4b2efd318ce0510c9597e7/docs/competitors/competitor-watchlist.md#paradev-targeted-source-audit-2026-12-02) (PD-15). Compare practical TypeScript workspace/toolchain choices and independently deployable applications against existing Engineering Foundation standards. A competitor manifest is a reference, not a reason to change pinned versions, required checks, architecture or add a new gate.
+
+Reference only: inspected source and documented claims, no executed competitor benchmark or adoption. Reconcile current owner evidence, existing contracts and counterexamples before considering a change; no new implementation is authorized by this link.

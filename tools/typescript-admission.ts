@@ -21,31 +21,38 @@ function within(root: string, path: string): boolean {
   return suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix);
 }
 
+function diagnosticPath(path: string): string {
+  return path.length <= 512 ? path : path.slice(0, 511) + "…";
+}
+
 async function admittedFile(path: string, root: string): Promise<string> {
-  // Native realpath may choose another name for a hardlinked file, such as a
-  // pnpm store entry. Resolve ancestry and retain the regular installed leaf's scope.
+  // Retain the installed leaf name; native realpath may select a pnpm store hardlink.
   const physical = join(await realpath(dirname(path)), basename(path));
   const contained = within(root, physical);
-  const observed = contained ? await lstat(physical) : undefined;
-  if (!contained || !observed?.isFile()) {
+  const metadata = contained ? await lstat(physical) : undefined;
+  if (!contained || !metadata?.isFile()) {
+    const observation = {
+      reason: contained ? "not-regular" : "outside-package",
+      packageRoot: diagnosticPath(root),
+      requestedPath: diagnosticPath(path),
+      physicalPath: diagnosticPath(physical),
+      relativePath: diagnosticPath(relative(root, physical)),
+      contained,
+      file:
+        metadata === undefined
+          ? null
+          : {
+              kind: metadata.isSymbolicLink() ? "symlink" : metadata.isDirectory() ? "directory" : "other",
+              mode: metadata.mode,
+              device: metadata.dev,
+              inode: metadata.ino,
+              links: metadata.nlink,
+              size: metadata.size,
+            },
+    };
     throw new Error(
       "Repository TypeScript file escapes its installed package or is not regular. " +
-        JSON.stringify({
-          containmentRoot: root,
-          candidate: path,
-          physical,
-          relativePath: relative(root, physical),
-          contained,
-          stat:
-            observed === undefined
-              ? null
-              : {
-                  mode: observed.mode,
-                  isFile: observed.isFile(),
-                  isDirectory: observed.isDirectory(),
-                  isSymbolicLink: observed.isSymbolicLink(),
-                },
-        }),
+        JSON.stringify(observation),
     );
   }
   return physical;

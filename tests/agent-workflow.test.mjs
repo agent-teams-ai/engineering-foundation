@@ -2,7 +2,7 @@ import { registerInstructionObservationPortCases } from "./repository-agent-work
 registerInstructionObservationPortCases();
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, link, lstat, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join, resolve as resolvePath } from "node:path";
 import test from "node:test";
 
@@ -434,6 +434,37 @@ test("matches Codex lossy UTF-8 and Unicode whitespace admission semantics", asy
       fixture.name,
     );
   }
+});
+
+test("default contained readers accept stable hardlinked files within their root", async () => {
+  await withAgentWorkflowFixture(async (fixtureRoot) => {
+    const root = join(fixtureRoot, "contained-hardlink-package");
+    await mkdir(root);
+    const source = join(fixtureRoot, "contained-hardlink-source.md");
+    const candidate = join(root, "AGENTS.md");
+    const bytes = Buffer.from("Stable shared instruction bytes.\n");
+    await writeFile(source, bytes);
+    await link(source, candidate);
+    const before = await lstat(candidate, { bigint: true });
+    assert.ok(before.isFile());
+    assert.equal(before.isSymbolicLink(), false);
+    assert.ok(before.nlink > 1n);
+    assert.deepEqual(await inspectContainedRegularFile({ candidate, root }), {
+      size: bytes.length,
+    });
+    assert.deepEqual(
+      await readContainedRegularFile({ candidate, root, maxBytes: bytes.length }),
+      bytes,
+    );
+    await assert.rejects(
+      readContainedRegularFile({ candidate, root, maxBytes: bytes.length - 1 }),
+      (error) => error instanceof ContainedFileReadError && error.failure === "invalid",
+    );
+    const after = await lstat(candidate, { bigint: true });
+    for (const key of ["dev", "ino", "nlink"]) {
+      assert.equal(after[key], before[key], key);
+    }
+  });
 });
 
 test("observes stable instruction metadata without reading candidate content", async () => {

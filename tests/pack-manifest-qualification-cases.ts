@@ -74,7 +74,7 @@ async function installedSyntaxFixture(
       "@typescript-eslint/visitor-keys": "8.73.0",
       "@eslint/core": "1.2.1",
     },
-    peerDependencies: { eslint: "10.3.0" },
+    peerDependencies: { eslint: "10.16.0" },
     peerDependenciesMeta: { eslint: { optional: true } },
   });
   for (const [path, bytes] of [
@@ -87,6 +87,10 @@ async function installedSyntaxFixture(
   ] as const) {
     await put(join(stack, path), bytes);
   }
+  await packageRoot("eslint", "10.16.0");
+  await packageRoot("@eslint/config-array", "1.0.0");
+  await packageRoot("minimatch", "11.0.10");
+  await packageRoot("cross-spawn", "7.1.2");
   const parser = await packageRoot("eslint-parser-oxc", "0.1.1");
   const scope = await packageRoot("@typescript-eslint/scope-manager", "8.73.0");
   for (const name of ["@typescript-eslint/types", "@typescript-eslint/visitor-keys"]) {

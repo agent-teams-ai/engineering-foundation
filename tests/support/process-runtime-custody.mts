@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { lstatSync, mkdtempSync, rmdirSync, unlinkSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,6 +12,44 @@ import {
   type NodeManagedProcessRuntimeContext,
 } from "../../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
 import { readProcessFailureFacts } from "../../packages/engineering-foundation/dist/features/validation-reporting/process-failure-facts.js";
+
+const windowsFixtureFiles = [
+  "normal-identity.json",
+  "normal-ready",
+  "normal-release",
+  "cancel-identity.json",
+  "cancel-ready",
+  "failure-identity.json",
+  "failure-ready",
+];
+
+function missingFixtureEntry(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+export function removeWindowsFixtureRoot(root: string): void {
+  try {
+    const metadata = lstatSync(root);
+    if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
+      throw new Error("Windows fixture root must be a physical directory.");
+    }
+    // Retire only this fixture's markers; unexpected entries keep the root nonempty.
+    for (const name of windowsFixtureFiles) {
+      try {
+        unlinkSync(join(root, name));
+      } catch (error) {
+        if (!missingFixtureEntry(error)) {
+          throw error;
+        }
+      }
+    }
+    rmdirSync(root);
+  } catch (error) {
+    if (!missingFixtureEntry(error)) {
+      throw error;
+    }
+  }
+}
 
 export type Observation = Readonly<{
   pid: number;

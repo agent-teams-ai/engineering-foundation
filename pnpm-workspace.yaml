@@ -37,8 +37,9 @@ catalog:
   oxlint: 1.83.0
   oxlint-tsgolint: 7.0.2001
   oxc-parser: 0.142.0
+  parse5: 8.1.1
   proper-lockfile: 4.1.2
-  pnpm: 11.20.0
+  pnpm: 11.28.10
   publint: 0.3.22
   remark-frontmatter: 5.0.0
   remark-gfm: 4.0.1
@@ -53,7 +54,7 @@ catalog:
   "@eslint/core": 1.2.1
   "@typescript-eslint/scope-manager": 8.73.0
   "@typescript-eslint/visitor-keys": 8.73.0
-  eslint: 10.3.0
+  eslint: 10.16.0
   eslint-parser-oxc: 0.1.1
 
 minimumReleaseAge: 0

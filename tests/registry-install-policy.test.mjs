@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { resolveQualificationExecutables } from "../tools/executable-policy.mts";
 import { resolvePnpmInvocation } from "../tools/pnpm-command.mts";
 import { assertPnpmProfileQualificationRoot } from "../tools/dev.mts";
+import { createWindowsNtfsFixture } from "./support/windows-ntfs-fixture.ts";
+import { retainRegistryInstallFailureEvidence } from "./support/registry-install-failure-evidence.ts";
 
 import {
   exactPublicCoordinateDecision,
@@ -22,7 +23,7 @@ const coordinates = [
   { name: "@example/docs-mcp", version: "2.3.4" },
 ];
 const manifest = (name, fields = {}) => JSON.stringify({ name, version: "1.0.0", ...fields });
-const packageManager = "pnpm@11.20.0";
+const packageManager = "pnpm@11.28.10";
 
 async function pnpmCli() {
   const invocation = await resolvePnpmInvocation(process.execPath, packageManager.split("@")[1]);
@@ -35,41 +36,11 @@ function runPnpm(cli, root, args) {
 
 function runBun(cli, root, args) {
   const result = spawnSync(cli, args, { cwd: root, encoding: "utf8" });
-  const failed = result.error !== undefined || result.status !== 0;
-  if (process.platform === "win32" && process.env.RUNNER_TEMP && failed) {
+  if (result.error !== undefined || result.status !== 0) {
     try {
-      const directory = join(
-        process.env.RUNNER_TEMP,
-        "test-timing",
-        "windows-test-e",
-        "bun-seed-diagnostic",
-      );
-      mkdirSync(directory, { recursive: true });
-      const stdout = result.stdout ?? "";
-      const stderr = result.stderr ?? "";
-      writeFileSync(
-        join(directory, `first-failure-${process.pid}.json`),
-        JSON.stringify({
-          fixture: basename(root),
-          args: args.filter((arg) =>
-            /^(?:install|--(?:lockfile-only|ignore-scripts|frozen-lockfile|linker=isolated))$/u.test(
-              arg,
-            ),
-          ),
-          status: result.status,
-          signal: result.signal,
-          spawnErrorCode: result.error?.code ?? null,
-          stdout: stdout.slice(0, 16_384),
-          stderr: stderr.slice(0, 16_384),
-          stdoutCharacters: stdout.length,
-          stderrCharacters: stderr.length,
-          stdoutTruncated: stdout.length > 16_384,
-          stderrTruncated: stderr.length > 16_384,
-        }),
-        { encoding: "utf8", flag: "wx" },
-      );
+      retainRegistryInstallFailureEvidence({ cli, root, args, result });
     } catch {
-      // Diagnostic storage must not replace the original installation failure.
+      // Failure evidence must not replace the original command assertion.
     }
   }
   assert.equal(
@@ -301,7 +272,7 @@ test("pnpm 11 rejects incompatible engines and peers under the repository instal
   } else {
     assert.equal(rootManifest.packageManager, "bun@1.4.3");
   }
-  assert.equal(packageManager, "pnpm@11.20.0");
+  assert.equal(packageManager, "pnpm@11.28.10");
   const cli = await pnpmCli();
   const selected = runPnpm(cli, process.cwd(), ["--version"]);
   assert.equal(selected.status, 0, `${selected.stdout}\n${selected.stderr}`);
@@ -402,8 +373,7 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
     "string",
     "Real install fixtures require an admitted physical Bun executable.",
   );
-  const parent = process.platform === "win32" ? await realpath(homedir()) : tmpdir();
-  const root = await mkdtemp(join(parent, "foundation-bun-strict-"));
+  const root = await createWindowsNtfsFixture("foundation-bun-strict-");
   try {
     const engineRoot = join(root, "engine");
     await mkdir(join(engineRoot, "packages", "engine-dep"), { recursive: true });
@@ -423,33 +393,6 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
         engines: { node: ">=27" },
       }),
     );
-    if (process.platform === "win32") {
-      // Qualify this Bun 1.4.3 lockfile fixture on its manifest's observed NTFS volume.
-      const systemRoot = process.env.SystemRoot;
-      assert.ok(systemRoot && isAbsolute(systemRoot));
-      const query = `
-$ErrorActionPreference = 'Stop'
-$reader = [IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.UTF8Encoding]::new($false))
-try { $manifestPath = $reader.ReadToEnd() } finally { $reader.Dispose() }
-$volumes = @(Get-Volume -FilePath $manifestPath -ErrorAction Stop)
-if ($volumes.Count -ne 1) { throw 'Expected one fixture volume' }
-$volumes[0].FileSystem
-`;
-      const volume = spawnSync(
-        join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-        ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", query],
-        {
-          input: join(engineRoot, "package.json"),
-          encoding: "utf8",
-          timeout: 30_000,
-          maxBuffer: 16_384,
-          windowsHide: true,
-        },
-      );
-      assert.equal(volume.error, undefined, volume.error?.message);
-      assert.equal(volume.status, 0, volume.stderr);
-      assert.equal(volume.stdout.trim(), "NTFS", "Bun lockfile fixture requires NTFS");
-    }
     const engineSeed = runBun(bun, engineRoot, ["install", "--lockfile-only", "--ignore-scripts"]);
     assert.equal(engineSeed.status, 0, bunInstallDiagnostic(engineSeed, "engine lockfile seed"));
     const engineInstall = runBun(bun, engineRoot, [
@@ -458,11 +401,7 @@ $volumes[0].FileSystem
       "--ignore-scripts",
       "--linker=isolated",
     ]);
-    assert.equal(
-      engineInstall.status,
-      0,
-      bunInstallDiagnostic(engineInstall, "engine frozen install"),
-    );
+    assert.equal(engineInstall.status, 0, bunInstallDiagnostic(engineInstall, "engine frozen install"));
     const engineGuard = runInstalledGuard(engineRoot);
     assert.equal(engineGuard.status, 1, engineGuard.stdout + engineGuard.stderr);
     assert.match(`${engineGuard.stdout}\n${engineGuard.stderr}`, /engine mismatch/iu);

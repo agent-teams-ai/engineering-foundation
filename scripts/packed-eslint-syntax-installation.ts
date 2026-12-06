@@ -66,7 +66,7 @@ async function qualifyInstallation(
       "stack-toolchain": input.artifact.archiveFileSpecifier,
     };
     if (explicitHost) {
-      devDependencies["eslint"] = "10.3.0";
+      devDependencies["eslint"] = "10.16.0";
     }
     await writeFile(
       join(root, "package.json"),

@@ -68,7 +68,7 @@ export async function assertNodeOnlyCommandExecution(
         name: "TEST-node-command-profile",
         version: "1.0.0",
         private: true,
-        packageManager: "pnpm@11.20.0",
+        packageManager: "pnpm@11.28.10",
       },
       null,
       2,
@@ -114,7 +114,7 @@ export async function assertNodeOnlyCommandExecution(
     },
   );
   assert.equal(pnpmVersion.status, 0, `${pnpmVersion.stdout}${pnpmVersion.stderr}`);
-  assert.equal(pnpmVersion.stdout.trim(), "11.20.0");
+  assert.equal(pnpmVersion.stdout.trim(), "11.28.10");
 
   const selectedProfile = spawnSync(
     process.execPath,

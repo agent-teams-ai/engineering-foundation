@@ -30,9 +30,14 @@ import {
 import { writeQualityLayout } from "../scripts/packed-quality-layout.ts";
 import { runCommand } from "../scripts/pack-test-support.mjs";
 import { copyPinnedToolchain } from "./features/quality-coverage/copied-toolchain.mjs";
+import { retainQualityClosureFailureEvidence } from "./support/quality-closure-failure-evidence.ts";
+import { createWindowsNtfsFixture } from "./support/windows-ntfs-fixture.ts";
 
-async function createQualityClosureFixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "quality-closure-fixture-"));
+async function createQualityClosureFixture(
+  t,
+  createRoot = () => mkdtemp(join(tmpdir(), "quality-closure-fixture-")),
+) {
+  const root = await createRoot();
   t.after(() => rm(root, { force: true, recursive: true }));
   const consumerRoot = join(root, "source-consumer");
   const source = join(consumerRoot, "node_modules");
@@ -240,41 +245,72 @@ test("quality closure rejects a manifest symlink replacement after snapshot vali
 });
 
 test("quality closure rejects a manifest path replacement after opening it", async (t) => {
-  const fixture = await createQualityClosureFixture(t);
+  const fixture = await createQualityClosureFixture(t, () =>
+    createWindowsNtfsFixture("quality-closure-fixture-"),
+  );
   const { ino } = await lstat(join(fixture.fixtureRoot, "package.json"), { bigint: true });
   if (ino === 0n) {
     t.skip("File IDs are unavailable on this filesystem");
     return;
   }
-  await assert.rejects(
-    copyInstalledClosure(fixture.source, fixture.destination, {
-      afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
-        const original = await lstat(manifestPath, { bigint: true });
-        const retainedPath = `${manifestPath}.retained-original`;
-        // Keep the opened file observable while replacing only its former pathname.
-        await rename(manifestPath, retainedPath);
-        await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }), {
-          flag: "wx",
-        });
-        const [retained, replacement] = await Promise.all([
-          lstat(retainedPath, { bigint: true }),
-          lstat(manifestPath, { bigint: true }),
-        ]);
-        assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
-        assert.ok(replacement.isFile());
-        assert.notEqual(original.ino, 0n);
-        assert.notEqual(replacement.ino, 0n);
-        assert.notDeepEqual([replacement.dev, replacement.ino], [original.dev, original.ino]);
+  const progress = {
+    hookEntered: false,
+    removalCompleted: false,
+    replacementWriteCompleted: false,
+  };
+  let rejectionPresent = false;
+  let rejection;
+  try {
+    await assert.rejects(
+      copyInstalledClosure(fixture.source, fixture.destination, {
+        afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
+          progress.hookEntered = true;
+          const original = await lstat(manifestPath, { bigint: true });
+          const retainedPath = `${manifestPath}.retained-original`;
+          // Keep the opened file observable; replace only its former pathname.
+          await rename(manifestPath, retainedPath);
+          progress.removalCompleted = true;
+          await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }), {
+            flag: "wx",
+          });
+          progress.replacementWriteCompleted = true;
+          const [retained, replacement] = await Promise.all([
+            lstat(retainedPath, { bigint: true }),
+            lstat(manifestPath, { bigint: true }),
+          ]);
+          assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
+          assert.ok(replacement.isFile());
+          assert.notEqual(original.ino, 0n);
+          assert.notEqual(replacement.ino, 0n);
+          assert.notDeepEqual([replacement.dev, replacement.ino], [original.dev, original.ino]);
+        },
+      }).catch((error) => {
+        rejectionPresent = true;
+        rejection = error;
+        throw error;
+      }),
+      (error) => {
+        if (!(error instanceof Error)) {
+          return false;
+        }
+        assert.match(error.message, /Approved workspace fixture manifest identity changed/u, error);
+        return true;
       },
-    }),
-    (error) => {
-      if (!(error instanceof Error)) {
-        return false;
-      }
-      assert.match(error.message, /Approved workspace fixture manifest identity changed/u, error);
-      return true;
-    },
-  );
+    );
+  } catch (assertionFailure) {
+    try {
+      retainQualityClosureFailureEvidence({
+        fixtureRoot: fixture.root,
+        rejectionPresent,
+        rejection,
+        assertionFailure,
+        progress,
+      });
+    } catch {
+      // Evidence cannot replace the original rejection assertion.
+    }
+    throw assertionFailure;
+  }
   await assert.rejects(lstat(fixture.destination), { code: "ENOENT" });
   assert.deepEqual(await readdir(join(fixture.destination, "..")), []);
 });

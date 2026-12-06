@@ -205,7 +205,8 @@ async function main(): Promise<number> {
     "--pm-on-fail=ignore",
     ...(isReadOnlyPack(args) ? ["--config.ignore-scripts=true"] : []),
     ...args,
-    // The Windows native compiler locates its libraries from the resolved exe.
+    // Keep frozen Windows installations physically inside their package owners.
+    // Default store imports have resolved compiler files back to the shared CAS.
     ...(process.platform === "win32" && args[0] === "install" && args[1] === "--frozen-lockfile"
       ? ["--package-import-method=copy"]
       : []),

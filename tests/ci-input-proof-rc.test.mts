@@ -96,7 +96,7 @@ void test(
         JSON.stringify({
           name: "ci-input-proof-release-TEST",
           private: true,
-          packageManager: "pnpm@11.20.0",
+          packageManager: "pnpm@11.28.10",
         }),
       );
       await writeFile(

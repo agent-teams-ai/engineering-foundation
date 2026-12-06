@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+### Patch Changes
+
+- [#520](https://github.com/agent-teams-ai/engineering-foundation/pull/520) [`5b2bb45`](https://github.com/agent-teams-ai/engineering-foundation/commit/5b2bb4506a884a2f1e760964a09d5b495aa0246b) Thanks [@777genius](https://github.com/777genius)! - Index nested feature-directory entries once per source-layout validation, preserving existing diagnostics and public FMS contracts.
+
 ## 0.4.9
 
 ### Patch Changes

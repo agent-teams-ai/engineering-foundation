@@ -186,42 +186,6 @@ test("qualified reader refuses wrong claimed package identity and unsafe archive
   );
 });
 
-async function readExpectedHardlink(
-  path: string,
-  expected: Awaited<ReturnType<typeof lstat>>,
-): Promise<Buffer> {
-  const handle = await open(path, "r");
-  try {
-    const actual = await handle.stat({ bigint: true });
-    assert.deepEqual(
-      [actual.dev, actual.ino, actual.nlink],
-      [expected.dev, expected.ino, expected.nlink],
-    );
-    return await handle.readFile();
-  } finally {
-    await handle.close();
-  }
-}
-
-async function writeExpectedHardlink(
-  path: string,
-  expected: Awaited<ReturnType<typeof lstat>>,
-  bytes: Buffer,
-): Promise<void> {
-  const handle = await open(path, "r+");
-  try {
-    const actual = await handle.stat({ bigint: true });
-    assert.deepEqual(
-      [actual.dev, actual.ino, actual.nlink],
-      [expected.dev, expected.ino, expected.nlink],
-    );
-    await handle.truncate(0);
-    await handle.writeFile(bytes);
-  } finally {
-    await handle.close();
-  }
-}
-
 test("installed payload verification accepts hardlinks and rejects changed bytes", async (t) => {
   const fixture = await snapshot(t);
   const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
@@ -236,37 +200,43 @@ test("installed payload verification accepts hardlinks and rejects changed bytes
   const licenseAlias = join(fixture.parent, "installed-license-alias");
   await rename(license, licenseAlias);
   await link(licenseAlias, license);
-  const before = await lstat(license, { bigint: true });
-  const alias = await lstat(licenseAlias, { bigint: true });
-  assert.equal(before.isFile(), true);
-  assert.equal(before.isSymbolicLink(), false);
-  assert.ok(before.nlink > 1n);
-  assert.deepEqual([alias.dev, alias.ino, alias.nlink], [before.dev, before.ino, before.nlink]);
-  const handle = await open(license, "r");
+  const originalHandle = await open(license, "r");
+  const aliasHandle = await open(licenseAlias, "r+");
   try {
-    const opened = await handle.stat({ bigint: true });
+    const before = await originalHandle.stat({ bigint: true });
+    const alias = await aliasHandle.stat({ bigint: true });
+    assert.ok(before.isFile());
+    assert.ok(before.nlink > 1n);
+    assert.deepEqual([alias.dev, alias.ino, alias.nlink], [before.dev, before.ino, before.nlink]);
+    const originalLicense = await originalHandle.readFile();
+    await verifyInstalledTargetPayload(packageRoot, target);
+    const after = await originalHandle.stat({ bigint: true });
     assert.deepEqual(
-      [opened.dev, opened.ino, opened.nlink],
-      [before.dev, before.ino, before.nlink],
+      [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
+      [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
     );
+    const changedLicense = Buffer.from("changed fixture license\n");
+    await aliasHandle.truncate(0);
+    const changed = await aliasHandle.write(changedLicense, 0, changedLicense.length, 0);
+    assert.equal(changed.bytesWritten, changedLicense.length);
+    await assert.rejects(
+      verifyInstalledTargetPayload(packageRoot, target),
+      /differs from original qualified bytes/u,
+    );
+    await aliasHandle.truncate(0);
+    const restored = await aliasHandle.write(originalLicense, 0, originalLicense.length, 0);
+    assert.equal(restored.bytesWritten, originalLicense.length);
+    const restoredHandle = await open(license, "r");
+    try {
+      assert.deepEqual(await restoredHandle.readFile(), originalLicense);
+    } finally {
+      await restoredHandle.close();
+    }
+    await verifyInstalledTargetPayload(packageRoot, target);
   } finally {
-    await handle.close();
+    await aliasHandle.close();
+    await originalHandle.close();
   }
-  await verifyInstalledTargetPayload(packageRoot, target);
-  const after = await lstat(license, { bigint: true });
-  assert.deepEqual(
-    [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
-    [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
-  );
-  const originalLicense = await readExpectedHardlink(license, before);
-  await writeExpectedHardlink(licenseAlias, before, Buffer.from("changed fixture license\n"));
-  await assert.rejects(
-    verifyInstalledTargetPayload(packageRoot, target),
-    /differs from original qualified bytes/u,
-  );
-  await writeExpectedHardlink(licenseAlias, before, originalLicense);
-  assert.deepEqual(await readExpectedHardlink(license, before), originalLicense);
-  await verifyInstalledTargetPayload(packageRoot, target);
   await writeFile(join(packageRoot, "dist", "index.js"), "export const forged = true;\n");
   await assert.rejects(
     verifyInstalledTargetPayload(packageRoot, target),

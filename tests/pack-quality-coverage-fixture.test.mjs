@@ -266,33 +266,39 @@ test("quality closure rejects a manifest path replacement after opening it", asy
       copyInstalledClosure(fixture.source, fixture.destination, {
         afterFixtureSnapshotManifestOpened: async ({ manifestPath }) => {
           progress.hookEntered = true;
-          const original = await lstat(manifestPath, { bigint: true });
-          const retainedPath = `${manifestPath}.retained-original`;
-          // Keep the opened file observable; replace only its former pathname.
-          await rename(manifestPath, retainedPath);
-          progress.removalCompleted = true;
-          const replacement = await open(manifestPath, "wx");
+          const originalHandle = await open(manifestPath, "r");
           try {
-            const replacementMetadata = await replacement.stat({ bigint: true });
+            const original = await originalHandle.stat({ bigint: true });
+            const retainedPath = `${manifestPath}.retained-original`;
+            // Keep the opened file observable while replacing only its former pathname.
+            await rename(manifestPath, retainedPath);
+            progress.removalCompleted = true;
+            const retained = await lstat(retainedPath, { bigint: true });
+            assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
+            const replacement = await open(manifestPath, "wx");
+            try {
+              const replacementMetadata = await replacement.stat({ bigint: true });
+              assert.ok(replacementMetadata.isFile());
+              assert.notDeepEqual(
+                [replacementMetadata.dev, replacementMetadata.ino],
+                [original.dev, original.ino],
+              );
+              await replacement.writeFile(JSON.stringify({ name: "@fixture/public-api" }));
+            } finally {
+              await replacement.close();
+            }
+            progress.replacementWriteCompleted = true;
+            const replacementMetadata = await lstat(manifestPath, { bigint: true });
             assert.ok(replacementMetadata.isFile());
+            assert.notEqual(original.ino, 0n);
+            assert.notEqual(replacementMetadata.ino, 0n);
             assert.notDeepEqual(
               [replacementMetadata.dev, replacementMetadata.ino],
               [original.dev, original.ino],
             );
-            await replacement.writeFile(JSON.stringify({ name: "@fixture/public-api" }));
           } finally {
-            await replacement.close();
+            await originalHandle.close();
           }
-          progress.replacementWriteCompleted = true;
-          const [retained, replacement] = await Promise.all([
-            lstat(retainedPath, { bigint: true }),
-            lstat(manifestPath, { bigint: true }),
-          ]);
-          assert.deepEqual([retained.dev, retained.ino], [original.dev, original.ino]);
-          assert.ok(replacement.isFile());
-          assert.notEqual(original.ino, 0n);
-          assert.notEqual(replacement.ino, 0n);
-          assert.notDeepEqual([replacement.dev, replacement.ino], [original.dev, original.ino]);
         },
       }).catch((error) => {
         rejectionPresent = true;

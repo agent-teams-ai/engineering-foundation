@@ -39,3 +39,23 @@ void test("a directory named like an Object prototype key is no role directory",
     ["entry-unmapped", "entry-unmapped"],
   );
 });
+
+void test("empty nested directories remain visible to container and role checks", () => {
+  const input = exampleModule();
+  assert.deepEqual(codesOf(input), []);
+  const report = checkFeatureModule({
+    ...input,
+    emptyDirectories: [
+      "src/features/orders/features/unknown-child",
+      "src/features/orders/features/pricing/unknown-role",
+      "src/features/orders/features/pricing/contracts/empty-nested-dir",
+    ],
+  });
+  assert.deepEqual(
+    report.diagnostics.map(({ code, path }) => ({ code, path })),
+    [
+      { code: "entry-unmapped", path: "src/features/orders/features/pricing/unknown-role" },
+      { code: "feature-undeclared", path: "src/features/orders/features/unknown-child" },
+    ],
+  );
+});

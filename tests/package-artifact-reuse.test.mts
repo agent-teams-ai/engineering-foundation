@@ -186,6 +186,29 @@ test("qualified reader refuses wrong claimed package identity and unsafe archive
   );
 });
 
+async function readExpectedHardlink(path: string, expected: Awaited<ReturnType<typeof lstat>>): Promise<Buffer> {
+  const handle = await open(path, "r");
+  try {
+    const actual = await handle.stat({ bigint: true });
+    assert.deepEqual([actual.dev, actual.ino, actual.nlink], [expected.dev, expected.ino, expected.nlink]);
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
+async function writeExpectedHardlink(path: string, expected: Awaited<ReturnType<typeof lstat>>, bytes: Buffer): Promise<void> {
+  const handle = await open(path, "r+");
+  try {
+    const actual = await handle.stat({ bigint: true });
+    assert.deepEqual([actual.dev, actual.ino, actual.nlink], [expected.dev, expected.ino, expected.nlink]);
+    await handle.truncate(0);
+    await handle.writeFile(bytes);
+  } finally {
+    await handle.close();
+  }
+}
+
 test("installed payload verification accepts hardlinks and rejects changed bytes", async (t) => {
   const fixture = await snapshot(t);
   const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
@@ -222,13 +245,14 @@ test("installed payload verification accepts hardlinks and rejects changed bytes
     [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
     [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
   );
-  const originalLicense = await readFile(license);
-  await writeFile(licenseAlias, "changed fixture license\n");
+  const originalLicense = await readExpectedHardlink(license, before);
+  await writeExpectedHardlink(licenseAlias, before, Buffer.from("changed fixture license\n"));
   await assert.rejects(
     verifyInstalledTargetPayload(packageRoot, target),
     /differs from original qualified bytes/u,
   );
-  await writeFile(licenseAlias, originalLicense);
+  await writeExpectedHardlink(licenseAlias, before, originalLicense);
+  assert.deepEqual(await readExpectedHardlink(license, before), originalLicense);
   await verifyInstalledTargetPayload(packageRoot, target);
   await writeFile(join(packageRoot, "dist", "index.js"), "export const forged = true;\n");
   await assert.rejects(

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   lstat,
   mkdir,
+  open,
   mkdtemp,
   readFile,
   readdir,
@@ -270,9 +271,18 @@ test("quality closure rejects a manifest path replacement after opening it", asy
           // Keep the opened file observable; replace only its former pathname.
           await rename(manifestPath, retainedPath);
           progress.removalCompleted = true;
-          await writeFile(manifestPath, JSON.stringify({ name: "@fixture/public-api" }), {
-            flag: "wx",
-          });
+          const replacement = await open(manifestPath, "wx");
+          try {
+            const replacementMetadata = await replacement.stat({ bigint: true });
+            assert.ok(replacementMetadata.isFile());
+            assert.notDeepEqual(
+              [replacementMetadata.dev, replacementMetadata.ino],
+              [original.dev, original.ino],
+            );
+            await replacement.writeFile(JSON.stringify({ name: "@fixture/public-api" }));
+          } finally {
+            await replacement.close();
+          }
           progress.replacementWriteCompleted = true;
           const [retained, replacement] = await Promise.all([
             lstat(retainedPath, { bigint: true }),

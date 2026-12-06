@@ -102,7 +102,9 @@ function indexEntries(
     for (let index = 1; index < parts.length; index += 1) {
       const parent = parts.slice(0, index).join("/");
       const name = parts[index];
-      if (name === undefined) { continue; }
+      if (name === undefined) {
+        continue;
+      }
       let entries = indexed.get(parent);
       if (entries === undefined) {
         entries = new Map<string, boolean>();
@@ -112,10 +114,17 @@ function indexEntries(
       entries.set(name, isDirectory || entries.get(name) === true);
     }
   }
-  for (const path of paths) { add(path, false); }
-  for (const path of emptyDirectories) { add(path, true); }
-  return (directory) => [...(indexed.get(directory) ?? new Map<string, boolean>())]
-    .map(([name, isDirectory]) => ({ name, directory: isDirectory }));
+  for (const path of paths) {
+    add(path, false);
+  }
+  for (const path of emptyDirectories) {
+    add(path, true);
+  }
+  return (directory) =>
+    [...(indexed.get(directory) ?? new Map<string, boolean>())].map(([name, isDirectory]) => ({
+      name,
+      directory: isDirectory,
+    }));
 }
 
 function checkContainer(

@@ -90,7 +90,10 @@ async function installedFile(modules: string, candidate: string): Promise<string
   // Preserve installed file identity for a hardlinked package leaf.
   const filename = join(await realpath(dirname(candidate)), basename(candidate));
   assert.ok(filename.startsWith(modules + sep), "Candidate must resolve from this installation");
-  assert.ok((await lstat(filename)).isFile(), "Installed metadata and entries must be regular files");
+  assert.ok(
+    (await lstat(filename)).isFile(),
+    "Installed metadata and entries must be regular files",
+  );
   return filename;
 }
 
@@ -99,7 +102,9 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
   const eslintManifest = await installedFile(modules, stack.resolve("eslint/package.json"));
   assert.equal(await installedVersion(eslintManifest, "eslint"), "10.16.0");
   const eslint = createRequire(eslintManifest);
-  const configArray = createRequire(await installedFile(modules, eslint.resolve("@eslint/config-array")));
+  const configArray = createRequire(
+    await installedFile(modules, eslint.resolve("@eslint/config-array")),
+  );
   for (const issuer of [eslint, configArray]) {
     assert.equal(
       await installedVersion(
@@ -116,19 +121,25 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     ),
     "7.1.2",
   );
-  const parserManifest = await installedFile(modules, stack.resolve("eslint-parser-oxc/package.json"));
+  const parserManifest = await installedFile(
+    modules,
+    stack.resolve("eslint-parser-oxc/package.json"),
+  );
   assert.equal(await installedVersion(parserManifest, "eslint-parser-oxc"), "0.1.1");
   const parser = createRequire(parserManifest);
-  const scopeManifest = await installedFile(modules, stack.resolve("@typescript-eslint/scope-manager/package.json"));
+  const scopeManifest = await installedFile(
+    modules,
+    stack.resolve("@typescript-eslint/scope-manager/package.json"),
+  );
   assert.equal(
     scopeManifest,
     await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager/package.json")),
-    "Parser and retained rules must resolve the same physical scope package",
+    "Parser and retained rules must resolve the same installed scope package",
   );
   assert.equal(
     await installedFile(modules, stack.resolve("@typescript-eslint/scope-manager")),
     await installedFile(modules, parser.resolve("@typescript-eslint/scope-manager")),
-    "Parser and retained rules must resolve the same physical scope entry",
+    "Parser and retained rules must resolve the same installed scope entry",
   );
   assert.equal(await installedVersion(scopeManifest, "@typescript-eslint/scope-manager"), "8.73.0");
   const scope = createRequire(scopeManifest);
@@ -137,7 +148,10 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     [scope, "@typescript-eslint/types"],
     [scope, "@typescript-eslint/visitor-keys"],
   ] as const) {
-    assert.equal(await installedVersion(await installedFile(modules, issuer.resolve(`${name}/package.json`)), name), "8.73.0");
+    assert.equal(
+      await installedVersion(await installedFile(modules, issuer.resolve(`${name}/package.json`)), name),
+      "8.73.0",
+    );
   }
 }
 

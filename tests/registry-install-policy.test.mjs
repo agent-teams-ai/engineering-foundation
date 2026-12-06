@@ -401,7 +401,11 @@ test("real Bun frozen installs reuse engine and peer fixtures through the connec
       "--ignore-scripts",
       "--linker=isolated",
     ]);
-    assert.equal(engineInstall.status, 0, bunInstallDiagnostic(engineInstall, "engine frozen install"));
+    assert.equal(
+      engineInstall.status,
+      0,
+      bunInstallDiagnostic(engineInstall, "engine frozen install"),
+    );
     const engineGuard = runInstalledGuard(engineRoot);
     assert.equal(engineGuard.status, 1, engineGuard.stdout + engineGuard.stderr);
     assert.match(`${engineGuard.stdout}\n${engineGuard.stderr}`, /engine mismatch/iu);

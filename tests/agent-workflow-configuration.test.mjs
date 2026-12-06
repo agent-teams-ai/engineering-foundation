@@ -51,11 +51,7 @@ function workflowFailureDiagnostic(stdout) {
 function assertWorkflowSucceeded(result, profile) {
   const diagnostic = result.status === 0 ? undefined : workflowFailureDiagnostic(result.stdout);
   try {
-    assert.equal(
-      result.status,
-      0,
-      diagnostic ? `${diagnostic.code} (${profile})` : "workflow exit",
-    );
+    assert.equal(result.status, 0, diagnostic ? `${diagnostic.code} (${profile})` : "workflow exit");
   } catch (error) {
     if (error instanceof assert.AssertionError && diagnostic !== undefined) {
       error.cause = diagnostic;

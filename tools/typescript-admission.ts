@@ -42,7 +42,11 @@ async function admittedFile(path: string, root: string): Promise<string> {
         metadata === undefined
           ? null
           : {
-              kind: metadata.isSymbolicLink() ? "symlink" : metadata.isDirectory() ? "directory" : "other",
+              kind: metadata.isSymbolicLink()
+                ? "symlink"
+                : metadata.isDirectory()
+                  ? "directory"
+                  : "other",
               mode: metadata.mode,
               device: metadata.dev,
               inode: metadata.ino,

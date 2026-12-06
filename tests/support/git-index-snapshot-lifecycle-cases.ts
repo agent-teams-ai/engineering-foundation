@@ -87,14 +87,20 @@ function registerReadLifetimeCases(): void {
       assert.equal(settled, false, "the pending admitted read still owns the snapshot");
       assert.deepEqual(await fs.readFile(join(owned, "index")), fixture.bytes);
       assert.ok(retained !== undefined);
-      await assert.rejects(retained("git", [], { cwd: fixture.root }), /snapshot is closed to new reads/u);
+      await assert.rejects(
+        retained("git", [], { cwd: fixture.root }),
+        /snapshot is closed to new reads/u,
+      );
       assert.equal(count, 2, "closed admission must not call the executor");
       release.resolve();
       await rejected;
       assert.ok(delayed !== undefined);
       assert.equal((await delayed).stdout, "tracked.txt\0");
       await assert.rejects(fs.lstat(owned), { code: "ENOENT" });
-      await assert.rejects(retained("git", [], { cwd: fixture.root }), /snapshot is closed to new reads/u);
+      await assert.rejects(
+        retained("git", [], { cwd: fixture.root }),
+        /snapshot is closed to new reads/u,
+      );
       assert.equal(count, 2);
       assert.deepEqual(await fs.readFile(fixture.index), fixture.bytes);
       assert.equal(
@@ -384,7 +390,11 @@ async function runCleanupCase(scenario: CleanupCase): Promise<void> {
           "retained foreign index",
         );
       }
-      if (scenario === "directory-leaf" || scenario === "unknown-directory" || scenario === "posix") {
+      if (
+        scenario === "directory-leaf" ||
+        scenario === "unknown-directory" ||
+        scenario === "posix"
+      ) {
         const name = scenario === "directory-leaf" ? "index" : "unknown";
         assert.equal(await fs.readFile(join(owned, name, "canary"), "utf8"), "retained child");
       }

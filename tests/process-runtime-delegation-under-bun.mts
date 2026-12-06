@@ -19,6 +19,7 @@ import { readProcessFailureFacts } from "../packages/engineering-foundation/dist
 import {
   observeOwnedPid,
   proveDarwinRetainedGroup,
+  retainedFixtureSource,
   removeWindowsFixtureRoot,
   waitForFixtureMarker,
   type Observation,

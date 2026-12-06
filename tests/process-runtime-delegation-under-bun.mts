@@ -167,26 +167,19 @@ function retainedFixtureSource(
   readyMarker?: string,
   releaseMarker?: string,
 ): string {
-  const descendant = [
-    `const fs=require("node:fs");`,
-    `process.on("SIGTERM",()=>{});`,
-    `fs.writeFileSync(${JSON.stringify(childReadyMarker)},"ready");`,
-    `setInterval(()=>{},1000)`,
-  ].join("");
-  return [
-    `const fs=require("node:fs");`,
-    `const cp=require("node:child_process");`,
-    `const child=cp.spawn(process.execPath,["-e",${JSON.stringify(descendant)}],{stdio:"ignore"});`,
-    `child.once("error",error=>{process.stderr.write(String(error));process.exitCode=91;});`,
-    `fs.writeFileSync(${JSON.stringify(identityMarker)},JSON.stringify({parent:process.pid,descendant:child.pid,host:process.ppid}));`,
-    `const deadline=Date.now()+${String(managedLifetimeMs)};`,
-    `const waitFor=async path=>{while(!fs.existsSync(path)){if(Date.now()>=deadline)throw new Error("marker readiness expired");await new Promise(resolve=>setTimeout(resolve,2));}};`,
-    `(async()=>{await waitFor(${JSON.stringify(childReadyMarker)});`,
-    readyMarker === undefined ? `` : `fs.writeFileSync(${JSON.stringify(readyMarker)},"ready");`,
+  const descendant = `const fs=require("node:fs");process.on("SIGTERM",()=>{});fs.writeFileSync(${JSON.stringify(childReadyMarker)},"ready");setInterval(()=>{},1000);`;
+  const ready = readyMarker === undefined ? "" : `fs.writeFileSync(${JSON.stringify(readyMarker)},"ready");`;
+  const release =
     releaseMarker === undefined
       ? `setInterval(()=>{},1000);`
-      : `await waitFor(${JSON.stringify(releaseMarker)});process.exit(0);`,
-    `})().catch(error=>{process.stderr.write(String(error));process.exitCode=93;});`,
+      : `await waitFor(${JSON.stringify(releaseMarker)});process.exit(0);`;
+  return [
+    `const fs=require("node:fs");const cp=require("node:child_process");`,
+    `const child=cp.spawn(process.execPath,["-e",${JSON.stringify(descendant)}],{stdio:"ignore"});`,
+    `child.once("error",error=>{process.stderr.write(String(error));process.exitCode=91;});`,
+    `fs.writeFileSync(${JSON.stringify(identityMarker)},JSON.stringify({parent:process.pid,descendant:child.pid,host:process.ppid}));const deadline=Date.now()+${String(managedLifetimeMs)};`,
+    `const waitFor=async path=>{while(!fs.existsSync(path)){if(Date.now()>=deadline)throw new Error("marker readiness expired");await new Promise(resolve=>setTimeout(resolve,2));}};`,
+    `(async()=>{await waitFor(${JSON.stringify(childReadyMarker)});${ready}${release}})().catch(error=>{process.stderr.write(String(error));process.exitCode=93;});`,
   ].join("");
 }
 
@@ -607,6 +600,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     }
   }
 
+  let result: Record<string, unknown> | undefined;
   try {
     await Promise.all([
       waitForFixtureMarker(markers.identity, run, readinessMs),
@@ -678,7 +672,7 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     await assert.rejects(readFile(join(custody.control, "request.json")), { code: "ENOENT" });
     await assert.rejects(lstat(custody.control), { code: "ENOENT" });
     assert.ok(outcome);
-    return {
+    result = {
       mode,
       identity,
       wrapper: custody.wrapper,
@@ -694,21 +688,28 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     primaryFailed = true;
     primaryPhase = phase;
     primaryError = error;
-    throw error;
-  } finally {
-    try {
-      await retireWindowsFixture();
-    } catch (retirementError) {
-      if (primaryFailed) {
-        throw new AggregateError(
-          [primaryError, retirementError],
-          `Windows ${mode} fixture and retirement both failed.`,
-          { cause: retirementError },
-        );
-      }
-      throw retirementError;
-    }
   }
+  let retirementFailed = false;
+  let retirementError: unknown;
+  try {
+    await retireWindowsFixture();
+  } catch (error) {
+    retirementFailed = true;
+    retirementError = error;
+  }
+  if (primaryFailed) {
+    if (retirementFailed) {
+      throw new AggregateError(
+        [primaryError, retirementError],
+        `Windows ${mode} fixture and retirement both failed.`,
+        { cause: retirementError },
+      );
+    }
+    throw primaryError;
+  }
+  if (retirementFailed) throw retirementError;
+  assert.ok(result);
+  return result;
 }
 
 try {

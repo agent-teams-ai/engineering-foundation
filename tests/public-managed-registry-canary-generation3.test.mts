@@ -217,8 +217,8 @@ function parseReceiptSchema(source: string): ReceiptSchema {
 }
 
 const syntheticRuntime = {
-  nodeVersion: "26.11.1",
-  pnpmVersion: "11.20.0",
+  nodeVersion: "26.12.1",
+  pnpmVersion: "11.28.10",
   platform: "linux",
   architecture: "x64",
 } as const;
@@ -350,16 +350,16 @@ test("Host overload preserves generation2 and emits the closed generation3 quali
   });
   assert.deepEqual(receipt.policy, {
     id: "agent-teams.docs-protocol-current-policy",
-    version: "3.0.0",
+    version: "3.3.0",
     sourceDigest: successor.runtimePolicy.sourceDigest,
   });
   assert.deepEqual(receipt.runtime, {
     selectedLane: "node-26-managed-qualified",
-    node: ">=26.0.0 <27",
+    node: ">=26.12.1 <27",
     pnpm: ">=11.17.0 <12",
     qualificationRuntime: {
-      nodeVersion: "26.11.1",
-      pnpmVersion: "11.20.0",
+      nodeVersion: "26.12.1",
+      pnpmVersion: "11.28.10",
       platform: "linux",
       architecture: "x64",
     },

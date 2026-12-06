@@ -5,6 +5,7 @@
     "tests/public-api-growth-input-stability-cases.ts"
   ],
   "files": [
+    "packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts",
     "packages/engineering-foundation/tests/public-api-native-async-cases.ts",
     "packages/engineering-foundation/tests/public-api-async-classification-cases.ts",
     "tests/support/native-public-api-fixture.ts",

@@ -4,8 +4,6 @@ import { assertConsumerIntegrationProfileSchema } from "./consumer-integration-s
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
 import { parseJsonRecord } from "./strict-json-record.js";
 
-const managedPnpmVersion = "11.20.0";
-
 function decode(bytes: Uint8Array, subject: string): string {
   const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   if (source.startsWith("\uFEFF") || source.includes("\u0000")) {
@@ -49,8 +47,29 @@ export async function projectManagedGenerationProfile(input: {
   return Buffer.from(source, "utf8");
 }
 
-/** The managed transition owns these exact runtime fields; every other manifest field is retained. */
-export function projectManagedGenerationRuntime(bytes: Uint8Array, node: string): Uint8Array {
+function hasDeclaredNodeEngine(engines: unknown): boolean {
+  if (engines === undefined) {
+    return false;
+  }
+  if (typeof engines !== "object" || engines === null || Array.isArray(engines)) {
+    throw new TypeError("Managed generation transition requires an object engines declaration.");
+  }
+  if (!Object.hasOwn(engines, "node")) {
+    return false;
+  }
+  if (!("node" in engines) || typeof engines.node !== "string" || engines.node.trim() === "") {
+    throw new TypeError("Managed generation transition requires a nonempty Node engine string.");
+  }
+  return true;
+}
+
+/** Forward2-to3 retains declared Host Node compatibility; real strict installs admit both runtimes. */
+export function projectManagedGenerationRuntime(
+  bytes: Uint8Array,
+  node: string,
+  pnpmVersion: "11.20.0" | "11.28.10",
+  preserveDeclaredNodeEngine = false,
+): Uint8Array {
   let source = decode(bytes, "package.json");
   const manifest = parseJsonRecord(source);
   if (
@@ -60,12 +79,13 @@ export function projectManagedGenerationRuntime(bytes: Uint8Array, node: string)
     throw new TypeError("Managed generation transition requires the exact existing pnpm manager.");
   }
   const engines = manifest["engines"];
+  const preserveNode = preserveDeclaredNodeEngine && hasDeclaredNodeEngine(engines);
   for (const [path, value] of [
-    [["packageManager"], `pnpm@${managedPnpmVersion}`],
+    [["packageManager"], `pnpm@${pnpmVersion}`],
     ...(typeof engines === "object" && engines !== null && Object.hasOwn(engines, "pnpm")
-      ? [[["engines", "pnpm"], managedPnpmVersion] as const]
+      ? [[["engines", "pnpm"], pnpmVersion] as const]
       : []),
-    [["engines", "node"], node],
+    ...(preserveNode ? [] : [[["engines", "node"], node] as const]),
   ] as const) {
     source = applyEdits(
       source,

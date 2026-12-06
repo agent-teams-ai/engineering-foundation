@@ -40,6 +40,7 @@ export const SCRIPT_IDS = new Set([
   "architecture:patterns:test",
   "dead-code:check",
   "docs:terminology:check",
+  "docs:references:e2e",
   "nx:graph:check",
   "node-compatibility:qualification",
   "npm-package-bootstrap:candidate-evidence",
@@ -87,6 +88,11 @@ export const SCRIPT_IDS = new Set([
 ]);
 
 export const TOOL_COMMANDS: Readonly<Record<string, ToolCommand>> = Object.freeze({
+  "docs:references:e2e": {
+    entry: "scripts/docs-reference-snapshots-e2e.ts",
+    args: [],
+    role: "node-qualification",
+  },
   "standards:check": {
     entry: "scripts/check-engineering-quality-standard.mts",
     args: [],

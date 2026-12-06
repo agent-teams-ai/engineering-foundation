@@ -30,6 +30,7 @@ const names = [
   "unified",
   "unist-util-visit",
   "vfile",
+  "parse5",
 ];
 
 test("SBOM package URLs encode every segment and version without escaping the scope separator", () => {

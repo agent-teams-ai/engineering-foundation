@@ -220,8 +220,10 @@ cancellable, symlink-free and snapshot-revalidated before evidence is returned.
 The released version 1 schema and loader remain available to external consumers;
 adopting version 2 is still an explicit consumer policy change.
 
-The additive schema v3 contract is pending combined implementation validation
-and package qualification; it is not a release or consumer-adoption claim.
+The additive schema v3 contract is recorded in the
+[Foundation 1.2.0 changelog](../../packages/engineering-foundation/CHANGELOG.md).
+Availability in a chosen registry artifact and consumer adoption still require
+their own evidence; this repository continues to select v2.
 It adds optional `rootPackage: true` to select the named root `package.json` as
 dependency authority only for declared governed roots that it owns. Root-only
 configuration uses `packageRoots: []`; empty selectors otherwise remain invalid.
@@ -408,6 +410,14 @@ The Markdown AST and slugger live only in an outbound adapter. Product-specific
 headings, terminology, code anchors, catalogs, and diagrams remain in the
 consumer repository. A documentation website or visual search surface is not a
 foundation concern and requires explicit product-owner approval.
+
+### Documentation.local-references
+
+The additive [v2 historical-artifact contract](../reference/documentation-local-references.md)
+binds an explicit source path, raw SHA-256 and complete absolute-reference
+occurrence set. Full roots and all ordinary reference checks remain active.
+Only fully matched historical occurrences become visible information; stale
+declarations and changed bytes reject. The v1 schema remains unchanged.
 
 ### Contract evolution
 
@@ -753,6 +763,34 @@ The JSON report keeps future SARIF conversion possible: SARIF requires stable
 rule identifiers and recommends versioned partial fingerprints that avoid
 absolute line numbers. The native foundation report remains smaller and
 agent-oriented until a real SARIF consumer exists.
+
+### Proposed lifecycle and recovery conformance
+
+The [owner-routed research](https://github.com/agent-teams-ai/engineering-research/blob/e2a5f6c47e008f93094dc88ed39ea9618722f28d/docs/lessons/preimplementation-decisions.md#priorities-before-the-affected-implementation)
+identifies reusable development-time test laws for future plugin and fleet
+profiles. This is an extraction candidate, not an implemented capability,
+consumer activation, production dependency or additional release gate.
+
+Use the existing extraction invariant and executable-specification mechanism
+when named consumers demonstrate the same semantics. Keep deterministic
+fixtures and report adapters shared from the start; owners supply their real
+ports, policy, durable stores and expected observations. Do not extract similar
+syntax with different authority, custody or recovery guarantees.
+
+Candidate cases include stale receiver authority, a committed effect with lost
+acknowledgement, expiry while work remains physically alive, duplicate delivery,
+late old-generation cleanup, incompatible state and rollback with fresh
+authority. A shared last-allowance race applies only when the selected quota
+scope spans independently admitted partitions. Observe physical release and
+useful successor work separately from logical completion or readiness.
+
+Reuse existing consumer cases before adding uncovered traces. Each adopted
+fixture records the selected profile, original identity, fault point, actual
+receiver observation and retained obligation; a fake store alone cannot qualify
+a production-store or provider guarantee. Architecture-specific laws remain
+opt-in. Product lifecycle, placement, policy and custody decisions stay with
+their existing owners; Foundation does not implement a runtime scheduler,
+update engine or recovery coordinator.
 
 ## External standards
 

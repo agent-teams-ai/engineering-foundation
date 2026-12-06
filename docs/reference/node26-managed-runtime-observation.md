@@ -150,7 +150,7 @@ workspace, root and virtual locks, tarball integrity and runtime identity are
 rechecked. Root deletion remains contingent on finite settled process facts
 and independently checked physical custody; facts are not an external settlement service.
 
-Repository test selection explicitly assigns six private managed-runtime suites
+Repository test selection explicitly assigns nine private managed-runtime suites
 to Linux x64 through the finite policy in `scripts/check-test-manifests.mjs`.
 The three restored suites and typed custody suite join observation and process
 in canonical shard 4 and its coverage projection, without changing mandatory
@@ -189,3 +189,21 @@ cooperative process-group containment. Provisioned TEST bytes prove neither
 vendor authenticity nor central authorization.
 Artifact provenance, managed behavioral receipts, canary, release, consumer
 adoption, activation, backup and recovery belong to later checkpoints/owners.
+
+## Current policy 3.3 offline metadata qualification
+
+[ADR-0080](../decisions/0080-patched-managed-pnpm-policy.md) retains the
+current pnpm 11.28.10 offline regression to the closed Linux x64 inventory in
+shard 4. The independent historical custody tests and their exact pnpm 11.20.0
+package remain unchanged. `scripts/provision-current-managed-pnpm.ts` verifies
+the pinned public archive and actual executable before exporting
+`CURRENT_MANAGED_TEST_PNPM_ROOT` to shards 4, 6 and 8. Shard 6 retains actual
+public canary receipt observation. Shard 8 also checks strict
+installation on physical Node 24.22.3 and 26.12.1. A missing required tool fails.
+
+The new test obtains metadata and tarball bytes from an owned loopback registry
+through genuine online pnpm installation. It then proves cold offline metadata
+refusal and warm offline fetch/install under release-age and trust policy,
+without HTTP requests, lockfile changes, lifecycle execution or pnpm hooks.
+Windows and macOS keep their previous portable coverage; this Linux target
+qualification does not claim an additional managed platform.

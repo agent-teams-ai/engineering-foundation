@@ -268,6 +268,7 @@ export async function qualifySupportingMcp(root, authority, coordinate) {
     installedDocsRoot: install.installedDocsRoot,
     installedMcpRoot: install.installedMcpRoot,
     mcpVersion: coordinate.version,
+    queryQualification: "published-baseline",
   });
   return Object.freeze({
     install: install.receipt,

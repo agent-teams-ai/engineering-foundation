@@ -480,12 +480,15 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-authority-lifecycle.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-rollback-authority.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-generation-projectors.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-source-installation.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/managed-upgrade-runtime-profile.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-upgrade-runtime.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-committed-restoration.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-current-selection.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-restoration-preparation.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-restoration-scope.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-restoration.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-retained-source-verifier.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/agents-route-adapter-v1.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/bounded-repository-topology.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-v2-authority-validator.ts
@@ -499,6 +502,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-clock.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-environment.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-integration-repository.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-integration-runtime.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-repository-files.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-restoration-evidence.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-restoration-finalization.ts
@@ -576,6 +580,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-restoration.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-upgrade-sandbox.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-upgrade-target.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-retained-source-verifier.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/package-consumer-asset-catalog.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-validator-v1.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-validator-v2.ts
@@ -709,6 +714,10 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-input-observation.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-committed-restoration.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-managed-restoration.test.ts
+      - packages/docs-protocol-agent-teams/tests/consumer-node-engine-compatibility.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline.test.ts
+      - packages/docs-protocol-agent-teams/tests/managed-current-pnpm-offline-fixture.ts
+      - packages/docs-protocol-agent-teams/tests/consumer-retained-source-verifier.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/public-managed-registry-canary-generation3-fixtures.ts
       - packages/docs-protocol-agent-teams/tests/consumer-upgrade-generation3.test.ts
@@ -720,6 +729,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-restoration-authority-cases.ts
       - packages/docs-protocol-agent-teams/tests/consumer-execution-schema-fixtures.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-authority-response-streaming.test.mjs
+      - packages/docs-protocol-agent-teams/tests/consumer-authority-http-cases.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-characterization.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-cli-json.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-integration-e2e.test.mjs
@@ -728,6 +738,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/managed-runtime-probe-fixture.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-parent-settings.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-install-fixture.ts
+      - packages/docs-protocol-agent-teams/tests/managed-runtime-default-probe.test.ts
       - packages/docs-protocol-agent-teams/tests/consumer-reconciliation-mutations.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-v3-fixture.ts
       - packages/docs-protocol-agent-teams/tests/consumer-plan-fixture.ts
@@ -782,6 +793,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/unselected-managed-profile-v4.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cli-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3-fixtures.mts
+      - packages/docs-protocol-agent-teams/tests/current-managed-pnpm-fixture.ts
       - packages/docs-protocol-agent-teams/tests/qualification-cohort-v3.test.mts
       - packages/docs-protocol-agent-teams/tests/qualification-v3.test.mjs
       - packages/docs-protocol-agent-teams/tests/qualification.test.mjs
@@ -905,6 +917,20 @@ boundaries:
     allow:
       boundaries:
         - capability.findings-baseline.application
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints: []
+  - id: foundation.sdk-generation
+    roots:
+      - packages/engineering-foundation/src/sdk-generation.ts
+    packageExports:
+      - ./sdk-generation
+    allow:
+      boundaries:
+        - capability.contract-protobuf.qualification.composition
+        - capability.contract-protobuf.qualification.application
+        - capability.contract-protobuf.application
       packages: []
       builtins: []
       runtimeReferences: []
@@ -1888,6 +1914,7 @@ boundaries:
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-repository.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/filesystem-markdown-tree-observer.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-document-parser.ts
+      - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/html-anchor-parser.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-reference-target.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-runtime.ts
       - packages/document-authoring/src/documentation-observation/adapters/outbound/filesystem/markdown-syntax-reader.ts
@@ -1898,6 +1925,7 @@ boundaries:
       packages:
         - github-slugger
         - mdast-util-to-string
+        - parse5
         - remark-frontmatter
         - remark-gfm
         - remark-parse
@@ -2367,6 +2395,7 @@ boundaries:
       - packages/engineering-foundation/src/process-execution/windows-command-launch.ts
       - packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process.ts
+      - packages/engineering-foundation/src/process-execution/windows-control-retirement.ts
       - packages/engineering-foundation/src/process-execution/windows-managed-process-diagnostics.ts
       - packages/engineering-foundation/src/process-execution/windows-process-host.ts
     allow:
@@ -2896,7 +2925,8 @@ boundaries:
     allow:
       boundaries:
         - capability.findings-baseline.application
-      packages: []
+      packages:
+        - "@agent-teams/repository-mutation"
       builtins:
         - node:fs/promises
         - node:path
@@ -3042,6 +3072,7 @@ boundaries:
         - foundation.core
         - foundation.validation-reporting.application
         - capability.documentation-local-references.config-adapter
+        - capability.documentation-local-references.crypto-adapter
         - foundation.configuration-input.composition
       packages:
         - "@agent-teams/document-authoring"
@@ -3348,6 +3379,7 @@ boundaries:
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/ports/buf-qualification-runner.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/qualify-buf-breaking-evidence.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/verify-pinned-buf-version.ts
+      - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/use-cases/compare-generated-sdk.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/ports/process-executor.ts
   - id: capability.contract-protobuf.qualification.adapters
     roots:
@@ -3371,6 +3403,7 @@ boundaries:
     entrypoints:
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/filesystem/filesystem-buf-qualification-artifacts.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/process/process-buf-executable.ts
+      - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/filesystem/filesystem-generated-sdk-observation.ts
       - packages/engineering-foundation/src/capabilities/contract-protobuf-evolution/qualification/adapters/outbound/process/process-buf-qualification-runner.ts
   - id: capability.contract-protobuf.qualification.composition
     roots:
@@ -3993,6 +4026,42 @@ boundaries:
       packages: []
       builtins: []
       runtimeReferences: []
+  - id: capability.documentation-local-references.crypto-adapter
+    roots:
+      - packages/engineering-foundation/src/capabilities/documentation-local-references/adapters/outbound/crypto/node-markdown-source-digest.ts
+    entrypoints:
+      - packages/engineering-foundation/src/capabilities/documentation-local-references/adapters/outbound/crypto/node-markdown-source-digest.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: ["node:crypto"]
+      runtimeReferences: []
+  - id: capability.documentation-local-references.tests
+    dependencyMode: development
+    roots:
+      - packages/engineering-foundation/tests/documentation-historical-references.test.ts
+      - packages/engineering-foundation/tests/documentation-historical-references-fixture.ts
+    allow:
+      boundaries:
+        - capability.documentation-local-references.application
+        - capability.documentation-local-references.composition
+        - capability.documentation-local-references.config-adapter
+        - capability.documentation-local-references.crypto-adapter
+        - foundation.schema-validation
+        - foundation.validation-reporting.application
+      packages:
+        - "@agent-teams/document-authoring"
+      builtins:
+        - node:assert/strict
+        - node:child_process
+        - node:crypto
+        - node:fs/promises
+        - node:os
+        - node:path
+        - node:test
+        - node:url
+      runtimeReferences: []
+    entrypoints: []
   - id: capability.documentation-local-references.config-adapter
     roots:
       - packages/engineering-foundation/src/capabilities/documentation-local-references/adapters/inbound/configuration/parse-capability-config.ts
@@ -4033,6 +4102,7 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
+      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters
@@ -4499,6 +4569,16 @@ boundaries:
       packages: []
       builtins: []
       runtimeReferences: []
+  - id: stack-toolchain.effect.application
+    roots:
+      - packages/stack-toolchain/src/features/toolchain-execution/application/effect-policy.ts
+    entrypoints:
+      - packages/stack-toolchain/src/features/toolchain-execution/application/effect-policy.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
   - id: stack-toolchain.execution.adapters
     roots:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts
@@ -4510,6 +4590,9 @@ boundaries:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/format-files.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/process.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/run-cli.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-check.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-files.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-cli.ts
     entrypoints:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-files.ts
@@ -4519,19 +4602,71 @@ boundaries:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/executables.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/process.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/run-cli.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-check.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-files.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-cli.ts
     allow:
       boundaries:
         - stack-toolchain.typecheck.application
+        - stack-toolchain.effect.application
       packages:
         - jsonc-parser
         - node-or-bun
       builtins:
         - node:crypto
         - node:fs
+        - node:fs/promises
         - node:os
         - node:module
         - node:path
         - node:url
+      runtimeReferences: []
+  - id: stack-toolchain.eslint-syntax
+    roots:
+      - packages/stack-toolchain/src/features/eslint-syntax/adapters
+    entrypoints:
+      - packages/stack-toolchain/src/features/eslint-syntax/adapters/index.ts
+      - packages/stack-toolchain/src/features/eslint-syntax/adapters/create-rule.ts
+      - packages/stack-toolchain/src/features/eslint-syntax/adapters/scope-runtime.ts
+      - packages/stack-toolchain/src/features/eslint-syntax/adapters/rule-contract.ts
+    allow:
+      boundaries: []
+      packages:
+        - "@eslint/core"
+        - "@typescript-eslint/scope-manager"
+        - eslint
+        - eslint-parser-oxc
+      builtins:
+        - node:fs
+        - node:module
+        - node:path
+      runtimeReferences: []
+  - id: stack-toolchain.eslint-syntax.module
+    roots:
+      - packages/stack-toolchain/src/eslint-syntax.ts
+    entrypoints:
+      - packages/stack-toolchain/src/eslint-syntax.ts
+    packageExports:
+      - ./eslint-syntax
+    allow:
+      boundaries:
+        - stack-toolchain.eslint-syntax
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: stack-toolchain.effect.module
+    roots:
+      - packages/stack-toolchain/src/effect.ts
+    entrypoints:
+      - packages/stack-toolchain/src/effect.ts
+    packageExports:
+      - ./effect
+    allow:
+      boundaries:
+        - stack-toolchain.execution.adapters
+        - stack-toolchain.effect.application
+      packages: []
+      builtins: []
       runtimeReferences: []
   - id: stack-toolchain.module
     roots:
@@ -4566,10 +4701,15 @@ boundaries:
     allow:
       boundaries:
         - stack-toolchain.cli
+        - stack-toolchain.eslint-syntax
+        - stack-toolchain.eslint-syntax.module
         - stack-toolchain.execution.adapters
+        - stack-toolchain.effect.application
+        - stack-toolchain.effect.module
         - stack-toolchain.module
         - stack-toolchain.typecheck.application
       packages:
+        - eslint
         - node-or-bun
       builtins:
         - node:assert/strict

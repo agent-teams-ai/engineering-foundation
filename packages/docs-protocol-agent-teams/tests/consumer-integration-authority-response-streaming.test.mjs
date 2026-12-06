@@ -1,3 +1,4 @@
+import { registerAuthorityHttpTests } from "./consumer-authority-http-cases.mjs";
 import { GitHubCohortAuthorityReader } from "../dist/consumer-integration/adapters/github-cohort-authority-reader.js";
 import {
   AUTHORITY_LIMIT,
@@ -499,3 +500,5 @@ test("managed leading JSON help returns one invocation-error envelope", () => {
     });
   }
 });
+
+registerAuthorityHttpTests();

@@ -13,12 +13,14 @@ import {
   isProcessRuntimeError,
   type CompletionCause,
   type ProcessAdapter,
+  type RunningProcess,
   ProcessRuntimeError,
   type Request as ProcessRuntimeRequest,
 } from "node-or-bun";
 
 import {
   processFailure,
+  processLaunchFailureFacts,
   processExitResult,
   processExitFailure,
   processCancelled,
@@ -34,6 +36,7 @@ import {
   waitForWindowsManagedProcessContainment,
 } from "./windows-managed-process.js";
 import {
+  appendWrapperStderr,
   createWrapperStderrDiagnostics,
   observeWrapperStderr,
   type WrapperStderrDiagnostics,
@@ -275,6 +278,66 @@ export function spawnNodeManagedProcess(
   return child;
 }
 
+function describeManagedProcessLaunchFailure(
+  wrapperStderr: readonly Buffer[],
+): ReturnType<typeof processLaunchFailureFacts> {
+  const stderr = Buffer.concat(wrapperStderr).toString("utf8");
+  const commandFailure = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Managed command could not be started:"));
+  if (commandFailure !== undefined) {
+    const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
+    return processLaunchFailureFacts(code, "managed-command");
+  }
+  const phaseLine = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
+  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
+  return processLaunchFailureFacts(undefined, phase);
+}
+
+async function drainWrapperStderr(
+  source: AsyncIterable<Uint8Array>,
+  diagnostics: WrapperStderrDiagnostics,
+): Promise<void> {
+  const deadline = new AbortController();
+  const read = async () => {
+    for await (const chunk of source) {
+      appendWrapperStderr(diagnostics, chunk);
+    }
+  };
+  try {
+    await Promise.race([
+      read(),
+      delay(PROCESS_CLEANUP_STEP_MS, undefined, { signal: deadline.signal }),
+    ]);
+  } catch {
+    // Best-effort diagnostics must not replace the initiating launch failure.
+  } finally {
+    deadline.abort();
+  }
+}
+
+/** Read bounded diagnostics before destructive close, preserving a separate close budget. */
+export async function closeWrapperCaptureAfterDiagnostics(
+  running: Pick<RunningProcess, "stderr" | "closeCapture">,
+  diagnostics: WrapperStderrDiagnostics,
+  cause: unknown,
+): Promise<void> {
+  await drainWrapperStderr(running.stderr, diagnostics);
+  const deadline = new AbortController();
+  try {
+    await Promise.race([
+      running.closeCapture(),
+      delay(PROCESS_CLEANUP_STEP_MS, undefined, { signal: deadline.signal }).then(() => {
+        throw new Error("Windows launch capture closure timed out.", { cause });
+      }),
+    ]);
+  } finally {
+    deadline.abort();
+  }
+}
+
 async function cleanupManagedChild(child: ChildProcess, cause: CompletionCause): Promise<void> {
   if (process.platform === "win32" && cause === "exited") {
     await waitForWindowsManagedProcessContainment(child);
@@ -322,17 +385,9 @@ function createManagedNodeAdapter(
               (deadline !== undefined && performance.now() >= deadline),
           );
         } catch (cause) {
-          const captureDeadline = new AbortController();
-          const captureTimeout = delay(PROCESS_CLEANUP_STEP_MS, undefined, {
-            signal: captureDeadline.signal,
-          }).then(() => {
-            throw new Error("Windows launch capture closure timed out.", { cause });
-          });
-          const settlements = await Promise.allSettled([
-            running.cleanup("failed"),
-            Promise.race([running.closeCapture(), captureTimeout]),
-          ]);
-          captureDeadline.abort();
+          // Start the diagnostic reader before rollback can close the wrapper.
+          const captureClosure = closeWrapperCaptureAfterDiagnostics(running, diagnostics, cause);
+          const settlements = await Promise.allSettled([running.cleanup("failed"), captureClosure]);
           const failures = settlements.flatMap((settlement) =>
             settlement.status === "rejected" ? [settlement.reason as unknown] : [],
           );
@@ -379,7 +434,12 @@ function settleProcessRuntimeError(
   switch (error.code) {
     case "invalid-input":
     case "launch":
-      throw processFailure(request, "could not be started.", error, { reason: "launch" });
+      throw processFailure(request, "could not be started.", error, {
+        reason: "launch",
+        ...(process.platform === "win32"
+          ? describeManagedProcessLaunchFailure(diagnostics.chunks)
+          : {}),
+      });
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {
         reason: "output-limit",

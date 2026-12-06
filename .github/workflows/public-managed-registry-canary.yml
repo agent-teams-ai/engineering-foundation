@@ -78,21 +78,28 @@ jobs:
               if (generation !== 2 && generation !== 3) {
                 throw new Error("Selected cohort generation is missing, unknown, or non-exact.");
               }
-              process.stdout.write(generation === 2 ? "24.21.0" : "26.11.1");
+              if (generation === 3 &&
+                  (matches[0].policy_identity?.version !== "3.3.0" ||
+                   matches[0].runtime?.qualification_runtime?.node_version !== "26.12.1" ||
+                   matches[0].runtime?.qualification_runtime?.pnpm_version !== "11.28.10")) {
+                throw new Error("Selected Cohort3 must use the exact current patched runtime policy.");
+              }
+              process.stdout.write(generation === 2 ? "24.21.0" : "26.12.1");
             });
           ')"
           case "$node_version" in
-            24.21.0|26.11.1) ;;
+            24.21.0) pnpm_version="11.20.0" ;;
+            26.12.1) pnpm_version="11.28.10" ;;
             *) echo "Central registry selected an unsupported Node version." >&2; exit 1 ;;
           esac
-          printf 'node=%s\n' "$node_version" >> "$GITHUB_OUTPUT"
+          printf 'node=%s\npnpm=%s\n' "$node_version" "$pnpm_version" >> "$GITHUB_OUTPUT"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         env: { pnpm_config_pm_on_fail: ignore }
         id: setup-pnpm
-        with: { version: "11.20.0", install: false }
+        with: { version: "11.28.10", install: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "26.11.1"
+          node-version: "26.12.1"
       - name: Retain admitted Node 26 for the private builder profile
         run: printf 'AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"
       - name: Install the clean Node/pnpm private builder projection
@@ -106,6 +113,12 @@ jobs:
         with:
           node-version: ${{ steps.select-cohort-runtime.outputs.node }}
           registry-url: https://registry.npmjs.org
+      - name: Select the exact public qualification pnpm after the private builder
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        env: { pnpm_config_pm_on_fail: ignore }
+        with:
+          version: ${{ steps.select-cohort-runtime.outputs.pnpm }}
+          install: false
       - name: Retain the exact selected public qualification Node
         run: |
           printf 'PUBLIC_CANARY_NODE_EXECUTABLE=%s\n' "$(command -v node)" >> "$GITHUB_ENV"

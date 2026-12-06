@@ -249,7 +249,7 @@ test("nested pnpm scripts keep packaged consumers isolated from the owner worksp
       readonly bin: { readonly pnpm: string };
     };
     assert.equal(manager.name, "pnpm");
-    assert.equal(manager.version, "11.20.0");
+    assert.equal(manager.version, "11.28.10");
     const entry = join(managerRoot, manager.bin.pnpm);
     const environment: NodeJS.ProcessEnv = { ...process.env };
     // A plain copy of Windows process.env can retain Path beside a new PATH.
@@ -304,8 +304,8 @@ test("nested pnpm scripts keep packaged consumers isolated from the owner worksp
     }[];
     assert.equal(archives.length, 1);
     assert.equal(archives[0]!.name, "pnpm");
-    assert.equal(archives[0]!.version, "11.20.0");
-    assert.equal(archives[0]!.filename, "pnpm-11.20.0.tgz");
+    assert.equal(archives[0]!.version, "11.28.10");
+    assert.equal(archives[0]!.filename, "pnpm-11.28.10.tgz");
     await writeFile(
       join(ambient, "package.json"),
       JSON.stringify({ name: "packaging-ambient-test", version: "0.0.0" }),
@@ -316,9 +316,9 @@ test("nested pnpm scripts keep packaged consumers isolated from the owner worksp
         name: "packaging-owner-test",
         private: true,
         type: "module",
-        packageManager: "pnpm@11.20.0",
+        packageManager: "pnpm@11.28.10",
         devDependencies: {
-          pnpm: "file:../pnpm-11.20.0.tgz",
+          pnpm: "file:../pnpm-11.28.10.tgz",
           "packaging-ambient-test": "workspace:*",
         },
         scripts: {
@@ -329,7 +329,7 @@ test("nested pnpm scripts keep packaged consumers isolated from the owner worksp
     );
     await writeFile(
       join(consumer, "package.json"),
-      JSON.stringify({ private: true, type: "module", packageManager: "pnpm@11.20.0" }),
+      JSON.stringify({ private: true, type: "module", packageManager: "pnpm@11.28.10" }),
     );
     await writeFile(join(owner, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
     await writeFile(join(consumer, "pnpm-workspace.yaml"), "packages: []\n");
@@ -356,7 +356,7 @@ import { createPnpmRunner } from ${JSON.stringify(helper)};
 const runner = createPnpmRunner();
 const before = { ...process.env };
 const version = await runner(["--version"], ${JSON.stringify(consumer)});
-assert.equal(version.stdout.trim(), "11.20.0");
+assert.equal(version.stdout.trim(), "11.28.10");
 const environment = { ...process.env, NODE_PATH: ${JSON.stringify(join(owner, "node_modules"))},
   NODE_OPTIONS: "--require=./must-not-load.cjs", PACKAGING_CHILD_SENTINEL: "preserved" };
 const environmentBefore = { ...environment };
@@ -413,7 +413,7 @@ assert.deepEqual({ ...process.env }, before);
       await realpath(join(owner, "node_modules", "packaging-ambient-test", "package.json")),
     );
     assert.equal(control[0]!.esm, "ERR_MODULE_NOT_FOUND");
-    assert.equal(control[0]!.node, "26.11.1");
+    assert.equal(control[0]!.node, "26.12.1");
     assert.equal(await realpath(control[0]!.nodeExecutable), await realpath(node));
     assert.ok(
       control[0]!.nodePath,
@@ -438,7 +438,7 @@ assert.deepEqual({ ...process.env }, before);
       const result = actual[0]!;
       assert.equal(result.commonJs, "MODULE_NOT_FOUND");
       assert.equal(result.esm, "ERR_MODULE_NOT_FOUND");
-      assert.equal(result.node, "26.11.1");
+      assert.equal(result.node, "26.12.1");
       assert.equal(await realpath(result.nodeExecutable), await realpath(node));
       assert.equal(result.nodePath, null);
       assert.equal(result.nodeOptions, null);

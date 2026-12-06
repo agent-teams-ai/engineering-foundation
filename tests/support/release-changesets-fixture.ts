@@ -86,7 +86,7 @@ async function prepareReleaseFixture(
         name: "pnpm-TEST-tool",
         private: true,
         packageManager: "bun@1.4.3",
-        dependencies: { pnpm: "11.20.0" },
+        dependencies: { pnpm: "11.28.10" },
       },
       null,
       2,
@@ -103,11 +103,11 @@ async function prepareReleaseFixture(
   );
   assert.equal(toolInstall.status, 0, `${toolInstall.stdout}${toolInstall.stderr}`);
   const pnpmToolLock = await readFile(join(cache, "pnpm-tool/bun.lock"), "utf8");
-  const pnpmSri = /"pnpm": \["pnpm@11\.20\.0"[^\n]+(sha512-[A-Za-z0-9+/=]+)/u.exec(
+  const pnpmSri = /"pnpm": \["pnpm@11\.28\.10"[^\n]+(sha512-[A-Za-z0-9+/=]+)/u.exec(
     pnpmToolLock,
   )?.[1];
   assert.ok(pnpmSri !== undefined);
-  context.diagnostic(`TEST pnpm 11.20.0 SRI: ${pnpmSri}`);
+  context.diagnostic(`TEST pnpm 11.28.10 SRI: ${pnpmSri}`);
   const pnpm = join(cache, "pnpm-tool/node_modules/pnpm/bin/pnpm.mjs");
   process.env["AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT"] = pnpm;
   const manifest = `${JSON.stringify(
@@ -143,8 +143,8 @@ async function prepareReleaseFixture(
         },
         toolchain: {
           bun: { version: "1.4.3", linuxX64ArchiveSha256: "a".repeat(64) },
-          node: { version: "26.11.1" },
-          pnpm: { version: "11.20.0" },
+          node: { version: "26.12.1" },
+          pnpm: { version: "11.28.10" },
         },
         install: {
           dependencyScripts: false,
@@ -213,7 +213,7 @@ async function prepareReleaseFixture(
   const seedManifest = JSON.parse(await readFile(join(pnpmLockSeed, "package.json"), "utf8")) as {
     packageManager: string;
   };
-  seedManifest.packageManager = "pnpm@11.20.0";
+  seedManifest.packageManager = "pnpm@11.28.10";
   await writeFile(join(pnpmLockSeed, "package.json"), `${JSON.stringify(seedManifest, null, 2)}\n`);
   const seedPnpmLock = spawnSync(
     process.execPath,

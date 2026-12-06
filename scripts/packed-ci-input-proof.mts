@@ -383,7 +383,7 @@ export async function verifyPackedCiInputProof(
     version: "0.0.0",
     private: true,
     type: "module",
-    packageManager: "pnpm@11.20.0",
+    packageManager: "pnpm@11.28.10",
     devDependencies: {},
   });
   const installedToolchain = await installPackedCiInputProofToolchain(
@@ -470,7 +470,7 @@ export async function verifyPackedCiInputProof(
         .update(await readFile(archivePath))
         .digest("hex"),
       node: process.version,
-      pnpm: "11.20.0",
+      pnpm: "11.28.10",
       typescriptCompiler: compilerVersion.stdout.trim(),
       installedTypescript: installedToolchain.installedTypescript,
       installedTypesNode: installedToolchain.installedTypesNode,

@@ -1,5 +1,50 @@
 # Stack Toolchain
 
+## 0.5.0
+
+### Minor Changes
+
+- [#519](https://github.com/agent-teams-ai/engineering-foundation/pull/519) [`f901cfd`](https://github.com/agent-teams-ai/engineering-foundation/commit/f901cfdf82031e351935da040e023197ceb8b862) Thanks [@777genius](https://github.com/777genius)! - Move the exact optional ESLint host peer from 10.3.0 to 10.16.0 so ordinary
+  consumer resolution can select patched minimatch and cross-spawn dependencies.
+  The compiler-free syntax rules, parser and retained upstream source attribution
+  remain unchanged.
+
+  Consumers that explicitly install ESLint must update that development dependency
+  to 10.16.0 with Stack Toolchain and refresh the compatible minimatch and
+  cross-spawn selections in their native lockfile before a frozen installation.
+  A host update alone can retain affected transitive versions in an existing
+  lockfile. The previous exact host is no longer accepted by the peer.
+  Packed npm and pnpm consumers qualify both minimatch paths at 11.0.10 and
+  cross-spawn at 7.1.2 without dependency overrides.
+
+## 0.4.0
+
+### Minor Changes
+
+- [#476](https://github.com/agent-teams-ai/engineering-foundation/pull/476) [`2d0a0ff`](https://github.com/agent-teams-ai/engineering-foundation/commit/2d0a0fff14b758cb11a16fd9fc4e87ec9f71f2a8) Thanks [@777genius](https://github.com/777genius)! - Add the optional `stack-toolchain/effect` API and `effect:check` CLI for explicitly selected strict TypeScript projects. The Linux x64 profile verifies a separately installed pinned native Effect compiler and its standard libraries, requires the declared Effect policy, and preserves ordinary diagnostics without a compiler fallback. Existing Stack commands and dependency installation remain unchanged.
+
+## 0.3.1
+
+### Patch Changes
+
+- [#473](https://github.com/agent-teams-ai/engineering-foundation/pull/473) [`c4b0576`](https://github.com/agent-teams-ai/engineering-foundation/commit/c4b0576f4ca935446d44bf97db92aafc99d8fcd5) Thanks [@777genius](https://github.com/777genius)! - Pin the parser's visitor-keys dependency to the qualified 8.73.0 scope cohort so
+  fresh npm and pnpm consumers preserve the same syntax graph without overrides.
+
+## 0.3.0
+
+### Minor Changes
+
+- [#470](https://github.com/agent-teams-ai/engineering-foundation/pull/470) [`9f7f091`](https://github.com/agent-teams-ai/engineering-foundation/commit/9f7f091121da4486301d1cb7444373d9fa67cfac) Thanks [@777genius](https://github.com/777genius)! - Add the lazy `stack-toolchain/eslint-syntax` public export with the twenty retained TypeScript syntax rules, native Oxc parser and recommended ESLint configuration. Preserve consumer policy, directives, fixes and suggestions without initializing a TypeScript compiler.
+
+- [#462](https://github.com/agent-teams-ai/engineering-foundation/pull/462) [`b66641c`](https://github.com/agent-teams-ai/engineering-foundation/commit/b66641cad3e4ff2042872a8a1b66214cc775d5d2) Thanks [@777genius](https://github.com/777genius)! - Add opt-in native cleanup presets and an explicit-file `fix` command and `fixFiles`
+  API. Reuse the installed process owner and literal input protections while keeping
+  ordinary checks read-only. Default cleanup performs two bounded syntax fixes
+  and existing formatting without typed fixers, JavaScript plugins, import sorting,
+  Git discovery or automatic activation in consumer repositories.
+
+  Keep `prefer-const` diagnostic-only by default: direct eval can write local and
+  loop bindings that native binding analysis does not see.
+
 ## 0.2.0
 
 ### Minor Changes

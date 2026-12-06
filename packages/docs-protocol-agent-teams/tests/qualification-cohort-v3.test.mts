@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import {
+  createManagedPnpmFixture,
+  isCurrentManagedTestRuntime,
+  observeAtManagedPnpmFixture,
+} from "./current-managed-pnpm-fixture.ts";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
@@ -67,7 +71,7 @@ test("Gen3 valid observation and lock closure emits the exact namespace receipt"
   assert.equal(validate(receipt), true, JSON.stringify(validate.errors));
 });
 
-test("public runDocsProtocolQualificationV3 observes the actual process without a blanket skip", async () => {
+test("public qualification refuses the retained pnpm11.20 custody manager as the current managed target", async (t) => {
   const [schemaInput, assetInput] = await Promise.all([
     readFile(new URL("../schemas/managed-runtime-policy/v1.schema.json", import.meta.url), "utf8"),
     readFile(new URL("../assets/runtime-policy.v1.json", import.meta.url), "utf8"),
@@ -76,60 +80,98 @@ test("public runDocsProtocolQualificationV3 observes the actual process without 
   assert.match(parsedPolicy.sourceDigest, /^sha256:[0-9a-f]{64}$/u);
   const actualPolicy = parsedPolicy as PackedRuntimePolicyFixture;
   const publicRequest = createRequestFixture(actualPolicy);
-  const privateActualQualification = createDocsProtocolQualificationV3(
-    observeLockfile,
-    () => exactRuntime,
-    () => actualPolicy,
+  const fixture = await createManagedPnpmFixture(
+    t,
+    "qualification-retained-manager",
+    "bun@1.4.3",
+    false,
   );
-  const observeCurrent = createNodeDocsProtocolQualificationRuntimeObserver();
-  let observed: DocsProtocolQualificationRuntimeObservation;
-  try {
-    observed = observeCurrent();
-  } catch (error) {
-    assert.equal(process.versions.node, exactRuntime.nodeVersion);
-    assert.equal(process.platform, exactRuntime.platform);
-    assert.equal(process.arch, exactRuntime.architecture);
-    assert.match(String(error), /could not observe the resolved pnpm executable/u);
-    assert.throws(
-      () => runDocsProtocolQualificationV3(publicRequest),
-      /could not observe the resolved pnpm executable/u,
-    );
-    return;
-  }
-  const isExactRuntime =
-    observed.nodeVersion === exactRuntime.nodeVersion &&
-    observed.pnpmVersion === exactRuntime.pnpmVersion &&
-    observed.platform === exactRuntime.platform &&
-    observed.architecture === exactRuntime.architecture;
-  assert.notEqual(runDocsProtocolQualificationV3, qualification);
-  if (isExactRuntime) {
-    const publicReceipt = runDocsProtocolQualificationV3(publicRequest);
-    if (!isCohortReceipt(publicReceipt)) {
-      assert.fail("Public Gen3 request must emit a Cohort v3 receipt.");
+  observeAtManagedPnpmFixture(fixture, () => {
+    const observed = createNodeDocsProtocolQualificationRuntimeObserver()();
+    if (observed.pnpmVersion !== undefined) {
+      assert.equal(observed.pnpmVersion, "11.20.0");
+      assert.notEqual(observed.pnpmVersion, exactRuntime.pnpmVersion);
     }
-    const privateReceipt = privateActualQualification(publicRequest);
-    if (!isCohortReceipt(privateReceipt)) {
-      assert.fail("Private injected Gen3 request must emit a Cohort v3 receipt.");
-    }
-    assert.equal(publicReceipt.namespace, "docs-protocol-cohort-v3-qualification-receipt/v1");
-    assert.equal(publicReceipt.receiptDigest, privateReceipt.receiptDigest);
-  } else {
+    assert.notEqual(runDocsProtocolQualificationV3, qualification);
     assert.throws(() => runDocsProtocolQualificationV3(publicRequest), {
       name: "Error",
       message: "Qualification Cohort v3 observed Node runtime mismatch.",
     });
+  });
+});
+
+test("public qualification observes the separately provisioned real pnpm11.28.10 target", async (t) => {
+  const [schemaInput, assetInput] = await Promise.all([
+    readFile(new URL("../schemas/managed-runtime-policy/v1.schema.json", import.meta.url), "utf8"),
+    readFile(new URL("../assets/runtime-policy.v1.json", import.meta.url), "utf8"),
+  ]);
+  const actualPolicy = parsePackedManagedRuntimePolicy(
+    schemaInput,
+    assetInput,
+  ) as PackedRuntimePolicyFixture;
+  const publicRequest = createRequestFixture(actualPolicy);
+  if (!isCurrentManagedTestRuntime) {
+    assert.throws(
+      () => runDocsProtocolQualificationV3(publicRequest),
+      /observed Node runtime mismatch/u,
+    );
+    t.diagnostic(
+      `Physical ${process.version}/${process.platform}/${process.arch} refuses the target; no positive target observation claimed.`,
+    );
+    return;
   }
+  const fixture = await createManagedPnpmFixture(t, "TEST-current-pnpm", "bun@1.4.3");
+  const { root, manifest } = fixture;
+  const input = JSON.stringify({
+    ...publicRequest,
+    lockfileBytes: Array.from(publicRequest.lockfileBytes),
+  });
+  await writeFile(join(root, "request.json"), input);
+  const publicEntry = new URL("../dist/qualification/index.js", import.meta.url).href;
+  const observerEntry = new URL(
+    "../dist/qualification/adapters/outbound/node-qualification-runtime.js",
+    import.meta.url,
+  ).href;
+  const probe = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      `
+    import { readFileSync } from "node:fs";
+    import { runDocsProtocolQualificationV3 } from ${JSON.stringify(publicEntry)};
+    import { createNodeDocsProtocolQualificationRuntimeObserver } from ${JSON.stringify(observerEntry)};
+    const input = JSON.parse(readFileSync("request.json", "utf8"));
+    input.lockfileBytes = Uint8Array.from(input.lockfileBytes);
+    process.stdout.write(JSON.stringify({ observation: createNodeDocsProtocolQualificationRuntimeObserver()(), receipt: runDocsProtocolQualificationV3(input) }));
+  `,
+    ],
+    {
+      cwd: root,
+      env: fixture.environment,
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
+  assert.equal(probe.error, undefined);
+  assert.equal(probe.status, 0, probe.stdout + probe.stderr);
+  assert.equal(probe.signal, null);
+  assert.equal(probe.stderr, "");
+  const expected = createDocsProtocolQualificationV3(
+    observeLockfile,
+    () => exactRuntime,
+    () => actualPolicy,
+  )(publicRequest);
+  assert.ok(isCohortReceipt(expected));
+  assert.deepEqual(JSON.parse(probe.stdout), { observation: exactRuntime, receipt: expected });
+  assert.equal(await readFile(join(root, "package.json"), "utf8"), manifest);
+  assert.equal(await readFile(join(root, "request.json"), "utf8"), input);
 });
 
 test("real process observer reflects the current process and fake injection remains distinct", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "qualification-bun-cwd-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const manifest = JSON.stringify({
-    name: "qualification-bun-cwd",
-    private: true,
-    packageManager: "bun@1.4.3",
-  });
-  await writeFile(join(root, "package.json"), manifest);
+  const fixture = await createManagedPnpmFixture(t, "qualification-bun-cwd", "bun@1.4.3", false);
+  const { root, manifest } = fixture;
+  const beforeNames = await readdir(root);
   const entry = new URL(
     "../dist/qualification/adapters/outbound/node-qualification-runtime.js",
     import.meta.url,
@@ -142,7 +184,7 @@ test("real process observer reflects the current process and fake injection rema
       `import { createNodeDocsProtocolQualificationRuntimeObserver } from ${JSON.stringify(entry)};
      process.stdout.write(JSON.stringify(createNodeDocsProtocolQualificationRuntimeObserver()()));`,
     ],
-    { cwd: root, encoding: "utf8", timeout: 15_000 },
+    { cwd: root, env: fixture.environment, encoding: "utf8", timeout: 15_000 },
   );
   assert.equal(probe.error, undefined);
   assert.equal(probe.status, 0, probe.stdout + probe.stderr);
@@ -152,22 +194,18 @@ test("real process observer reflects the current process and fake injection rema
   assert.equal(child.nodeVersion, process.versions.node);
   assert.equal(child.platform, process.platform);
   assert.equal(child.architecture, process.arch);
-  assert.equal(
-    child.pnpmVersion,
-    process.versions.node === "26.11.1" && process.platform === "linux" && process.arch === "x64"
-      ? exactRuntime.pnpmVersion
-      : undefined,
-  );
+  assert.equal(child.pnpmVersion, isCurrentManagedTestRuntime ? "11.20.0" : undefined);
   assert.equal(await readFile(join(root, "package.json"), "utf8"), manifest);
-  assert.deepEqual(await readdir(root), ["package.json"]);
+  assert.deepEqual(await readdir(root), beforeNames);
+  assert.equal(await readFile(join(root, "pnpm-workspace.yaml"), "utf8"), "packages: []\n");
 
   const observeCurrent = createNodeDocsProtocolQualificationRuntimeObserver();
-  const observed = observeCurrent();
+  const observed = observeAtManagedPnpmFixture(fixture, observeCurrent);
   assert.equal(observed.nodeVersion, process.versions.node);
   assert.equal(observed.platform, process.platform);
   assert.equal(observed.architecture, process.arch);
   if (observed.pnpmVersion !== undefined) {
-    assert.equal(observed.pnpmVersion, exactRuntime.pnpmVersion);
+    assert.equal(observed.pnpmVersion, "11.20.0");
   }
 
   let fakeCalls = 0;
@@ -389,20 +427,26 @@ test("real process observer refuses caller-spoofed runtime and declared profile 
     writable: true,
   });
   assert.throws(() => qualification(spoofed), /runtime evidence mismatch/u);
-  const wrongObserver = createDocsProtocolQualificationV3(
-    observeLockfile,
-    () => ({
-      nodeVersion: "26.10.0",
-      platform: "linux",
-      architecture: "x64",
-    }),
-    observePackedPolicy,
-  );
-  assert.throws(() => wrongObserver(request), /observed Node runtime mismatch/u);
+  for (const nodeVersion of ["26.10.0", "26.11.1"]) {
+    const wrongObserver = createDocsProtocolQualificationV3(
+      observeLockfile,
+      () => ({ ...exactRuntime, nodeVersion }),
+      observePackedPolicy,
+    );
+    assert.throws(() => wrongObserver(request), /observed Node runtime mismatch/u);
+  }
+  for (const pnpmVersion of ["11.18.0", "11.20.0", "11.24.0", "11.29.0"]) {
+    const wrongObserver = createDocsProtocolQualificationV3(
+      observeLockfile,
+      () => ({ ...exactRuntime, pnpmVersion }),
+      observePackedPolicy,
+    );
+    assert.throws(() => wrongObserver(request), /observed Node runtime mismatch/u);
+  }
   const wrongPlatform = createDocsProtocolQualificationV3(
     observeLockfile,
     () => ({
-      nodeVersion: "26.11.1",
+      nodeVersion: "26.12.1",
       platform: "macos",
       architecture: "x64",
     }),
@@ -412,7 +456,7 @@ test("real process observer refuses caller-spoofed runtime and declared profile 
   const missingPnpm = createDocsProtocolQualificationV3(
     observeLockfile,
     () => ({
-      nodeVersion: "26.11.1",
+      nodeVersion: "26.12.1",
       platform: "linux",
       architecture: "x64",
     }),

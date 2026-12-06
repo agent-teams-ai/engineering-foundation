@@ -1,6 +1,8 @@
 import {
   associateProcessFailureFacts,
   readProcessFailureFacts,
+  isWindowsLaunchCode,
+  isWindowsLaunchPhase,
   type ProcessFailureFacts,
 } from "../../features/validation-reporting/process-failure-facts.js";
 import { FoundationError } from "../../features/validation-reporting/foundation-error.js";
@@ -8,6 +10,16 @@ import { ProcessCancellationError, ProcessTimeoutError } from "./errors.js";
 import type { ManagedProcessResult, ProcessRequest } from "./process.js";
 
 const MAX_PROCESS_TIMEOUT_MS = 2_147_483_647;
+
+export function processLaunchFailureFacts(
+  code: unknown,
+  phase: unknown,
+): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
+  return {
+    ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
+    ...(isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {}),
+  };
+}
 
 function describeRequest(request: ProcessRequest): string {
   return `${request.command} ${request.args.join(" ")}`;

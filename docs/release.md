@@ -16,7 +16,7 @@ A matching version cannot substitute a different package or a workspace shadow.
 
 The supported rollback is a separate clean profile projection:
 `node tools/dev.mts --profile node install` projects the private root
-`packageManager` field to pnpm 11.20.0 and the workflow v2 manager to pnpm,
+`packageManager` field to pnpm 11.28.10 and the workflow v2 manager to pnpm,
 records both original and derived file digests, and installs the retained pnpm lock. Bun
 and Node profiles never share `node_modules`; switching is an operator action,
 not an automatic fallback.
@@ -397,17 +397,24 @@ removing dependencies from the source manifest.
 After the pre-registration registry E2E has proved all five packages and the
 candidate is explicitly registered in the central Cohort registry, dispatch
 `Public managed registry canary` from the exact protected-main integration
-commit. Supply only the Cohort ID and the exact current protected-main revision
-of `agent-teams-ai/.github`. Trusted code reads and schema-validates the registry
-at that immutable revision, explicitly requests generation 2, and projects the
-single canary-eligible record. The workflow has read-only repository permission,
-receives no secrets or OIDC authority, and never publishes, deprecates,
-unpublishes, or moves a dist-tag.
+commit. Supply that commit as `expected_commit`, the Cohort ID as `cohort_id`,
+and the exact current protected-main revision of `agent-teams-ai/.github` as
+`authority_revision`. Trusted code reads and schema-validates the registry at
+that immutable revision, selects the registered generation 2 or 3, and projects
+the single canary-eligible record. Generation 3 requires a `QUALIFIED` or `CANARY`
+record whose canary repository set includes the workflow's actual GitHub
+repository ID. Consumer-specific Cohorts use their own repository qualification
+route and evidence. The workflow has read-only repository permission, receives
+no secrets or OIDC authority, and never publishes, deprecates, unpublishes, or
+moves a dist-tag.
 
 The private builder profile is installed and built separately with admitted Node
-26.11.1. Only the read-only public canary executes under the cohort-selected
-Node 24.21.0 or 26.11.1; a historical cohort is never checked through Bun, and
-the builder Node is never substituted for the selected public runtime.
+26.12.1 and pnpm 11.28.10. The read-only public canary uses Node 24.21.0 for a
+historical generation 2 cohort, or Node 26.12.1 for a generation 3 cohort under
+policy 3.3.0. The workflow selects that runtime from the registered record and
+rejects other generation 3 policy versions. A historical cohort is never checked
+through Bun, and the builder Node is never substituted for the selected public
+runtime.
 
 The canary installs exactly Foundation, Docs Protocol, and the managed adapter as
 three roots in fresh npm and pnpm projects; Repository Mutation and Document
@@ -415,8 +422,10 @@ Authoring must resolve only as their exact transitives. It cryptographically
 verifies npm signatures, records each package's SLSA provenance commit and its
 ancestor relationship to the integration commit, and re-observes `latest` and
 SRI. On the disposable pnpm lockfile, qualification v3 first observes the actual
-runtime closure digest and then admits the same trusted Cohort v2. It also
-generates managed-state v2 and validates it against the installed schema without
+runtime closure digest and then admits the same trusted Cohort generation.
+The generation 2 path produces managed-state v2; generation 3 produces
+managed-state v3 and binds its receipt to the observed Node 26.12.1, pnpm 11.28.10,
+and Linux x64 tuple. Both validate the state against the installed schema without
 running a real consumer or mutation flow. Cohort authority remains exactly these
 five packages and continues to reject MCP in its npm and pnpm closures.
 
@@ -582,6 +591,35 @@ train still requires fresh state review and exact immutable reuse before an
 owner-controlled continuation; availability alone does not complete the
 GitHub reconciliation or required public consumer qualification.
 
+### FMS 0.4.0 forward recovery
+
+Release run [`45279346093`, attempt 1](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/45279346093)
+published FMS `0.4.0` from protected commit
+`5d1d6417e830e9773f55bea32062583176368759`, then refused it before the next
+publication because its registry attestation contained only the npm publish
+statement. The version metadata advertised SLSA, but both the literal advertised
+endpoint and the publisher's encoded endpoint lacked that statement. The pinned
+npm `11.19.0` audit verified the publish bundle; the unchanged source-provenance
+admission rejected the missing SLSA bundle. This is missing proof, not evidence
+of a different source identity or a confirmed transient registry incident.
+The [retained refusal evidence](research/evidence/fms-0.4.0-publication-refusal-2026-11-23.json)
+preserves the failed run, immutable artifact identity and observed proof.
+
+The forward recovery Changeset selects a new FMS patch with the same public API
+and runtime behavior. It does not overwrite, unpublish or deprecate `0.4.0`, and
+it does not change release guards. Official version planning and the protected
+source and generated release PRs must prove the exact version impact. Previously
+qualified packages from `5d1d6417` may be reused only after the ordinary complete
+artifact and cryptographic checks prove their protected-main ancestry. The
+FMS-only recovery left the unpublished `stack-toolchain@0.3.0` unchanged.
+Subsequent fresh packed pnpm qualification found that the parser's ranged
+visitor-keys dependency could resolve outside the qualified `8.73.0` scope
+cohort. A separate normal Stack patch Changeset adds the artifact-owned exact
+visitor-keys pin; official versioning must select its new patch and qualify the
+complete resulting graph. Neither recovery intent nor a merged version PR proves
+publication: both new artifacts still require normal OIDC publication,
+source-bound SLSA, final tags and consumer qualification.
+
 Every pull request that changes a published package must include a normal
 Changeset. CI enforces this with the official `changeset status` command against
 the pull request's exact base commit. Repository-only tests, CI configuration,
@@ -736,7 +774,7 @@ current source tree, performs its frozen install and build, then executes the
 existing ordered `release:publish` gate there with explicit source Git authority.
 Both Changesets routes bind pnpm to the qualified setup step's physical executable.
 The pinned Changesets action revision,
-`setupGitUser: false`, owner identity, npm 11.19.0, Node 26.11.1, OIDC,
+`setupGitUser: false`, owner identity, npm 11.19.0, Node 26.12.1, OIDC,
 environment, ordered publication, artifact, and consumer gates remain unchanged.
 
 The organization and Foundation disable GitHub Actions pull-request creation

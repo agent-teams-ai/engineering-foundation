@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { writeFileSync } from "node:fs";
+import { lstatSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,11 @@ import {
   type CheckInputLease,
 } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/application/ports/check-changed.js";
 import type { CoverageCheck } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/application/model/check-changed.js";
+import {
+  snapshotC1OwnedChildren,
+  withC1OwnedChildObservation,
+  type C1OwnedChildSnapshot,
+} from "./support/c1-owned-child-observer.ts";
 
 export const testRunnerIdentity = `node-test/${process.versions.node}`;
 export const custodyFiles = { read: readContainedRegularFile };
@@ -44,6 +49,114 @@ function diagnosticText(value: string, maximum = 2048): string {
     end--;
   }
   return bytes.subarray(0, end).toString("utf8");
+}
+function cleanupFacts(error: unknown): Record<string, unknown> {
+  if (typeof error !== "object" || error === null) {
+    return { type: typeof error };
+  }
+  const value = error as Record<string, unknown>;
+  const errno = value["errno"];
+  const result: Record<string, unknown> = {
+    type: typeof error,
+    errno:
+      typeof errno === "number" && Number.isFinite(errno)
+        ? errno
+        : typeof errno === "string"
+          ? diagnosticText(errno, 64)
+          : undefined,
+  };
+  for (const [name, limit] of [
+    ["name", 64],
+    ["code", 64],
+    ["syscall", 64],
+    ["path", 1024],
+    ["message", 1024],
+  ] as const) {
+    const field = value[name];
+    if (typeof field === "string") {
+      result[name] = diagnosticText(field, limit);
+    }
+  }
+  return result;
+}
+function cleanupOwnedPathFacts(directory: string): Record<string, unknown> {
+  const toolchain = join(directory, "toolchain");
+  const bin = join(toolchain, "bin");
+  const executable = process.platform === "win32" ? "node.exe" : "node";
+  const paths = [
+    ["root", directory],
+    ["toolchain", toolchain],
+    ["bin", bin],
+    [executable, join(bin, executable)],
+  ] as const;
+  const observations: Record<string, unknown> = {};
+  let canDescend = true;
+  for (const [name, path] of paths) {
+    if (!canDescend) {
+      observations[name] = { state: "not-observed", reason: "ancestor-not-physical-directory" };
+      continue;
+    }
+    try {
+      const metadata = lstatSync(path, { bigint: true });
+      const symlink = metadata.isSymbolicLink();
+      const physicalDirectory = metadata.isDirectory() && !symlink;
+      observations[name] = {
+        state: "present",
+        kind: symlink
+          ? "symlink"
+          : physicalDirectory
+            ? "directory"
+            : metadata.isFile()
+              ? "file"
+              : "other",
+        dev: diagnosticText(metadata.dev.toString(), 64),
+        ino: diagnosticText(metadata.ino.toString(), 64),
+        mode: diagnosticText(metadata.mode.toString(), 64),
+        nlink: diagnosticText(metadata.nlink.toString(), 64),
+        size: diagnosticText(metadata.size.toString(), 64),
+        mtimeNs: diagnosticText(metadata.mtimeNs.toString(), 64),
+        ctimeNs: diagnosticText(metadata.ctimeNs.toString(), 64),
+      };
+      canDescend = physicalDirectory;
+    } catch (error) {
+      const readError = cleanupFacts(error);
+      observations[name] = {
+        state: readError["code"] === "ENOENT" ? "absent" : "unavailable",
+        readError,
+      };
+      canDescend = false;
+    }
+  }
+  return { phase: "after-cleanup-failure", atomic: false, paths: observations };
+}
+function retainCleanupFailure(
+  directory: string,
+  cleanup: unknown,
+  failed: boolean,
+  primary: unknown,
+  phaseFailure: Error | undefined,
+  childrenBeforeCleanup: C1OwnedChildSnapshot,
+): void {
+  try {
+    writeFileSync(
+      `${directory}-cleanup-failure.json`,
+      JSON.stringify({
+        schemaVersion: 1,
+        phase: "fixture-cleanup",
+        directory: diagnosticText(directory, 1024),
+        primaryFailed: failed,
+        phaseFailurePresent: phaseFailure !== undefined,
+        primary: failed ? cleanupFacts(primary) : undefined,
+        phaseFailure: phaseFailure === undefined ? undefined : cleanupFacts(phaseFailure),
+        cleanup: cleanupFacts(cleanup),
+        ownedPaths: cleanupOwnedPathFacts(directory),
+        ownedChildren: { before: childrenBeforeCleanup, after: snapshotC1OwnedChildren() },
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  } catch {
+    // Evidence retention must not replace the existing fixture verdict.
+  }
 }
 function fixtureFailureEvidence(error: unknown, trace: readonly Error[]): string {
   // Only disposable TEST command data; five bounded messages remain below
@@ -278,7 +391,7 @@ async function toolIdentity(
   return {
     packageRoot,
     nodeExecutable,
-    version: "11.20.0",
+    version: "11.28.10",
     entrypointSha256: sha(await readFile(join(packageRoot, "bin/pnpm.mjs"))),
     packageJsonSha256: sha(await readFile(join(packageRoot, "package.json"))),
     packageTreeSha256: await fingerprintPnpmPackage(packageRoot, custodyFiles),
@@ -421,7 +534,7 @@ async function prepareFixtureToolchain(directory: string, root: string) {
   return { tool, scriptNode, scriptCompiler, assertScriptToolPaths, toolingDigest };
 }
 
-export async function fixture(
+async function fixtureBody(
   body: (subject: {
     root: string;
     output: string;
@@ -487,7 +600,7 @@ export async function fixture(
   }
   await writeFile(
     join(root, "package.json"),
-    JSON.stringify({ type: "module", packageManager: "pnpm@11.20.0", scripts }),
+    JSON.stringify({ type: "module", packageManager: "pnpm@11.28.10", scripts }),
   );
   await writeFile(
     join(root, "tsconfig.json"),
@@ -642,9 +755,11 @@ process.exitCode=failed?1:0;\n`,
     }
   }
   abaPhase?.("cleanup-start");
+  const childrenBeforeCleanup = snapshotC1OwnedChildren();
   try {
     await rm(directory, { recursive: true, force: true });
   } catch (cleanup) {
+    retainCleanupFailure(directory, cleanup, failed, primary, phaseFailure, childrenBeforeCleanup);
     if (phaseFailure !== undefined) {
       throw new AggregateError(
         [...(failed ? [primary] : []), cleanup, phaseFailure],
@@ -670,3 +785,6 @@ process.exitCode=failed?1:0;\n`,
     throw primary;
   }
 }
+
+export const fixture: typeof fixtureBody = (body, abaScope) =>
+  withC1OwnedChildObservation(() => fixtureBody(body, abaScope));

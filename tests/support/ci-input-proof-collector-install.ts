@@ -26,7 +26,10 @@ async function installCollectorPnpmGraph(
       dependencies: { "@agent-teams/ci-input-proof": "file:packages/ci-input-proof" },
     }),
   );
-  await writeFile(join(destinationRoot, "pnpm-workspace.yaml"), "packages:\n  - .\n");
+  await writeFile(
+    join(destinationRoot, "pnpm-workspace.yaml"),
+    "packages:\n  - .\nnodeExperimentalPackageMap: true\n",
+  );
   await promisify(execFile)(
     pnpm.command,
     [

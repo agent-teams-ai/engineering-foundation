@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { assertPnpmProfileQualificationRoot } from "../tools/dev.mts";
 import { qualifyInstalledStackToolchain } from "./packed-stack-toolchain-qualification.ts";
+import { qualifyPackedEslintInstallations } from "./packed-eslint-syntax-installation.ts";
 import { testPackedAgentWorkflow } from "./pack-agent-workflow-test.mjs";
 import { qualifyPackedDocsIntegration } from "./packed-docs-consumer-integration.ts";
 import { testPackedQualityCoverage } from "./pack-quality-coverage-test.ts";
@@ -20,6 +21,7 @@ import {
   runPackageQualificationPhases,
 } from "./package-qualification-groups.mts";
 import { createPackedConsumerFixture } from "./packed-consumer-fixture.mjs";
+import { prepareEffectFixtureDependencies } from "./effect-fixture-dependencies.ts";
 import { verifyPackedConsumer } from "./packed-consumer-e2e.mjs";
 import { verifyPackedCiInputProof } from "./packed-ci-input-proof.mts";
 import { verifyPackedFeatureModuleStandard } from "./packed-feature-module-standard.mjs";
@@ -56,6 +58,7 @@ async function installedVersion(packageName) {
 
 async function toolingVersions() {
   return {
+    nodeTypes: await installedVersion("@types/node"),
     oxlint: await installedVersion("oxlint"),
     oxlintTsgolint: await installedVersion("oxlint-tsgolint"),
     typescript: await installedVersion("typescript"),
@@ -75,7 +78,7 @@ function packageManagerVersion(repositoryManifest) {
  * @param {import("./package-qualification-groups.mts").PackedQualificationGroup | undefined} [group]
  */
 export function qualifyPackedConsumers(handle, group) {
-  packageQualificationPhaseIds("packed", group);
+  const selectedPhases = packageQualificationPhaseIds("packed", group);
   return runQualifiedArtifactConsumer(
     handle,
     "packed",
@@ -98,9 +101,13 @@ export function qualifyPackedConsumers(handle, group) {
       const docsProtocolAdapterArtifact = artifacts["@agent-teams/docs-protocol-agent-teams"];
       const docsProtocolMcpArtifact = artifacts["@agent-teams/docs-protocol-mcp"];
       let fixture;
+      let effectDependencies;
       const getFixture = async () => {
-        fixture ??= await timedPhase("packed consumer fixture", async () =>
-          createPackedConsumerFixture({
+        fixture ??= await timedPhase("packed consumer fixture", async () => {
+          if (selectedPhases.includes("quality coverage")) {
+            effectDependencies = await prepareEffectFixtureDependencies(temporaryRoot);
+          }
+          return createPackedConsumerFixture({
             archiveFileSpecifier: artifact.archiveFileSpecifier,
             stackToolchainArchiveFileSpecifier: artifacts["stack-toolchain"].archiveFileSpecifier,
             consumerRoot: join(temporaryRoot, "consumer"),
@@ -109,8 +116,9 @@ export function qualifyPackedConsumers(handle, group) {
             packageManager,
             runPnpm,
             toolingVersions: await toolingVersions(),
-          }),
-        );
+            effectDependencies,
+          });
+        });
         return fixture;
       };
       const consumerPhase = (id, run) => ({
@@ -196,7 +204,17 @@ export function qualifyPackedConsumers(handle, group) {
           }),
         ),
         consumerPhase("quality coverage", async (current) => {
-          await qualifyInstalledStackToolchain(current.consumerRoot);
+          await qualifyInstalledStackToolchain(current.consumerRoot, {
+            effectDependencies,
+            measureGrowth: effectDependencies !== undefined,
+          });
+          await qualifyPackedEslintInstallations({
+            artifact: artifacts["stack-toolchain"],
+            packageManager,
+            temporaryRoot,
+            runPnpm,
+            sourcePackageRoot: join(repositoryRoot, "packages/stack-toolchain"),
+          });
           return testPackedQualityCoverage({ consumerRoot: current.consumerRoot, artifact });
         }),
         consumerPhase("quality gate runner", (current) =>

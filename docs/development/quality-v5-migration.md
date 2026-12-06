@@ -5,9 +5,11 @@ Consumers on an earlier major can keep their pinned package and existing v1–v4
 profile until they can migrate. Historical schemas remain exported with unchanged
 bytes; their availability does not imply that a new major executes old profiles.
 
-This guide describes the candidate major contract. Select an exact published
-Foundation 4 version after its ordinary release qualification; a source merge or
-successful test does not itself mean a version has been published.
+This guide describes the v5 runtime contract recorded in the
+[Foundation 4.0 changelog](../../packages/engineering-foundation/CHANGELOG.md).
+Select an exact published Foundation 4 version after its ordinary release
+qualification; a source merge or successful test does not itself mean a version
+has been published.
 
 ## Required changes
 

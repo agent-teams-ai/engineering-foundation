@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/engineering-foundation",
-  "packageVersion": "3.1.0",
+  "packageVersion": "4.2.3",
   "status": "release-candidate",
   "wildcardExports": [
     {
@@ -17,6 +17,7 @@
         "schemas/contract-protobuf-evolution-baseline/v1.schema.json",
         "schemas/contract-protobuf-evolution/v1.schema.json",
         "schemas/documentation-local-references/v1.schema.json",
+        "schemas/documentation-local-references/v2.schema.json",
         "schemas/foundation-check-report/v1.schema.json",
         "schemas/foundation-command-error/v1.schema.json",
         "schemas/foundation-config/v1.schema.json",
@@ -42,6 +43,8 @@
         "schemas/quality-source-coverage/v2.schema.json",
         "schemas/quality-source-coverage/v3.schema.json",
         "schemas/quality-source-coverage/v4.schema.json",
+        "schemas/quality-source-coverage/v5.schema.json",
+        "schemas/quality-source-topology/v1.schema.json",
         "schemas/quality-suppression-governance/v1.schema.json",
         "schemas/repository-agent-workflow/v1.schema.json",
         "schemas/repository-agent-workflow/v2.schema.json",
@@ -164,6 +167,22 @@
         },
         "schemaVersion": {
           "const": 1
+        }
+      }
+    },
+    {
+      "path": "schemas/documentation-local-references/v2.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/documentation-local-references/v2",
+      "digest": "sha256:a97235e1ffd69d129ab054aa30b2bc98bc6928b3d4c55c846ca730e4a6b6a47b",
+      "discriminators": {
+        "anchorProfile": {
+          "enum": [
+            "github",
+            "none"
+          ]
+        },
+        "schemaVersion": {
+          "const": 2
         }
       }
     },
@@ -467,6 +486,26 @@
       "discriminators": {
         "schemaVersion": {
           "const": 4
+        }
+      }
+    },
+    {
+      "path": "schemas/quality-source-coverage/v5.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-source-coverage/v5",
+      "digest": "sha256:f95162698b2d476423230dd79878025a3c664c7202a1596ebf9ca52ca14ab400",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 5
+        }
+      }
+    },
+    {
+      "path": "schemas/quality-source-topology/v1.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/quality-source-topology/v1",
+      "digest": "sha256:debb6e02ae23a1d315dc49f7d73de2098ed5821ffbdbf8cedbe54284b81a80dd",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 1
         }
       }
     },

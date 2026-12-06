@@ -1,6 +1,6 @@
 {
   "name": "stack-toolchain",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "description": "Versioned TypeScript tools, technical presets and sequential checker fallback for Node and Bun projects.",
   "license": "Apache-2.0",
   "repository": {
@@ -18,7 +18,11 @@
     "LICENSE",
     "CHANGELOG.md",
     "toolchain-manifest.json",
-    "presets"
+    "presets",
+    "THIRD_PARTY_NOTICES.md",
+    "eslint-syntax-provenance.json",
+    "EFFECT.md",
+    "effect-toolchain-manifest.json"
   ],
   "type": "module",
   "sideEffects": false,
@@ -39,7 +43,15 @@
     "./presets/oxlint/maintainability-tests.json": "./presets/oxlint/maintainability-tests.json",
     "./presets/oxlint/maintainability.json": "./presets/oxlint/maintainability.json",
     "./presets/oxlint/type-aware.json": "./presets/oxlint/type-aware.json",
-    "./presets/oxlint/node.json": "./presets/oxlint/node.json"
+    "./presets/oxlint/node.json": "./presets/oxlint/node.json",
+    "./eslint-syntax": {
+      "types": "./dist/eslint-syntax.d.ts",
+      "import": "./dist/eslint-syntax.js"
+    },
+    "./effect": {
+      "types": "./dist/effect.d.ts",
+      "import": "./dist/effect.js"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -51,6 +63,10 @@
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
+    "@eslint/core": "catalog:",
+    "@typescript-eslint/scope-manager": "catalog:",
+    "@typescript-eslint/visitor-keys": "catalog:",
+    "eslint-parser-oxc": "catalog:",
     "jsonc-parser": "catalog:",
     "node-or-bun": "catalog:",
     "oxfmt": "catalog:",
@@ -59,7 +75,16 @@
     "typescript": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "catalog:"
+    "@types/node": "catalog:",
+    "eslint": "catalog:"
+  },
+  "peerDependencies": {
+    "eslint": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
   },
   "optionalDependencies": {
     "bun": "catalog:",

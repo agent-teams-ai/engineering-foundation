@@ -1,6 +1,7 @@
 {
   "extends": "../tsconfig.ci-tooling.json",
   "include": [
+    "docs-reference-snapshots*.ts",
     "**/*.mts",
     "public-api-native-migration-version.ts",
     "public-docs-quickstart.ts",
@@ -32,6 +33,7 @@
     "public-managed-registry-canary-installation.ts",
     "public-managed-registry-canary-state.ts",
     "registry-document-authoring-boundary.ts",
+    "registry-docs-query-qualification.ts",
     "release-npm-command.ts",
     "release-package-payload.ts",
     "request-full-pr-ci-metadata.ts",
@@ -51,8 +53,14 @@
     "release-changelog-notes.ts",
     "release-candidate-*.ts",
     "packed-release-checks.ts",
+    "packed-sdk-generation.ts",
+    "packed-sdk-library.ts",
+    "sdk-documented-example.ts",
+    "sdk-service-e2e.ts",
     "pack-quality-assets.ts",
     "packed-stack-toolchain-qualification.ts",
+    "packed-eslint-syntax-qualification.ts",
+    "packed-eslint-syntax-installation.ts",
     "pack-quality-coverage-test.ts",
     "registry-quality-cast-e2e.ts",
     "packed-quality-input-drift.ts",
@@ -67,6 +75,13 @@
     "packed-docs-consumer-integration.ts",
     "packed-local-mode-e2e.ts",
     "packed-local-mode-command.ts",
-    "packed-local-mode-custody.ts"
+    "packed-local-mode-custody.ts",
+    "effect-fixture-dependencies.ts",
+    "packed-consumer-installation.ts",
+    "packed-effect-diagnostics-qualification.ts",
+    "packed-effect-diagnostics-fixtures.ts",
+    "packed-effect-diagnostics-growth.ts",
+    "effect-registry-frozen-client.ts",
+    "packed-documentation-local-references.ts"
   ]
 }

@@ -11,6 +11,17 @@ editing the accepted decision.
 
 ## Accepted
 
+- [ADR-0079: Offline-capable Managed pnpm Policy](0079-offline-capable-managed-pnpm-policy.md)
+- [ADR-0080: Patched Managed pnpm Policy](0080-patched-managed-pnpm-policy.md)
+
+- [ADR-0078: Preserve Declared Managed Consumer Node Compatibility](0078-preserve-declared-managed-consumer-node-compatibility.md)
+
+- [ADR-0077: Truthful Portable Find Failure Results](0077-truthful-portable-find-failure-results.md)
+
+- [ADR-0076: Patched Managed Runtime and Selected Generation3 Lock](0076-patched-managed-runtime-and-selected-generation3-lock.md)
+
+- [ADR-0075: Retained Upgrade Preserving the Source Node 26 Pin](0075-retained-upgrade-preserving-source-node26-pin.md)
+
 - [ADR-0073: Coherent Managed pnpm Engine Projection](0073-coherent-managed-pnpm-engine-projection.md)
 
 - [ADR-0072: Explicit Stack Toolchain Literal Format API](0072-explicit-toolchain-literal-format-api.md)

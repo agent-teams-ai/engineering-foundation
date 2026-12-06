@@ -15,6 +15,7 @@ weakening the merge gate.
 | Terminology | `pnpm docs:terminology:check` | Canonical glossary sections, qualification scopes, and entry-point links |
 | Architecture | `pnpm foundation:check` | All declared deterministic capabilities, including docs and ADR governance |
 | Workflow security | `pnpm security:workflows` | Pinned Actionlint and Zizmor capability qualification for all workflows and local actions |
+| Documentation snapshot qualification | `pnpm docs:references:e2e` | Real pinned Lychee over offline two-repository fixtures; requires explicit `DOCS_REFERENCE_LYCHEE` executable |
 | Buf capability qualification E2E | `pnpm buf-qualification:e2e` | Real pinned Buf `FILE` compatible, breaking and fabricated-evidence scenarios |
 | Patterns | `pnpm architecture:patterns` | Consumer-owned deterministic AST prohibitions |
 | Dead code | `pnpm dead-code:check` | Unused files, exports, types, and dependencies |
@@ -64,6 +65,25 @@ projections refuse; this direct phase never installs dependencies automatically.
 Reprepare it after source changes. An admitted Node projection retains its
 existing pnpm execution path.
 
+### Installed schema namespace
+
+Foundation's packaged-schema reader uses the module-derived installed package
+root and the shared contained-file observer. Its callback `fs.realpath` keeps
+regular-file hardlinks inside that installed namespace, including pnpm
+installations whose Windows native resolver can select another store name.
+Root aliases may resolve to the package directory; lexical escapes and symlinks
+or junctions below that root remain refused. The existing 1 MiB bound,
+regular-file checks, bigint handle/name identity, mutation checks and handle
+closure remain required.
+
+This correction is included in Foundation `4.2.2` through
+[PR #512](https://github.com/agent-teams-ai/engineering-foundation/pull/512) and
+[release PR #514](https://github.com/agent-teams-ai/engineering-foundation/pull/514).
+The installed-schema cases exercise the shared reader with real hardlinks,
+package-root aliases, rejected paths and observed file-handle lifecycles.
+Use a stable installation during each read: these observations do not establish
+archive provenance or protect against hostile concurrent writers.
+
 Local Node 26 test and package routes require the explicit physical Node 24 port
 `PACK_TEST_GENERATION2_NODE` for the retained generation2 suites, matching native
 CI. Preserve host Git hooks and supply the required author/committer identity
@@ -102,6 +122,11 @@ does not claim networked, hosted, or external-tool capability qualification. `no
 is the single local command matching the union of Linux merge lanes: workflow
 security, the deterministic check, Buf, hermetic registry installation, published-version
 compatibility, dead-code analysis, and parser parity.
+It also requires the explicit `DOCS_REFERENCE_LYCHEE` path to verified Lychee
+0.24.2 for the offline documentation-snapshot qualification. The required
+`linux-static` lane provisions that checksum-pinned binary and runs the same
+`docs:references:e2e` command. This adds no network execution to local-reference
+capability checks; see [stable references](../reference/stable-documentation-references.md#snapshot-section-check).
 
 During the single [native API baseline transition](../architecture/public-api-compatibility.md#release-qualification-remains-required),
 the private Foundation driver additionally authenticates fixed historical npm
@@ -546,6 +571,76 @@ and disables scripts for packing. Package tests do not import repository tooling
 modules across their package source boundaries; no source-DAG exception or new
 module-system boundary is introduced.
 
+## Foundation-first growth review (proposed)
+
+The [organization ecosystem vision](https://github.com/agent-teams-ai/.github/blob/main/docs/architecture/ecosystem-vision.md) expects many independent
+consumers and eventual codebase growth across products to tens of millions
+of lines. This is a planning target, not current measured capacity. Retain
+the accepted library-first ADR-0061 and existing safety gates; evaluate
+scalability before expanding product implementations.
+
+| Alternative | Reliability /10 | Complexity /10 | Fitness confidence /10 | Production/integration LOC (P) | Tests/fixtures LOC (T) | Engineer-days |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Federated owner scopes, dependency-aware checks and exact evidence reuse | 9 | 6 | 9 | 800–2,400 | 1,200–3,600 | 10–30 |
+| One shared analyzer/build graph across the inventoried consumer scopes | 7 | 8 | 8 | 1,200–3,200 | 1,800–4,800 | 15–45 |
+| Independent full checks with no shared impact/evidence mechanism | 8 | 5 | 8 | 400–1,200 | 600–1,800 | 5–15 |
+
+These are preliminary incremental estimates for the same bounded first
+comparison: existing checkers/toolchains, one existing consumer and disposable
+qualification fixtures. They cover handwritten tooling integration, input/evidence
+binding, invalidation or full-check instrumentation, and negative/consumer
+fixtures. They exclude generated, vendored and documentation bytes, new native
+or compiler implementations, new infrastructure/deployment, and ecosystem-wide
+adoption. The shared-graph row does not estimate a complete global analyzer.
+Independent full checks already exist: its range applies only if the comparison
+needs additional qualification or instrumentation; retaining sufficient existing
+coverage needs zero P/T. This documentation change itself has P = T = 0.
+
+Time assumes one experienced engineer, existing prerequisites and focused review.
+Sizing confidence is 3/10 until the capability/seam inventory is complete;
+re-estimate before implementing any option. The ranges are planning judgments,
+not measured results, a delivery promise or additive budgets. Fitness confidence
+is separate from sizing confidence. Reliability scores compare correct check
+invalidation within this bounded source/check scope; all scores are ordinal
+judgments, not availability guarantees or proof of the codebase-scale target.
+
+The first is the leading hypothesis; first inventory existing changed-check,
+source graph, public API, documentation, packed-consumer and CI input-proof
+capabilities. No new optimizer or graph authority is authorized here. Separate
+source dependency, compiler, composition, deployment and execution graphs;
+Foundation observes the applicable source/check contract and does not own
+product graphs. Consumers keep their own architecture policy. A private
+implementation edit should not invalidate unrelated packages unless it changes
+their actual qualification inputs.
+
+Federation's strongest counterexample is an undiscovered shared input: a cached
+result can look current while omitting an affected owner. A shared graph can
+expose that input but increases central coupling and over-invalidation risk.
+Full checks avoid impact-selection errors at the cost of repeated work. Compare
+each against the same complete full-check baseline and measured input changes.
+Keep that baseline authoritative during migration; admit scoped reuse only
+after complete invalidation evidence, with full fallback for unknown inputs.
+
+Qualification candidates: independent scoped builds, graph boundary and
+public-surface changes, deletions/renames, changed config or toolchain,
+transitive dependency changes, cross-scope invalidation, concurrent edits,
+cache corruption or stale evidence, full-check fallback on uncertainty,
+measured cold/incremental time and memory. Prove complete scope coverage and
+negative controls before reusing an earlier result. Extend existing
+qualification/performance fixtures rather than inventing a central analyzer.
+Representative sizes and budgets require owner review and actual measurements.
+
+Review qualified package cohorts separately: genuinely independent lint and
+development tooling should be upgradeable independently; tightly coupled Docs
+Protocol/mutation packages retain compatible, verified closures. Compare
+independent package releases with qualified compatible cohorts and coordinated
+all-consumer upgrades. The preferred direction is independent releases with
+bounded cohorts only where needed. Current cohort rules remain authoritative;
+do not loosen physical-resolution, provenance, compiler or release checks.
+Use the existing central cohort route and a real consumer canary to resolve
+incompatible closures. No package pin, policy or execution behavior changes
+in this planning note.
+
 ## Feature ownership and complete production scope
 
 `pnpm quality:scope:check` retains EF-specific inventory, language, ambient-rule coverage and exact ambient exception validation. The [shared quality capability](../reference/quality-source-coverage.md) owns independent source/suppression coverage and actual Oxlint selection: `quality:coverage:scope` runs in the fast gate, and `lint:typed` runs the full CLI once in the full gate. `pnpm architecture:features:check` executes the [local adoption](../architecture/feature-module-standard.md) guard, including actual source edges. Both run in `check` and `check:fast`; unresolved ownership migrations fail closed. Typed lint covers every production `src`, including packaged qualification code, with unchanged rules and thresholds.
@@ -587,7 +682,7 @@ workflow does not weaken the required local-link or package gates.
 
 ## Dependency updates
 
-Dependabot follows the repository's security-only update policy. The npm and
+Dependabot follows the repository's security-only update policy. The Bun and
 GitHub Actions entries intentionally set `open-pull-requests-limit: 0`, which
 disables routine version-update pull requests. This does not disable Dependabot
 alerts or security-update pull requests; those are controlled by repository

@@ -173,7 +173,7 @@ void test("retained pnpm authority is explicitly provisioned beside isolated Bun
       (step) => typeof step["uses"] === "string" && step["uses"].startsWith("pnpm/setup@"),
     );
     assert.equal(setup?.["uses"], pnpmSetup, id);
-    assert.deepEqual(setup["with"], { version: "11.20.0", install: false }, id);
+    assert.deepEqual(setup["with"], { version: "11.28.10", install: false }, id);
   }
   for (const id of [
     "linux-tests",
@@ -207,6 +207,7 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
     name.endsWith(".yml"),
   );
   let setupCount = 0;
+  let selectedRuntimeCount = 0;
   for (const name of files) {
     const current = await workflow(name);
     assert.equal(current.env?.["pnpm_config_pm_on_fail"], undefined, name);
@@ -219,7 +220,17 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
         if (typeof step["uses"] === "string" && step["uses"].startsWith("pnpm/setup@")) {
           setupCount += 1;
           assert.equal(step["uses"], pnpmSetup, `${name}/${id}`);
-          assert.deepEqual(stepWith(step), { version: "11.20.0", install: false }, `${name}/${id}`);
+          const selectedRuntime =
+            name === "public-managed-registry-canary.yml" &&
+            id === "qualify" &&
+            step["name"] === "Select the exact public qualification pnpm after the private builder";
+          if (selectedRuntime) {
+            selectedRuntimeCount += 1;
+          }
+          const version = selectedRuntime
+            ? "${{ steps.select-cohort-runtime.outputs.pnpm }}"
+            : "11.28.10";
+          assert.deepEqual(stepWith(step), { version, install: false }, `${name}/${id}`);
           assert.deepEqual(environment, { pnpm_config_pm_on_fail: "ignore" }, `${name}/${id}`);
         } else {
           assert.equal(environment?.["pnpm_config_pm_on_fail"], undefined, `${name}/${id}`);
@@ -228,11 +239,12 @@ void test("pnpm setup scopes its Bun-manifest exception to the preparation step"
     }
   }
   assert.ok(setupCount > 0);
+  assert.equal(selectedRuntimeCount, 1);
 });
 
 void test("pinned pnpm setup version probe accepts Bun only with its scoped preparation environment", async () => {
   const runtime = await resolveQualificationExecutables("node");
-  const pnpm = await resolvePnpmInvocation(runtime.node, "11.20.0");
+  const pnpm = await resolvePnpmInvocation(runtime.node, "11.28.10");
   const root = await ownedTemporaryRoot("pnpm-setup-probe-");
   try {
     await writeFile(
@@ -261,7 +273,7 @@ void test("pinned pnpm setup version probe accepts Bun only with its scoped prep
     assert.ok(processEnvironment(setupEnvironment));
     const accepted = probe({ ...environment, ...setupEnvironment });
     assert.equal(accepted.status, 0, `${accepted.stdout}${accepted.stderr}`);
-    assert.equal(accepted.stdout.trim(), "11.20.0");
+    assert.equal(accepted.stdout.trim(), "11.28.10");
     const manifest: unknown = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     assert.ok(record(manifest));
     assert.equal(manifest.packageManager, "bun@1.4.3");
@@ -315,7 +327,7 @@ void test("native pnpm setup output is consumed through exact portable manager p
     const steps = current.jobs[id]?.steps ?? [];
     const setup = steps.find((step) => step["id"] === "setup-pnpm");
     assert.equal(setup?.["uses"], pnpmSetup, id);
-    assert.deepEqual(setup["with"], { version: "11.20.0", install: false }, id);
+    assert.deepEqual(setup["with"], { version: "11.28.10", install: false }, id);
     const install = steps.find(
       (step) =>
         typeof step["run"] === "string" &&
@@ -348,17 +360,20 @@ void test("portable native manager fixtures reject wrong versions before operati
   try {
     await Promise.all([mkdir(bin), mkdir(wrongBin)]);
     const path = join(bin, pnpmPortableName());
-    await writeFile(path, portableManagerFixture("11.20.0"), "utf8");
+    await writeFile(path, portableManagerFixture("11.28.10"), "utf8");
     await chmod(path, 0o755);
     process.env["AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT"] = path;
-    const invocation = await resolvePnpmInvocation(process.execPath, "11.20.0");
+    const invocation = await resolvePnpmInvocation(process.execPath, "11.28.10");
     assert.equal(invocation.kind, "native");
     assert.equal(invocation.command, await realpath(path));
     const wrong = join(wrongBin, "pnpm");
     await writeFile(wrong, portableManagerFixture("99.0.0"), "utf8");
     await chmod(wrong, 0o755);
     process.env["AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT"] = wrong;
-    await assert.rejects(resolvePnpmInvocation(process.execPath, "11.20.0"), /not pnpm 11\.20\.0/u);
+    await assert.rejects(
+      resolvePnpmInvocation(process.execPath, "11.28.10"),
+      /not pnpm 11\.28\.10/u,
+    );
   } finally {
     if (previousEntrypoint === undefined) {
       delete process.env["AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT"];

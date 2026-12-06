@@ -19,19 +19,101 @@ Engineering Foundation, organization credentials, a module architecture or
 organization governance. Its source repository does not restrict its users.
 
 The initial profiles are `typescript-node` and `typescript-bun`. Additional
-profiles require a real consumer. Unrelated language toolchains belong in
+technical entries require independently wired consumer qualification. Disposable
+consumers can establish the bounded technical contract before products exist;
+production activation retains the consuming project's own acceptance gates. Unrelated language toolchains belong in
 separate packages rather than mandatory dependencies of every installation.
+
+### Compiler-free ESLint syntax rules
+
+The typed ESM subpath `stack-toolchain/eslint-syntax` exports `parser`, `plugin`
+and `configs.recommended` for an explicit ESLint **10.16.0** host. It retains the
+twenty syntax-only rules from typescript-eslint **8.59.1** under their existing
+`@typescript-eslint` rule names. Parsing uses the public native
+`eslint-parser-oxc` **0.1.1** API and the actual **8.73.0** scope-manager
+constructors. These rules do not initialize a TypeScript compiler, the legacy
+TypeScript ESLint parser, its plugin, or its utilities package.
+
+```ts
+import { configs } from "stack-toolchain/eslint-syntax";
+
+export default [
+  ...configs.recommended,
+  {
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+    // Keep your existing globals, ignores, overrides and severity policy here.
+  },
+];
+```
+
+The recommended preset preserves three layers: native parser plus plugin
+namespace, core-rule adjustments scoped to TS/TSX/MTS/CTS, then the twenty
+recommended rules. Projects retain ESLint's CLI, discovery, directives, unused
+disable reporting, fixes and suggestions. Projects also retain explicit
+overrides such as their own `no-explicit-any` policy. The optional entry does
+not change the existing Oxlint CLI or initialize when importing the root
+`stack-toolchain` API.
+
+Install the exact ESLint host in the consuming project. The parser itself has a
+mandatory ESLint peer, so a lazy root entry does not promise an ESLint-free
+dependency installation. Parser/scope package versions and a shared physical
+scope-manager instance are checked before the parser initializes. An invalid
+graph fails admission instead of silently substituting a parser or constructor.
+The parser declares `^8.69.0` scope-manager and visitor-key dependencies; the
+qualified installed graph resolves those dependencies, and the scope manager's
+types/visitor-key dependencies, to **8.73.0**. This release does not qualify other
+versions admitted by those transitive ranges. Fresh dependency resolution can
+select a different graph and fail admission. Keep the actual qualified graph in
+a real lockfile, use frozen installs, and requalify dependency updates. The npm
+and pnpm packed-consumer gates inspect that graph and preserve their generated
+locks through frozen reinstalls; no dependency override is embedded in the
+published package.
+
+The ESLint host successor changes the exact optional peer from **10.3.0** to
+**10.16.0**. Upgrade an explicitly installed ESLint development dependency with
+Stack Toolchain and refresh the compatible `minimatch` and `cross-spawn`
+selections with the consumer's native package manager. A host update alone can
+retain affected versions in an existing lockfile. Verify both installed
+minimatch paths and cross-spawn, then retain the new lock for frozen installs.
+The qualified ESLint and config-array paths both resolve
+`minimatch` **11.0.10**, and ESLint resolves `cross-spawn` **7.1.2**. This removes
+the affected older selections from this syntax-tool graph without embedding a
+dependency override. Consumers with an explicit 10.3.0 host must update it; the
+new exact peer does not accept that host. The retained rule implementation and
+its ESLint 10.3.0 provenance remain unchanged by this host update.
+
+This is syntax linting: no compiler `Program`, semantic type information or
+typed ESLint rule support is exposed. Native parsing reports malformed source as
+a fatal error. The qualified parser's documented AST differences, including
+null absent children and stricter rejection of invalid TypeScript syntax, remain
+visible; it does not claim full compiler-parser equivalence.
+
+The source implementation, independent fixture evidence and delivery gates are
+tracked in the [bounded syntax plan](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/research/compiler-free-eslint-syntax-2026-11-23.md).
+Use a released package that exports this subpath; older **0.2.0** artifacts do
+not contain it. [Third-party notices](./THIRD_PARTY_NOTICES.md) and the shipped
+provenance ledger identify all retained upstream portions and adaptations.
+
+### Optional Effect diagnostics
+
+The separate `stack-toolchain/effect` API and `effect:check` CLI enforce an
+explicit Effect policy for selected standalone projects. Consumers install the
+exact native companion only when they select this Linux x64 profile. Ordinary
+Stack commands and their dependency graph remain unchanged. See
+[Effect diagnostics](EFFECT.md) for installation, strict policy examples,
+accepted/rejected usage, scope and qualification limits.
 
 ## Commands
 
-| Command                    | Responsibility                                                  |
-| -------------------------- | --------------------------------------------------------------- |
-| `typecheck`                | Read-only checking of configured standalone TypeScript projects |
-| `lint`                     | Run the pinned linter and selected technical preset             |
-| `format:check`             | Check formatting without changing files                         |
-| `compile --project <path>` | Compile with the pinned official TypeScript compiler            |
-| `compile --build <path>`   | Build a TypeScript reference graph explicitly                   |
-| `doctor`                   | Explain profile, tool versions and executable availability      |
+| Command                         | Responsibility                                                  |
+| ------------------------------- | --------------------------------------------------------------- |
+| `typecheck`                     | Read-only checking of configured standalone TypeScript projects |
+| `lint`                          | Run the pinned linter and selected technical preset             |
+| `format:check`                  | Check formatting without changing files                         |
+| `compile --project <path>`      | Compile with the pinned official TypeScript compiler            |
+| `compile --build <path>`        | Build a TypeScript reference graph explicitly                   |
+| `doctor`                        | Explain profile, tool versions and executable availability      |
+| `effect:check --project <path>` | Check an explicitly opted-in strict Effect policy               |
 
 `doctor --json` requires no consumer configuration and never installs or repairs
 tools. Its existing outer `schemaVersion: 1` report contains doctor details with

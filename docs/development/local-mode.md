@@ -67,6 +67,12 @@ backup, and operation-lock artifacts stay beneath `.agent-teams-local/`, which
 must be a real directory inside the consumer and is excluded through the
 consumer's local Git exclude file.
 
+A required declaration package with an explicit `types` entry, no nonempty `main`,
+and no `exports` field can be inspected through its installed manifest and a regular
+declaration file inside that package. Missing packages, missing declarations,
+and broken declared JavaScript entries still reject; dependency inspection does
+not execute the dependency.
+
 Status reports package version, source path, Git commit, dirty state, and one of:
 
 - `REGISTRY`: exact development-only manifest and npm lockfile evidence match

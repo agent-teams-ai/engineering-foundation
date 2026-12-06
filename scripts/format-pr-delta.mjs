@@ -18,7 +18,10 @@ const require = createRequire(import.meta.url);
 const stackRoot = dirname(require.resolve("stack-toolchain/package.json"));
 const stackRequire = createRequire(join(stackRoot, "package.json"));
 const formatter = join(dirname(stackRequire.resolve("oxfmt/package.json")), "bin", "oxfmt");
-const formatted = spawnSync(process.execPath, [formatter, "--write", ...files], {
+const formatted = spawnSync(
+  process.execPath,
+  [formatter, "--write", "--config", join(stackRoot, "presets", "format.json"), "--disable-nested-config", "--", ...files],
+  {
   encoding: "utf8",
   maxBuffer: 16 * 1024 * 1024,
 });

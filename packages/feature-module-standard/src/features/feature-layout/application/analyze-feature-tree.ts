@@ -120,11 +120,17 @@ function indexEntries(
   for (const path of emptyDirectories) {
     add(path, true);
   }
-  return (directory) =>
-    [...(indexed.get(directory) ?? new Map<string, boolean>())].map(([name, isDirectory]) => ({
-      name,
-      directory: isDirectory,
-    }));
+  return (directory) => {
+    const entries = indexed.get(directory);
+    if (entries === undefined) {
+      return [];
+    }
+    const result: Entry[] = [];
+    for (const [name, isDirectory] of entries) {
+      result.push({ name, directory: isDirectory });
+    }
+    return result;
+  };
 }
 
 function checkContainer(
@@ -304,13 +310,7 @@ function checkDirectories(
   const emptyDirectories = (input.emptyDirectories ?? []).filter((path) => isPortablePath(path));
   const entriesOf = indexEntries(files, emptyDirectories);
   for (const featuresRoot of input.featuresRoots ?? []) {
-    checkContainer(
-      featuresRoot,
-      nodes,
-      entriesOf(featuresRoot),
-      problems,
-      { top: true },
-    );
+    checkContainer(featuresRoot, nodes, entriesOf(featuresRoot), problems, { top: true });
   }
   for (const node of nodes) {
     const entries = entriesOf(node.root);

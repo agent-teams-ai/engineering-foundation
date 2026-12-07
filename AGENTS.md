@@ -1,5 +1,7 @@
 # Agent Instructions
 
+For maintained JS/TS external-command execution, follow the [central node-or-bun rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution). Reuse the existing qualified Foundation process runner when it owns the operation; keep Windows/Host containment with its existing owner. Do not introduce another generic runner; send reusable gaps to node-or-bun.
+
 This repository owns reusable engineering tooling. It does not own any consuming
 repository's business architecture.
 

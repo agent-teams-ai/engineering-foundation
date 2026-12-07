@@ -1,0 +1,72 @@
+name: PR510 isolated CodeQL diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostic/pr510-codeql-alert-27ba460
+
+permissions:
+  contents: read
+
+jobs:
+  locate-alert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 27ba460a701d4f3d13b749a98a03cca843cded45
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact source snapshot
+        run: test "$(git rev-parse HEAD)" = "27ba460a701d4f3d13b749a98a03cca843cded45"
+      - uses: github/codeql-action/init@5595ccaf912efad79be6eef63a5619ff05969be3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@5595ccaf912efad79be6eef63a5619ff05969be3
+        with:
+          output: "${{ runner.temp }}/pr510-sarif"
+          upload: never
+          upload-database: false
+      - name: Locate high-severity findings in changed source
+        env:
+          SARIF_DIR: ${{ runner.temp }}/pr510-sarif
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import urllib.parse
+
+          changed = set(subprocess.check_output(
+              ["git", "diff", "--name-only", "73c6507ddde0f2f42ed40fd05a1bbcfea5b92618", "27ba460a701d4f3d13b749a98a03cca843cded45"],
+              text=True,
+          ).splitlines())
+          reports = sorted(pathlib.Path(os.environ["SARIF_DIR"]).glob("*.sarif"))
+          assert reports, "No SARIF generated"
+          matches = []
+          for report in reports:
+              for run in json.loads(report.read_text())["runs"]:
+                  rules = {r["id"]: r for r in run["tool"]["driver"].get("rules", [])}
+                  for result in run.get("results", []):
+                      rule_id = result["ruleId"]
+                      severity = rules.get(rule_id, {}).get("properties", {}).get("security-severity", "0")
+                      if float(severity) < 7:
+                          continue
+                      for loc in result.get("locations", []):
+                          physical = loc["physicalLocation"]
+                          path = urllib.parse.unquote(physical["artifactLocation"]["uri"])
+                          path = path.removeprefix("file://").removeprefix(str(pathlib.Path.cwd()) + "/")
+                          if path not in changed:
+                              continue
+                          matches.append({
+                              "rule": rule_id,
+                              "severity": severity,
+                              "path": path,
+                              "line": physical.get("region", {}).get("startLine"),
+                              "message": result.get("message", {}).get("text", "")[:300],
+                          })
+          print(json.dumps({"diagnostic": "candidate-only", "head": "27ba460a701d4f3d13b749a98a03cca843cded45", "findings": matches}, ensure_ascii=True))
+          PY

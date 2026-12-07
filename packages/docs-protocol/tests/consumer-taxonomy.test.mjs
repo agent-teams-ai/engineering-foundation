@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -35,12 +36,20 @@ test(
       }
 
       await addType({
-        type: "implementation-plan", initialStatus: "active", directory: "docs/plans", prefix: "plan",
-        title: "Implementation plan", sentinel: "PLAN-BODY-ONLY-SENTINEL",
+        type: "implementation-plan",
+        initialStatus: "active",
+        directory: "docs/plans",
+        prefix: "plan",
+        title: "Implementation plan",
+        sentinel: "PLAN-BODY-ONLY-SENTINEL",
       });
       await addType({
-        type: "qualification", initialStatus: "qualified", directory: "docs/qualifications", prefix: "qualification",
-        title: "Qualification", sentinel: "QUALIFICATION-BODY-ONLY-SENTINEL",
+        type: "qualification",
+        initialStatus: "qualified",
+        directory: "docs/qualifications",
+        prefix: "qualification",
+        title: "Qualification",
+        sentinel: "QUALIFICATION-BODY-ONLY-SENTINEL",
       });
       await writeFile(profilePath, stringify(authoring));
 

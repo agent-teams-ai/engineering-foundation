@@ -1,6 +1,6 @@
 # Agent Instructions
 
-For maintained JS/TS external-command execution, follow the [central node-or-bun rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution). Reuse the existing qualified Foundation process runner when it owns the operation; keep Windows/Host containment with its existing owner. Do not introduce another generic runner; send reusable gaps to node-or-bun.
+For new or materially changed maintained JS/TS finite external commands, follow the [shared node-or-bun rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution): use node-or-bun directly or an existing qualified runner that delegates to it. Select the Node/Bun adapter explicitly at the existing entrypoint; no runtime autodetection or duplicate generic runner. Develop reusable gaps upstream and document concrete specialized exceptions. Preserve existing Foundation Windows/Host containment and its actual owner. Do not migrate unrelated code.
 
 This repository owns reusable engineering tooling. It does not own any consuming
 repository's business architecture.

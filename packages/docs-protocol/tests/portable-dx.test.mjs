@@ -342,6 +342,202 @@ test(
     }),
 );
 
+
+test(
+  "consumer-defined implementation-plan and qualification types are created and queried by exact type/status",
+  supported,
+  async () =>
+    portableRepository(async (root) => {
+      const { parse, stringify } = await import("yaml");
+      const profilePath = join(root, ".docs-protocol/document-authoring.yaml");
+      const authoring = parse(await readFile(profilePath, "utf8"));
+      const tutorialType = authoring.authoring.artifactTypes.find(({ type }) => type === "tutorial");
+      assert.ok(tutorialType, "bootstrap supplies one reusable consumer artifact type");
+
+      const tutorialTemplatePath = join(root, ".docs-protocol/templates/tutorial.md");
+      const tutorialTemplate = await readFile(tutorialTemplatePath, "utf8");
+      const planType = structuredClone(tutorialType);
+      planType.type = "implementation-plan";
+      planType.initialStatus = "active";
+      planType.placement.directory = "docs/plans";
+      planType.identity.grammar.prefixSegments = ["plan"];
+      planType.template.path = ".docs-protocol/templates/implementation-plan.md";
+      authoring.authoring.artifactTypes.push(planType);
+
+      const qualificationType = structuredClone(tutorialType);
+      qualificationType.type = "qualification";
+      qualificationType.initialStatus = "qualified";
+      qualificationType.placement.directory = "docs/qualifications";
+      qualificationType.identity.grammar.prefixSegments = ["qualification"];
+      qualificationType.template.path = ".docs-protocol/templates/qualification.md";
+      authoring.authoring.artifactTypes.push(qualificationType);
+      await writeFile(profilePath, stringify(authoring));
+
+      const planTemplate = tutorialTemplate
+        .replace("type: tutorial", "type: implementation-plan")
+        .replace("status: proposed", "status: active")
+        .replace("# Tutorial title", "# Implementation plan title")
+        .replace("## Goal\n\nREPLACE_ME", "## Outcome\n\nPLAN-BODY-ONLY-SENTINEL");
+      const qualificationTemplate = tutorialTemplate
+        .replace("type: tutorial", "type: qualification")
+        .replace("status: proposed", "status: qualified")
+        .replace("# Tutorial title", "# Qualification title")
+        .replace("## Goal\n\nREPLACE_ME", "## Evidence\n\nQUALIFICATION-BODY-ONLY-SENTINEL");
+      await writeFile(join(root, ".docs-protocol/templates/implementation-plan.md"), planTemplate);
+      await writeFile(join(root, ".docs-protocol/templates/qualification.md"), qualificationTemplate);
+
+      const schemaPath = join(root, ".docs-protocol/metadata.schema.json");
+      const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+      schema.properties.type.enum.push("implementation-plan", "qualification");
+      schema.oneOf.push(
+        {
+          type: "object",
+          required: ["type", "status"],
+          properties: {
+            type: { const: "implementation-plan" },
+            status: { enum: ["draft", "active", "complete", "superseded"] },
+          },
+        },
+        {
+          type: "object",
+          required: ["type", "status"],
+          properties: {
+            type: { const: "qualification" },
+            status: { enum: ["active", "qualified", "failed", "superseded"] },
+          },
+        },
+      );
+      await writeFile(schemaPath, JSON.stringify(schema));
+
+      const invalidTypeBefore = await snapshot(root);
+      const invalidType = await runCli(
+        [
+          "new", "--type", "unregistered-kind", "--id", "plan.invalid", "--title", "Invalid type",
+          "--owner", "documentation/team", "--summary", "Must be refused.", "--dry-run", "--json",
+        ],
+        root,
+      );
+      assert.notEqual(invalidType.exitCode, 0);
+      assert.deepEqual(await snapshot(root), invalidTypeBefore, "unknown type must not publish");
+
+      const originalProfile = await readFile(profilePath, "utf8");
+      authoring.authoring.artifactTypes.find(({ type }) => type === "implementation-plan").initialStatus =
+        "invalid-status";
+      await writeFile(profilePath, stringify(authoring));
+      const invalidStatusBefore = await snapshot(root);
+      const invalidStatus = await runCli(
+        [
+          "new", "--type", "implementation-plan", "--id", "plan.invalid-status",
+          "--title", "Invalid status", "--owner", "documentation/team",
+          "--summary", "Must be refused by the consumer schema.", "--dry-run", "--json",
+        ],
+        root,
+      );
+      assert.notEqual(invalidStatus.exitCode, 0);
+      assert.deepEqual(
+        await snapshot(root),
+        invalidStatusBefore,
+        "a profile default outside the consumer status vocabulary must not publish",
+      );
+      await writeFile(profilePath, originalProfile);
+
+      async function create(type, id, title, summary) {
+        const args = [
+          "new", "--type", type, "--id", id, "--title", title,
+          "--owner", "documentation/team", "--summary", summary, "--json",
+        ];
+        const beforePreview = await snapshot(root);
+        const preview = await runCli([...args, "--dry-run"], root);
+        assert.equal(preview.exitCode, 0, JSON.stringify(preview));
+        assert.deepEqual(await snapshot(root), beforePreview, "dry-run must not write");
+        const applied = await runCli(
+          [...args, "--apply", "--expect", preview.envelope.result.planDigest],
+          root,
+        );
+        assert.equal(applied.exitCode, 0, JSON.stringify(applied));
+        assert.equal(applied.envelope.result.writeState, "applied");
+        return applied;
+      }
+
+      await create(
+        "implementation-plan",
+        "plan.core-foundation",
+        "Core foundation plan",
+        "Active implementation plan for the core foundation.",
+      );
+      await create(
+        "implementation-plan",
+        "plan.module-composition",
+        "Module composition plan",
+        "Active implementation plan for module composition.",
+      );
+      const completed = await create(
+        "implementation-plan",
+        "plan.retired-foundation",
+        "Retired foundation plan",
+        "A completed plan retained as history.",
+      );
+      const completedPath = join(root, completed.envelope.result.documentPath);
+      const completedBytes = await readFile(completedPath, "utf8");
+      await writeFile(completedPath, completedBytes.replace("status: active", "status: complete"));
+      await create(
+        "qualification",
+        "qualification.core-foundation",
+        "Core foundation qualification",
+        "Qualified evidence for the core foundation artifact.",
+      );
+
+      const activePlans = await runCli(
+        ["find", "--type", "implementation-plan", "--status", "active", "--json"],
+        root,
+      );
+      assert.equal(activePlans.exitCode, 0, JSON.stringify(activePlans));
+      assert.deepEqual(
+        activePlans.envelope.result.documents.map(({ id }) => id),
+        ["plan.core-foundation", "plan.module-composition"],
+        "exact type/status filters return only active plans in deterministic ID order",
+      );
+
+      const completedPlans = await runCli(
+        ["find", "--type", "implementation-plan", "--status", "complete", "--json"],
+        root,
+      );
+      assert.deepEqual(
+        completedPlans.envelope.result.documents.map(({ id }) => id),
+        ["plan.retired-foundation"],
+      );
+
+      const qualifications = await runCli(
+        ["find", "--type", "qualification", "--status", "qualified", "--json"],
+        root,
+      );
+      assert.deepEqual(
+        qualifications.envelope.result.documents.map(({ id }) => id),
+        ["qualification.core-foundation"],
+      );
+
+      const context = await runCli(
+        [
+          "context", "--type", "implementation-plan", "--status", "active",
+          "--max-documents", "1", "--max-bytes", "4096", "--json",
+        ],
+        root,
+      );
+      assert.equal(context.exitCode, 0, JSON.stringify(context));
+      assert.deepEqual(context.envelope.result.selection.query, {
+        type: "implementation-plan",
+        status: "active",
+      });
+      assert.equal(context.envelope.result.includedDocuments, 1);
+      assert.equal(context.envelope.result.omittedDocuments, 1);
+      assert.equal(context.envelope.result.truncated, true);
+      assert.doesNotMatch(context.envelope.result.content, /PLAN-BODY-ONLY-SENTINEL/u);
+      assert.match(context.envelope.result.content, /Active implementation plan/u);
+
+      assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");
+    }),
+);
+
 test("init preserves an existing v3 tree and requires explicit migration", supported, async () =>
   portableRepository(async (root, init) => {
     const { parse, stringify } = await import("yaml");

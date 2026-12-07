@@ -53,11 +53,11 @@ This is the organization-recommended vocabulary, not a mandatory Docs Protocol e
 | `qualification` | Executed evidence tied to exact source/environment | `active`, `qualified`, `failed`, `superseded` |
 | `index` | Human navigation to canonical sources | `active` |
 
-Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion. A metadata schema validates allowed values; it does not prove that a transition was authorized or that the underlying work happened. Qualification status is a claim label backed by its linked evidence, not a substitute for checking that evidence.
+Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion. A metadata schema validates allowed values; it does not prove that a transition was authorized or that the underlying work happened. For qualifications, `active` means evidence is being prepared or executed, `qualified` means the named criteria passed on the bound subject, and `failed` records a failed observation. A status is a claim label backed by linked evidence, not a substitute for checking that evidence.
 
 ### Common metadata and relations
 
-Retain the existing required fields: `id`, `type`, `status`, `owner`, `summary`. Use the existing `related` relation for relevant canonical documents and `blocked_by` only for a real blocking document that exists in the complete catalog and is admitted by the consumer's blocker policy. Link external GitHub issues/PRs in the document body; they are not catalog document IDs.
+Retain the existing required fields: `id`, `type`, `status`, `owner`, `summary`. Use the existing `related` relation for soft navigation and `blocked_by` only for a real blocking document that exists in the complete catalog and is admitted by the consumer's blocker policy. Link external GitHub issues/PRs in the document body; they are not catalog document IDs. These relations are not a graph traversal API: `find --related ID` selects documents that refer to that ID; it does not fetch the outgoing links from the selected document.
 
 Use existing type-specific fields only when the consumer's schema already defines them (for example `approved_by` and `accepted_at` for accepted ADRs, or `resolved_by` for resolved open decisions). Do not add a generic task-state, supersession, evidence-receipt or dependency model to the universal library.
 
@@ -88,9 +88,9 @@ For an assigned task, agents use this order:
 4. Read only the accepted ADRs and open decisions linked by that plan or index.
 5. Read the qualification record explicitly linked from the selected plan. Verify its exact source SHA, artifact identity, environment, test command and workflow run against live GitHub state; do not infer freshness from document order or timestamps.
 6. Refresh live GitHub main/PR/check state and inspect the relevant source before editing. A document is not a live GitHub status API.
-7. If sources disagree, stop the affected decision and reconcile with the owner; do not silently choose the newest-looking prose or assume code implements the accepted decision.
+7. Keep source roles distinct: accepted ADRs and published contracts govern intended semantics; current source, PR and CI state establish what is actually implemented; the active plan sequences only the assigned work; qualification records establish only the observed result for their exact SHA/artifact/environment; indexes are navigation. If these disagree, stop the affected decision and reconcile with the owner. Do not silently let a newer plan override an accepted ADR or infer implementation from a document.
 
-Example exact discovery commands (only where the consumer has adopted these type IDs):
+Example exact discovery commands (only where the consumer has adopted these type IDs). Exact filters combine as AND; use the owning index or explicit ID to select the right capability when several plans are active:
 
 ```bash
 docs-protocol find --type implementation-plan --status active
@@ -99,7 +99,7 @@ docs-protocol find --type open-decision --status open
 docs-protocol find --type qualification --status qualified
 ```
 
-For a bounded navigation projection, use the same exact filters with `context`. Read the linked Markdown before acting: context contains summaries and links, not document bodies, and is rebuildable/non-authoritative. Fuzzy search is advisory discovery only. If Docs Protocol is not installed, follow the existing index and links manually; no new dependency is required merely to comply with the reading order.
+For a bounded navigation projection, use the same exact filters with `context`. Read the linked Markdown before acting: context contains summaries and links, not document bodies, and is rebuildable/non-authoritative. Fuzzy search is advisory discovery only. The v1 convention does not add automatic heading validation, semantic plan parsing, graph traversal, state-transition enforcement or AI classification. Use existing consumer checks and human review for those claims; add a narrow validator only after a repeated concrete failure demonstrates the need. If Docs Protocol is not installed, follow the existing index and links manually; no new dependency is required merely to comply with the reading order.
 
 ## 7. Scope and implementation
 
@@ -163,7 +163,19 @@ Findings:
 
 Disposition: all findings accepted. No production library/API change justified.
 
-- Round 2 — determinism, status semantics, relations, source-of-truth conflicts and fail-closed behavior.
+### Round 2 — status semantics, authority and relation behavior
+
+Reviewed plan revision `7b7a7503b58807c6b623639c31346e6bfeadbeaf`.
+
+Findings:
+- Status values could be mistaken for an enforced transition state machine. Clarified the meaning of qualification `active`, `qualified` and `failed`; metadata validation does not prove work or authorize transitions.
+- `related`/`blocked_by` could be mistaken for graph traversal or external issue tracking. Clarified their direction, catalog-document-only scope and existing blocker policy.
+- Source precedence needed to be explicit. Accepted ADRs/contracts govern intended semantics; source/PR/CI establish implementation reality; plans sequence assigned work; qualification proves only its exact observation; indexes navigate.
+- Exact query filters are ANDed; an owning index/explicit ID selects the capability when multiple streams exist. No AI classification, automatic heading parser or new graph engine is justified.
+
+Disposition: all findings accepted. No production library/API change justified.
+
+- Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
 - Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
 
 ## 11. Stop condition

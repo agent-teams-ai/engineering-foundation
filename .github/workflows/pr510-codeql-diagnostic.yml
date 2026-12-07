@@ -29,11 +29,12 @@ jobs:
           output: "${{ runner.temp }}/pr510-sarif"
           upload: never
           upload-database: false
-      - name: Locate high-severity findings in changed source
+      - name: Inventory all SARIF result locations without message text
         env:
           SARIF_DIR: ${{ runner.temp }}/pr510-sarif
         run: |
           python3 - <<'PY'
+          import collections
           import json
           import os
           import pathlib
@@ -44,29 +45,32 @@ jobs:
               ["git", "diff", "--name-only", "73c6507ddde0f2f42ed40fd05a1bbcfea5b92618", "27ba460a701d4f3d13b749a98a03cca843cded45"],
               text=True,
           ).splitlines())
-          reports = sorted(pathlib.Path(os.environ["SARIF_DIR"]).glob("*.sarif"))
+          reports = sorted(pathlib.Path(os.environ["SARIF_DIR"]).rglob("*.sarif"))
           assert reports, "No SARIF generated"
-          matches = []
           for report in reports:
               for run in json.loads(report.read_text())["runs"]:
-                  rules = {r["id"]: r for r in run["tool"]["driver"].get("rules", [])}
-                  for result in run.get("results", []):
-                      rule_id = result["ruleId"]
-                      severity = rules.get(rule_id, {}).get("properties", {}).get("security-severity", "0")
-                      if float(severity) < 7:
-                          continue
+                  rules = {}
+                  for component in [run["tool"]["driver"], *run["tool"].get("extensions", [])]:
+                      for rule in component.get("rules", []):
+                          rules[rule["id"]] = rule.get("properties", {}).get("security-severity")
+                  results = run.get("results", [])
+                  counts = collections.Counter()
+                  for result in results:
+                      rule = result.get("ruleId") or result.get("rule", {}).get("id")
+                      severity = rules.get(rule)
+                      counts[str(rule)] += 1
                       for loc in result.get("locations", []):
-                          physical = loc["physicalLocation"]
-                          path = urllib.parse.unquote(physical["artifactLocation"]["uri"])
-                          path = path.removeprefix("file://").removeprefix(str(pathlib.Path.cwd()) + "/")
-                          if path not in changed:
-                              continue
-                          matches.append({
-                              "rule": rule_id,
-                              "severity": severity,
-                              "path": path,
-                              "line": physical.get("region", {}).get("startLine"),
-                              "message": result.get("message", {}).get("text", "")[:300],
-                          })
-          print(json.dumps({"diagnostic": "candidate-only", "head": "27ba460a701d4f3d13b749a98a03cca843cded45", "findings": matches}, ensure_ascii=True))
+                          physical = loc.get("physicalLocation", {})
+                          artifact = physical.get("artifactLocation", {})
+                          if "uri" not in artifact and "index" in artifact:
+                              artifact = run.get("artifacts", [])[artifact["index"]].get("location", {})
+                          uri = urllib.parse.unquote(artifact.get("uri", ""))
+                          path = uri.removeprefix("file://").removeprefix(str(pathlib.Path.cwd()) + "/")
+                          path = path.removeprefix("./")
+                          print(json.dumps({"rule": rule, "severity": severity, "path": path,
+                                            "base": artifact.get("uriBaseId"), "line": physical.get("region", {}).get("startLine"),
+                                            "changed": path in changed or any(path.endswith("/" + p) for p in changed)},
+                                           ensure_ascii=True))
+                  print(json.dumps({"report": report.name, "total": len(results), "counts": counts,
+                                    "changed_files": len(changed)}, ensure_ascii=True))
           PY

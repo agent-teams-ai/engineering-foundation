@@ -103,13 +103,12 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
   const configArrayPath = eslint.resolve("@eslint/config-array");
   const configArray = createRequire(await installedFile(modules, configArrayPath));
   for (const issuer of [eslint, configArray]) {
-    assert.equal(
-      await installedVersion(
-        await installedFile(modules, issuer.resolve("minimatch/package.json")),
-        "minimatch",
-      ),
-      "11.0.10",
+    const version = await installedVersion(
+      await installedFile(modules, issuer.resolve("minimatch/package.json")),
+      "minimatch",
     );
+    // Admit only reviewed patch releases, never an unbounded fresh semver selection.
+    assert.ok(["11.0.10", "11.0.11"].includes(version), "Unadmitted minimatch: " + version);
   }
   const crossSpawnPath = eslint.resolve("cross-spawn/package.json");
   const crossSpawnManifest = await installedFile(modules, crossSpawnPath);

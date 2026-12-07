@@ -207,7 +207,7 @@ Three review rounds completed against exact successive revisions. All findings w
   dependency, release or consumer profile was changed. No historical document
   was mass-migrated.
 - Implementation PR: [Engineering Foundation #526](https://github.com/agent-teams-ai/engineering-foundation/pull/526).
-  Exact current source: `1b5b630b0bd6ec49e0441ea516d96c97420dedfb`. Full CI, Docs Protocol quality and CodeQL
+  Exact current source: `5330c8204dbc5e97c915d905a534b8357cd957c4`. The final test uses two active plans to prove stable ordering and a one-document context limit; it also verifies that context omits body-only content. Full CI, Docs Protocol quality and CodeQL
   are requested; final outcomes are recorded here after they finish.
 
 ## 12. Stop condition

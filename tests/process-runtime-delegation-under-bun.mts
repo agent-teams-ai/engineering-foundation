@@ -19,7 +19,7 @@ import { readProcessFailureFacts } from "../packages/engineering-foundation/dist
 import {
   observeOwnedPid,
   proveDarwinRetainedGroup,
-  retainedFixtureSource,
+  retainedFixtureArguments,
   removeWindowsFixtureRoot,
   waitForFixtureMarker,
   type Observation,
@@ -105,10 +105,10 @@ type Settlement =
   | { settled: true; value?: ManagedProcessResult; error?: unknown }
   | { settled: false };
 
-function managedRequest(source: string, signal?: AbortSignal) {
+function managedRequest(args: string[], signal?: AbortSignal) {
   return {
     command: explicitNodePath,
-    args: ["-e", source],
+    args,
     cwd: fixtureRoot,
     environment: admittedEnvironment,
     timeoutMs: managedLifetimeMs,
@@ -162,7 +162,6 @@ function probeOwnedGroup(parentPid: number): boolean {
   }
 }
 
-
 async function proveDescendantCleanup(mode: "normal" | "cancel"): Promise<Evidence> {
   const markers = {
     identity: join(fixtureRoot, `${mode}-identity.json`),
@@ -172,10 +171,10 @@ async function proveDescendantCleanup(mode: "normal" | "cancel"): Promise<Eviden
   const controller = new AbortController();
   const run = executeManagedProcess(
     managedRequest(
-      retainedFixtureSource(
+      retainedFixtureArguments(
         markers.identity,
         markers.ready,
-        undefined,
+        managedLifetimeMs,
         mode === "normal" ? markers.release : undefined,
       ),
       mode === "cancel" ? controller.signal : undefined,
@@ -269,7 +268,10 @@ async function proveFailedReadinessCleanup(): Promise<FailedReadinessEvidence> {
   };
   const controller = new AbortController();
   const run = executeManagedProcess(
-    managedRequest(retainedFixtureSource(markers.identity, markers.childReady), controller.signal),
+    managedRequest(
+      retainedFixtureArguments(markers.identity, markers.childReady, managedLifetimeMs),
+      controller.signal,
+    ),
     runtimeContext,
   );
   void run.catch(() => {
@@ -487,10 +489,10 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
   const controller = new AbortController();
   const run = executeManagedProcess(
     managedRequest(
-      retainedFixtureSource(
+      retainedFixtureArguments(
         markers.identity,
         markers.ready,
-        undefined,
+        managedLifetimeMs,
         mode === "normal" ? markers.release : undefined,
       ),
       controller.signal,

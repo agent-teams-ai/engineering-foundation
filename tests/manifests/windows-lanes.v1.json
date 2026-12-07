@@ -210,9 +210,7 @@
       "tests/effect-fixture-dependencies.test.ts",
       "tests/effect-registry-frozen-client.test.ts"
     ],
-    "c": [
-      "tests/source-dependency-loader-cli.test.mjs"
-    ],
+    "c": ["tests/source-dependency-loader-cli.test.mjs"],
     "d": [
       "packages/repository-mutation/tests/known-file-mutation-boundaries.test.mjs",
       "tests/markdown-bundle-evidence.test.mjs",

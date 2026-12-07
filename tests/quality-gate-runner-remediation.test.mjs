@@ -515,13 +515,17 @@ test(
     const pidPath = join(root, "descendant-pid.json");
     let descendantPid;
     let execution;
+    let primaryFailure;
     try {
+      // A failure must not leave an indefinitely live fixture on the runner.
+      // The fuse is later than the 15s test deadline, not a success mechanism.
       const descendantFixture = join(root, "stubborn-descendant.cjs");
       await writeFile(
         descendantFixture,
         `process.on("SIGTERM", () => {});
 if (process.send === undefined) throw new Error("Detached descendant IPC is unavailable.");
 process.send("ready");
+setTimeout(() => process.exit(94), 20_000).unref();
 setInterval(() => {}, 60000);
 `,
         "utf8",
@@ -540,6 +544,7 @@ child.once("message", (message) => {
   writeFileSync(${JSON.stringify(pidPath)}, JSON.stringify({ pid: child.pid }) + "\\n", { flag: "wx" });
   child.disconnect();
 });
+setTimeout(() => process.exit(94), 20_000).unref();
 setInterval(() => {}, 60000);
 `,
         "utf8",
@@ -565,29 +570,37 @@ setInterval(() => {}, 60000);
           await delay(10);
         }
       }
-      assert.equal(Number.isSafeInteger(descendantPid), true);
+      assert.ok(Number.isSafeInteger(descendantPid) && descendantPid > 0);
       execution.manageProcessGroup(descendantPid);
       execution.armWatchdog();
       const { error: watchdogError, result } = await completion;
       assert.equal(result, undefined, "stubborn fixture should reach the watchdog");
       assert.match(watchdogError.message, /watchdog expired/u);
       assert.deepEqual(await watchdogError.cleanup, []);
-      execution = undefined;
       assert.throws(
         () => process.kill(-descendantPid, 0),
         (error) => error?.code === "ESRCH",
       );
+      descendantPid = undefined;
+      execution = undefined;
       await cleanupSyntheticFixture({ roots: [root] });
       await assert.rejects(readFile(root, "utf8"), (error) => error?.code === "ENOENT");
+    } catch (error) {
+      primaryFailure = error;
+      throw error;
     } finally {
-      if (descendantPid !== undefined) {
+      if (Number.isSafeInteger(descendantPid) && descendantPid > 0) {
         try {
           process.kill(-descendantPid, "SIGKILL");
         } catch {
           // The contained descendant already exited.
         }
       }
-      await cleanupSyntheticFixture({ executions: [execution], roots: [root] });
+      await cleanupSyntheticFixture({
+        executions: [execution],
+        roots: [root],
+        primaryFailures: primaryFailure === undefined ? [] : [primaryFailure],
+      });
     }
   },
 );

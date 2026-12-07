@@ -53,7 +53,7 @@ This is the organization-recommended vocabulary, not a mandatory Docs Protocol e
 | `qualification` | Executed evidence tied to exact source/environment | `active`, `qualified`, `failed`, `superseded` |
 | `index` | Human navigation to canonical sources | `active` |
 
-Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion. A metadata schema validates allowed values; it does not prove that a transition was authorized or that the underlying work happened. For qualifications, `active` means evidence is being prepared or executed, `qualified` means the named criteria passed on the bound subject, and `failed` records a failed observation. A status is a claim label backed by linked evidence, not a substitute for checking that evidence.
+Consumers encode only the types they actually use and the statuses they need in their own metadata schema and authoring profile; no repository is required to adopt all seven types. Existing consumers and historical documents are not mass-migrated. New or materially touched documents adopt the convention when their owner opts into the profile. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion. A metadata schema validates allowed values; it does not prove that a transition was authorized or that the underlying work happened. For qualifications, `active` means evidence is being prepared or executed, `qualified` means the named criteria passed on the bound subject, and `failed` records a failed observation. A status is a claim label backed by linked evidence, not a substitute for checking that evidence.
 
 ### Common metadata and relations
 
@@ -63,7 +63,7 @@ Use existing type-specific fields only when the consumer's schema already define
 
 ## 5. Standard implementation-plan shape
 
-A maintained implementation plan starts with a short **Current execution** section. Target 30–60 lines for this live section; detailed rationale and immutable historical receipts remain below it or in linked records.
+A maintained implementation plan starts with a short **Current execution** section. Keep the live section concise (roughly 30–60 lines is a guideline, not a limit or gate); detailed rationale and immutable historical receipts remain below it or in linked records.
 
 Required live section:
 
@@ -76,7 +76,7 @@ Required live section:
 - **Acceptance:** observable positive and negative outcomes, exact test command/environment, required review and merge/release gates.
 - **Stop condition:** the finite set of guarantees after which fixture/plan expansion stops.
 
-Qualification records should carry enough consumer-defined evidence to identify the claim: exact source SHA, relevant artifact/package digest where applicable, environment/runtime, command or workflow run, result and limitations. These fields remain consumer metadata, not a new library schema. Historical attempts, closed PRs, old CI states and superseded estimates are labeled historical. They remain useful evidence, but never remain imperative active instructions. Do not maintain a second task database or duplicate GitHub status in several plans.
+A durable qualification record is warranted only for a reusable acceptance result or cross-cutting guarantee, not every CI run. Prefer linking the exact PR/workflow evidence directly when that is sufficient. When a record is warranted, it should carry enough consumer-defined evidence to identify the claim: exact source SHA, relevant artifact/package digest where applicable, environment/runtime, command or workflow run, result and limitations. These fields remain consumer metadata, not a new library schema. Historical attempts, closed PRs, old CI states and superseded estimates are labeled historical. They remain useful evidence, but never remain imperative active instructions. Do not maintain a second task database or duplicate GitHub status in several plans.
 
 ## 6. Deterministic agent reading order
 
@@ -106,14 +106,14 @@ For a bounded navigation projection, use the same exact filters with `context`. 
 ### Organization policy in `agent-teams-ai/.github`
 
 1. Add one concise maintained standard describing the recommended vocabulary, metadata roles, plan template, reading order, source-of-truth precedence and rollout rule.
-2. Add one reusable implementation-plan template with the live section above and a clearly separate historical evidence section.
+2. Add one concise reusable implementation-plan template with the live section above and a clearly separate historical evidence section. Consumers copy/adapt it into their local authoring profile; no remote template inheritance or central file dependency is introduced.
 3. Link the standard from central `AGENTS.md` and `docs/README.md`. Do not duplicate the full standard into each repository.
 4. Keep consumer-specific paths, schemas, owners, templates and exact statuses local. No organization-wide mass migration.
 
 ### Universal Docs Protocol in Engineering Foundation
 
 1. Do not add organization-specific types, statuses, CLI flags, APIs, schemas or semantic interpretation to the universal packages.
-2. Add a generic README section explaining how consumers define arbitrary document types/statuses with existing profile and metadata-schema mechanisms and query them with `find/context`.
+2. Add a generic README section explaining how consumers define arbitrary document types/statuses with existing profile and metadata-schema mechanisms and query them with `find/context`. The package README is usage documentation, not a new package API or mandatory release trigger.
 3. Extend the existing `portable-dx.test.mjs` real-consumer test coverage (or its existing task-vocabulary case) to prove a consumer-defined `implementation-plan` / `qualification` vocabulary end to end:
    - author and apply through the actual CLI and Document Authoring writer;
    - validate type-specific statuses through the consumer metadata schema;
@@ -133,7 +133,7 @@ The change is accepted when:
 - the new consumer-profile test proves real `new --dry-run/apply`, exact `find`, bounded `context`, and `check`;
 - invalid type/status produces a refusal and leaves the consumer tree unchanged;
 - Docs Protocol package tests, focused typecheck, Docs Protocol quality checks, full repository CI, CodeQL and independent review pass on the exact final PR head/base;
-- the source change is merged, then resulting-main checks are inspected. Publication of a new npm version is not required because no universal package behavior/API/schema changes.
+- the source change is merged, then resulting-main checks are inspected. Publication of a new npm version is not required because no universal package behavior/API/schema changes. A consumer profile adoption or organization-wide rollout is a later owner-scoped action, not a condition for this increment.
 
 ## 9. Estimates and risk
 
@@ -175,8 +175,22 @@ Findings:
 
 Disposition: all findings accepted. No production library/API change justified.
 
-- Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
-- Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
+### Round 3 — minimal rollout, test reuse and stop conditions
+
+Reviewed plan revision `3b926934db01ec580ee2e18d5b68bed36a15e9b0`.
+
+Findings:
+- Requiring all seven types everywhere would create migration and profile churn. Clarified that consumers opt into only the types they use and existing documents are not mass-migrated.
+- Creating a qualification document for every CI run would duplicate GitHub and create a second evidence ledger. Qualification records are reserved for reusable/cross-cutting results; direct PR/workflow links are sufficient for ordinary CI.
+- A central template cannot be remotely inherited by the universal library. Consumers copy/adapt it into local data-only profiles; no remote include or new registry.
+- The live-plan line count is guidance, not a quota or CI gate. No automatic heading parser is introduced.
+- Confirmed the existing portable consumer harness can exercise the feature; no new fixture framework, package API, schema version or release is needed.
+
+Disposition: all findings accepted. Scope remains zero production LOC and one existing-harness E2E increment.
+
+### Final plan review verdict
+
+Three review rounds completed against exact successive revisions. All findings were resolved in the plan. Selected design remains consumer-owned profile + organization convention + one real consumer qualification. No universal API/schema change, new package, new registry, mass migration, task database, semantic AI validator or additional test framework is justified. Implementation may proceed within the bounded acceptance above.
 
 ## 11. Stop condition
 

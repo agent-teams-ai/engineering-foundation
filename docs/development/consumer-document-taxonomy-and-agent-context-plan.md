@@ -1,6 +1,6 @@
 # Consumer-defined document taxonomy and deterministic agent context
 
-Status: **plan-only checkpoint; implementation not started**  
+Status: **implemented; exact-head qualification and merge pending**  
 Owner: Engineering Foundation / portable Docs Protocol, with organization conventions owned by `agent-teams-ai/.github`.  
 Baseline: `73c6507ddde0f2f42ed40fd05a1bbcfea5b92618`.  
 Requested outcome: standardize how agents identify and read architecture, decisions, implementation plans, research and qualification evidence, using the existing Docs Protocol without turning it into an organization-specific framework.
@@ -192,6 +192,24 @@ Disposition: all findings accepted. Scope remains zero production LOC and one ex
 
 Three review rounds completed against exact successive revisions. All findings were resolved in the plan. Selected design remains consumer-owned profile + organization convention + one real consumer qualification. No universal API/schema change, new package, new registry, mass migration, task database, semantic AI validator or additional test framework is justified. Implementation may proceed within the bounded acceptance above.
 
-## 11. Stop condition
+## 11. Execution record
+
+- Organization guidance and the reusable plan template are delivered directly
+  in [agent-teams-ai/.github main commit `e262b472`](https://github.com/agent-teams-ai/.github/commit/e262b472cac181a8ca76640d56e0b4c0cebe85a5).
+  It updates the central `AGENTS.md`, Engineering Quality Standard,
+  documentation maps, the maintained document model and the plan template.
+- The universal Docs Protocol package changes only its generic README; the
+  existing `portable-dx.test.mjs` harness now exercises consumer-defined
+  implementation-plan and qualification types through the real CLI, catalog,
+  planner and writer. It checks dry-run/apply, type/status filters, bounded
+  context projection, schema/type refusals without writes and the final catalog.
+- No universal production library code, public API, package schema, CLI,
+  dependency, release or consumer profile was changed. No historical document
+  was mass-migrated.
+- Implementation PR: [Engineering Foundation #526](https://github.com/agent-teams-ai/engineering-foundation/pull/526).
+  Exact current source: `1b5b630b0bd6ec49e0441ea516d96c97420dedfb`. Full CI, Docs Protocol quality and CodeQL
+  are requested; final outcomes are recorded here after they finish.
+
+## 12. Stop condition
 
 Stop when the central standard is clear, the existing Docs Protocol profile model is proven through one bounded real consumer E2E, exact type/status retrieval is deterministic, invalid input is refused without effects, and the owning repository's checks/review/merge pass. Do not migrate all repositories, add a universal taxonomy engine, infer semantics with AI, or create more examples merely to increase coverage.

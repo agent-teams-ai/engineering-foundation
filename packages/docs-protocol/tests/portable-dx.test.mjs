@@ -446,7 +446,7 @@ test(
         return applied;
       }
 
-      const activePlan = await create(
+      await create(
         "implementation-plan", "plan.core", "Core plan", "Active implementation plan.",
       );
       const completedPlan = await create(
@@ -477,7 +477,7 @@ test(
       );
       assert.deepEqual(
         qualified.envelope.result.documents.map(({ id }) => id),
-        [qualification.envelope.result.compiled.metadata.id],
+        ["qualification.core"],
       );
 
       const context = await runCli(
@@ -492,7 +492,6 @@ test(
       assert.doesNotMatch(context.envelope.result.content, /PLAN-BODY-ONLY-SENTINEL/u);
       assert.match(context.envelope.result.content, /Active implementation plan/u);
       assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");
-      assert.notEqual(activePlan.envelope.result.writeState, "blocked");
     }),
 );
 

@@ -342,7 +342,6 @@ test(
     }),
 );
 
-
 test(
   "consumer-defined plan and qualification types are authored and selected by exact filters",
   supported,
@@ -410,7 +409,7 @@ test(
       const originalSchema = await readFile(schemaPath, "utf8");
       const invalidSchema = JSON.parse(originalSchema);
       const planRule = invalidSchema.oneOf.find(
-        ({ properties }) => properties?.type?.const === "implementation-plan",
+        (candidate) => candidate.properties?.type?.const === "implementation-plan",
       );
       assert.ok(planRule);
       planRule.properties.status.enum = ["draft", "complete", "superseded"];
@@ -452,7 +451,7 @@ test(
       const completedPlan = await create(
         "implementation-plan", "plan.retired", "Retired plan", "Completed implementation plan.",
       );
-      const qualification = await create(
+      await create(
         "qualification", "qualification.core", "Core qualification", "Qualified evidence record.",
       );
       const completedPath = join(root, completedPlan.envelope.result.documentPath);

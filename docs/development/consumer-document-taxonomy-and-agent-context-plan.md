@@ -53,7 +53,7 @@ This is the organization-recommended vocabulary, not a mandatory Docs Protocol e
 | `qualification` | Executed evidence tied to exact source/environment | `active`, `qualified`, `failed`, `superseded` |
 | `index` | Human navigation to canonical sources | `active` |
 
-Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion.
+Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion. A metadata schema validates allowed values; it does not prove that a transition was authorized or that the underlying work happened. Qualification status is a claim label backed by its linked evidence, not a substitute for checking that evidence.
 
 ### Common metadata and relations
 
@@ -76,7 +76,7 @@ Required live section:
 - **Acceptance:** observable positive and negative outcomes, exact test command/environment, required review and merge/release gates.
 - **Stop condition:** the finite set of guarantees after which fixture/plan expansion stops.
 
-Historical attempts, closed PRs, old CI states and superseded estimates are labeled historical. They remain useful evidence, but never remain imperative active instructions. Do not maintain a second task database or duplicate GitHub status in several plans.
+Qualification records should carry enough consumer-defined evidence to identify the claim: exact source SHA, relevant artifact/package digest where applicable, environment/runtime, command or workflow run, result and limitations. These fields remain consumer metadata, not a new library schema. Historical attempts, closed PRs, old CI states and superseded estimates are labeled historical. They remain useful evidence, but never remain imperative active instructions. Do not maintain a second task database or duplicate GitHub status in several plans.
 
 ## 6. Deterministic agent reading order
 
@@ -84,9 +84,9 @@ For an assigned task, agents use this order:
 
 1. Read the nearest repository `AGENTS.md` and applicable organization policy.
 2. Open the canonical documentation index and identify the owning capability.
-3. Select the active implementation plan by exact type/status and scope; do not use fuzzy ranking to choose authority.
+3. Select the single canonical active implementation plan linked by the owning index or task scope. Maintain at most one active plan per capability/workstream; split only genuinely independent streams and link them explicitly. If discovery returns multiple plausible plans, stop and reconcile the index/owner rather than choosing by recency or fuzzy ranking.
 4. Read only the accepted ADRs and open decisions linked by that plan or index.
-5. Read the latest relevant qualification record and open its exact source, PR and workflow evidence.
+5. Read the qualification record explicitly linked from the selected plan. Verify its exact source SHA, artifact identity, environment, test command and workflow run against live GitHub state; do not infer freshness from document order or timestamps.
 6. Refresh live GitHub main/PR/check state and inspect the relevant source before editing. A document is not a live GitHub status API.
 7. If sources disagree, stop the affected decision and reconcile with the owner; do not silently choose the newest-looking prose or assume code implements the accepted decision.
 
@@ -151,7 +151,18 @@ Primary risks: stale current-plan sections, accidental interpretation of a recom
 
 Record each round against the exact plan revision. Accepted findings update the plan before implementation. A review round does not authorize unrelated work.
 
-- Round 1 — architecture neutrality, ownership, reuse and alternative comparison.
+### Round 1 — architecture neutrality and selection determinism
+
+Reviewed plan revision `2ac5bb152a307562bc2978a6e972a1fb372bcf52`.
+
+Findings:
+- Exact type/status filters alone could return multiple active plans for one capability. Added one canonical active plan per capability/workstream and an explicit stop/reconcile rule for ambiguous discovery.
+- “Latest qualification” implied date ordering the current library does not provide. Changed this to the qualification explicitly linked by the selected plan and required live verification of its exact source SHA/run.
+- Qualification metadata needed to bind evidence without inventing a universal schema. Added consumer-defined source SHA, artifact digest where relevant, environment/runtime, command/run, result and limitations.
+- Clarified that status schema validation does not implement or prove status transitions.
+
+Disposition: all findings accepted. No production library/API change justified.
+
 - Round 2 — determinism, status semantics, relations, source-of-truth conflicts and fail-closed behavior.
 - Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
 

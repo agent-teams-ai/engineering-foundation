@@ -605,9 +605,9 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     phase = "managed-outcome";
     if (mode === "normal") {
       await writeFile(markers.release, "release");
-      const result = await run;
-      outcome = readProcessFailureFacts(result);
-      assert.equal(result.signal, null);
+      const completed = await run;
+      outcome = readProcessFailureFacts(completed);
+      assert.equal(completed.signal, null);
       assert.deepEqual({ ...outcome }, { reason: "exit", exitCode: 0 });
     } else if (mode === "cancel") {
       controller.abort(new Error("cancel-owned-Windows-job"));
@@ -689,7 +689,9 @@ async function proveWindowsCleanup(mode: "normal" | "cancel" | "failure") {
     }
     throw primaryError;
   }
-  if (retirementFailed) throw retirementError;
+  if (retirementFailed) {
+    throw retirementError;
+  }
   assert.ok(result);
   return result;
 }

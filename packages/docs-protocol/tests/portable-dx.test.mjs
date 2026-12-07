@@ -448,6 +448,9 @@ test(
       await create(
         "implementation-plan", "plan.core", "Core plan", "Active implementation plan.",
       );
+      await create(
+        "implementation-plan", "plan.module", "Module plan", "Active module implementation plan.",
+      );
       const completedPlan = await create(
         "implementation-plan", "plan.retired", "Retired plan", "Completed implementation plan.",
       );
@@ -464,7 +467,11 @@ test(
         ["find", "--type", "implementation-plan", "--status", "active", "--json"],
         root,
       );
-      assert.deepEqual(active.envelope.result.documents.map(({ id }) => id), ["plan.core"]);
+      assert.deepEqual(
+        active.envelope.result.documents.map(({ id }) => id),
+        ["plan.core", "plan.module"],
+        "exact filters preserve deterministic ID ordering across consumer-defined plans",
+      );
       const complete = await runCli(
         ["find", "--type", "implementation-plan", "--status", "complete", "--json"],
         root,
@@ -480,7 +487,10 @@ test(
       );
 
       const context = await runCli(
-        ["context", "--type", "implementation-plan", "--status", "active", "--json"],
+        [
+          "context", "--type", "implementation-plan", "--status", "active",
+          "--max-documents", "1", "--max-bytes", "4096", "--json",
+        ],
         root,
       );
       assert.deepEqual(context.envelope.result.selection.query, {
@@ -488,6 +498,8 @@ test(
         status: "active",
       });
       assert.equal(context.envelope.result.includedDocuments, 1);
+      assert.equal(context.envelope.result.omittedDocuments, 1);
+      assert.equal(context.envelope.result.truncated, true);
       assert.doesNotMatch(context.envelope.result.content, /PLAN-BODY-ONLY-SENTINEL/u);
       assert.match(context.envelope.result.content, /Active implementation plan/u);
       assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");

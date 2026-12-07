@@ -420,10 +420,14 @@ test(
       assert.notEqual(invalidType.exitCode, 0);
       assert.deepEqual(await snapshot(root), invalidTypeBefore, "unknown type must not publish");
 
-      const originalProfile = await readFile(profilePath, "utf8");
-      authoring.authoring.artifactTypes.find(({ type }) => type === "implementation-plan").initialStatus =
-        "invalid-status";
-      await writeFile(profilePath, stringify(authoring));
+      const originalSchema = await readFile(schemaPath, "utf8");
+      const invalidSchema = JSON.parse(originalSchema);
+      const planRule = invalidSchema.oneOf.find(
+        ({ properties }) => properties?.type?.const === "implementation-plan",
+      );
+      assert.ok(planRule, "the consumer schema declares the implementation-plan status vocabulary");
+      planRule.properties.status.enum = ["draft", "complete", "superseded"];
+      await writeFile(schemaPath, JSON.stringify(invalidSchema));
       const invalidStatusBefore = await snapshot(root);
       const invalidStatus = await runCli(
         [
@@ -437,9 +441,9 @@ test(
       assert.deepEqual(
         await snapshot(root),
         invalidStatusBefore,
-        "a profile default outside the consumer status vocabulary must not publish",
+        "a generated status outside the consumer vocabulary must not publish",
       );
-      await writeFile(profilePath, originalProfile);
+      await writeFile(schemaPath, originalSchema);
 
       async function create(type, id, title, summary) {
         const args = [

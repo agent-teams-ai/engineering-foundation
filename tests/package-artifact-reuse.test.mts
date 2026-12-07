@@ -226,7 +226,10 @@ test("installed payload verification accepts hardlinks and rejects changed bytes
     await aliasHandle.truncate(0);
     const restored = await aliasHandle.write(originalLicense, 0, originalLicense.length, 0);
     assert.equal(restored.bytesWritten, originalLicense.length);
-    assert.deepEqual(await originalHandle.readFile(), originalLicense);
+    const restoredBytes = Buffer.alloc(originalLicense.length);
+    const observed = await originalHandle.read(restoredBytes, 0, restoredBytes.length, 0);
+    assert.equal(observed.bytesRead, originalLicense.length);
+    assert.deepEqual(restoredBytes, originalLicense);
     await verifyInstalledTargetPayload(packageRoot, target);
   } finally {
     await aliasHandle.close();

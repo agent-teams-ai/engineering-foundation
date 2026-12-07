@@ -1,0 +1,160 @@
+# Consumer-defined document taxonomy and deterministic agent context
+
+Status: **plan-only checkpoint; implementation not started**  
+Owner: Engineering Foundation / portable Docs Protocol, with organization conventions owned by `agent-teams-ai/.github`.  
+Baseline: `73c6507ddde0f2f42ed40fd05a1bbcfea5b92618`.  
+Requested outcome: standardize how agents identify and read architecture, decisions, implementation plans, research and qualification evidence, using the existing Docs Protocol without turning it into an organization-specific framework.
+
+## 1. Outcome
+
+Give agents one predictable, low-cost way to answer:
+
+1. What is the current implementation plan for this assigned capability?
+2. Which accepted decisions constrain it?
+3. Which unresolved decisions or external dependencies remain?
+4. What has actually been qualified, on which exact source and environment?
+5. What should be implemented next, and what condition ends the work?
+
+The protocol must distinguish **document structure**, **organization vocabulary**, and **live execution state**. The Docs Protocol library owns only generic deterministic mechanics. The organization standard recommends a vocabulary and reading order. Each consumer owns its paths, owners, templates, metadata schema, and actual decisions.
+
+## 2. Source inspection and existing capability
+
+The following mechanisms already exist in Engineering Foundation main:
+
+- Document Authoring profile v3 accepts consumer-defined `artifactTypes`, each with an initial status, explicit identity grammar, placement, template, heading and reachability strategy.
+- The consumer metadata JSON Schema validates type-specific metadata and can constrain the status vocabulary with conditional schemas.
+- The catalog validates document identity, paths, metadata, owners, relations and complete/partial state.
+- Docs Protocol `find` accepts exact `--type`, `--status`, `--owner`, `--id`, `--related` and `--blocked-by` filters. Results use deterministic ID/path ordering.
+- `context` uses the same query and emits a bounded navigation projection with summaries, metadata and source links. It does **not** include authoritative document bodies.
+- Profile v4 makes blocker target vocabulary consumer-configurable. `related` and `blocked_by` are document relations, not a general issue tracker or external dependency database.
+
+Existing tests already prove a custom `task/todo/done` vocabulary through the real catalog, planner and writer. This plan extends that real-consumer evidence to a compact planning/evidence taxonomy and exact `find/context` selection. It does not assume a missing library capability.
+
+## 3. Options considered
+
+| Option | Change | Decision |
+| --- | --- | --- |
+| Hard-code ADR, plan, research and qualification types into Docs Protocol | Library code, public types, schemas and release qualification | Reject: violates consumer-owned vocabulary and makes a universal library organization-specific |
+| Add a second documentation registry, planning database, status engine or context index | New authority and synchronization | Reject: duplicates the canonical Markdown/YAML catalog and GitHub execution state |
+| Consumer-owned type/status profile + organization convention + one real CLI qualification | Data and documentation in consumers; focused existing-harness test | **Select**: deterministic, reversible, no new universal API or runtime authority |
+| Infer document kind and currentness from prose or filenames with AI | Semantic heuristics | Reject: not deterministic and cannot establish acceptance or live execution state |
+
+## 4. Recommended document vocabulary
+
+This is the organization-recommended vocabulary, not a mandatory Docs Protocol enum. A consumer may adopt only the types it needs or map them to its existing terms.
+
+| Type | Purpose | Recommended status values |
+| --- | --- | --- |
+| `architecture` | Stable system shape, boundaries and invariants | `proposed`, `accepted`, `superseded` |
+| `adr` | A durable decision and its consequences | `proposed`, `accepted`, `superseded` |
+| `open-decision` | A real unresolved owner decision | `open`, `resolved` |
+| `implementation-plan` | Current bounded execution route for one capability/workstream | `draft`, `active`, `complete`, `superseded` |
+| `research` | Evidence and alternatives informing a decision | `active`, `archived` |
+| `qualification` | Executed evidence tied to exact source/environment | `active`, `qualified`, `failed`, `superseded` |
+| `index` | Human navigation to canonical sources | `active` |
+
+Consumers encode only their selected types and statuses in their own metadata schema and authoring profile. Existing consumers are not mass-migrated. The recommended vocabulary does not create status transitions, task ownership, review approvals, or proof of completion.
+
+### Common metadata and relations
+
+Retain the existing required fields: `id`, `type`, `status`, `owner`, `summary`. Use the existing `related` relation for relevant canonical documents and `blocked_by` only for a real blocking document that exists in the complete catalog and is admitted by the consumer's blocker policy. Link external GitHub issues/PRs in the document body; they are not catalog document IDs.
+
+Use existing type-specific fields only when the consumer's schema already defines them (for example `approved_by` and `accepted_at` for accepted ADRs, or `resolved_by` for resolved open decisions). Do not add a generic task-state, supersession, evidence-receipt or dependency model to the universal library.
+
+## 5. Standard implementation-plan shape
+
+A maintained implementation plan starts with a short **Current execution** section. Target 30–60 lines for this live section; detailed rationale and immutable historical receipts remain below it or in linked records.
+
+Required live section:
+
+- **Outcome:** one observable result, not a list of aspirations.
+- **Scope / non-goals:** what this owner changes and what remains external.
+- **Current baseline:** main SHA, relevant PR/branch, accepted contract and exact source of truth.
+- **Already delivered:** reusable code and evidence; do not repeat it.
+- **Remaining increments:** ordered, independently useful work with one owner each.
+- **Dependencies:** exact external owner and missing capability; no duplicate implementation.
+- **Acceptance:** observable positive and negative outcomes, exact test command/environment, required review and merge/release gates.
+- **Stop condition:** the finite set of guarantees after which fixture/plan expansion stops.
+
+Historical attempts, closed PRs, old CI states and superseded estimates are labeled historical. They remain useful evidence, but never remain imperative active instructions. Do not maintain a second task database or duplicate GitHub status in several plans.
+
+## 6. Deterministic agent reading order
+
+For an assigned task, agents use this order:
+
+1. Read the nearest repository `AGENTS.md` and applicable organization policy.
+2. Open the canonical documentation index and identify the owning capability.
+3. Select the active implementation plan by exact type/status and scope; do not use fuzzy ranking to choose authority.
+4. Read only the accepted ADRs and open decisions linked by that plan or index.
+5. Read the latest relevant qualification record and open its exact source, PR and workflow evidence.
+6. Refresh live GitHub main/PR/check state and inspect the relevant source before editing. A document is not a live GitHub status API.
+7. If sources disagree, stop the affected decision and reconcile with the owner; do not silently choose the newest-looking prose or assume code implements the accepted decision.
+
+Example exact discovery commands (only where the consumer has adopted these type IDs):
+
+```bash
+docs-protocol find --type implementation-plan --status active
+docs-protocol find --type adr --status accepted
+docs-protocol find --type open-decision --status open
+docs-protocol find --type qualification --status qualified
+```
+
+For a bounded navigation projection, use the same exact filters with `context`. Read the linked Markdown before acting: context contains summaries and links, not document bodies, and is rebuildable/non-authoritative. Fuzzy search is advisory discovery only. If Docs Protocol is not installed, follow the existing index and links manually; no new dependency is required merely to comply with the reading order.
+
+## 7. Scope and implementation
+
+### Organization policy in `agent-teams-ai/.github`
+
+1. Add one concise maintained standard describing the recommended vocabulary, metadata roles, plan template, reading order, source-of-truth precedence and rollout rule.
+2. Add one reusable implementation-plan template with the live section above and a clearly separate historical evidence section.
+3. Link the standard from central `AGENTS.md` and `docs/README.md`. Do not duplicate the full standard into each repository.
+4. Keep consumer-specific paths, schemas, owners, templates and exact statuses local. No organization-wide mass migration.
+
+### Universal Docs Protocol in Engineering Foundation
+
+1. Do not add organization-specific types, statuses, CLI flags, APIs, schemas or semantic interpretation to the universal packages.
+2. Add a generic README section explaining how consumers define arbitrary document types/statuses with existing profile and metadata-schema mechanisms and query them with `find/context`.
+3. Extend the existing `portable-dx.test.mjs` real-consumer test coverage (or its existing task-vocabulary case) to prove a consumer-defined `implementation-plan` / `qualification` vocabulary end to end:
+   - author and apply through the actual CLI and Document Authoring writer;
+   - validate type-specific statuses through the consumer metadata schema;
+   - select only exact type/status matches with `find` and `context`;
+   - preserve deterministic ordering and bounded context;
+   - reject an unsupported type/invalid status without publication;
+   - run the real consumer catalog check.
+4. Reuse the existing temporary consumer, package, writer, CLI and test harness. Do not add a second fixture repository or a new test framework.
+
+## 8. Acceptance and E2E
+
+The change is accepted when:
+
+- the central standard and template are linked from central navigation;
+- no organization-specific vocabulary has leaked into universal production code or public schemas;
+- the existing generic `task/todo/done` test remains intact;
+- the new consumer-profile test proves real `new --dry-run/apply`, exact `find`, bounded `context`, and `check`;
+- invalid type/status produces a refusal and leaves the consumer tree unchanged;
+- Docs Protocol package tests, focused typecheck, Docs Protocol quality checks, full repository CI, CodeQL and independent review pass on the exact final PR head/base;
+- the source change is merged, then resulting-main checks are inspected. Publication of a new npm version is not required because no universal package behavior/API/schema changes.
+
+## 9. Estimates and risk
+
+| Area | Production LOC | Test LOC | Documentation LOC |
+| --- | ---: | ---: | ---: |
+| Universal library | 0 | — | 20–40 generic README |
+| Existing real-consumer E2E | 0 | 100–180 | — |
+| Organization standard/template/navigation | 0 | — | 180–260 |
+
+Estimated total: **0 production LOC, 100–180 test LOC, 200–300 documentation LOC**. Complexity 3/10; expected reliability 9/10; confidence 8/10. These are estimates, not quotas. The selected approach is explicitly rejected if implementation requires a generic taxonomy API or another authority.
+
+Primary risks: stale current-plan sections, accidental interpretation of a recommendation as a universal enum, and treating bounded context as authoritative. Mitigations: exact consumer profile, live GitHub refresh, source links, explicit status semantics, no mass migration and no new core behavior.
+
+## 10. Three plan-review rounds
+
+Record each round against the exact plan revision. Accepted findings update the plan before implementation. A review round does not authorize unrelated work.
+
+- Round 1 — architecture neutrality, ownership, reuse and alternative comparison.
+- Round 2 — determinism, status semantics, relations, source-of-truth conflicts and fail-closed behavior.
+- Round 3 — test minimality, rollout/migration cost, context limits, release implications and stop conditions.
+
+## 11. Stop condition
+
+Stop when the central standard is clear, the existing Docs Protocol profile model is proven through one bounded real consumer E2E, exact type/status retrieval is deterministic, invalid input is refused without effects, and the owning repository's checks/review/merge pass. Do not migrate all repositories, add a universal taxonomy engine, infer semantics with AI, or create more examples merely to increase coverage.

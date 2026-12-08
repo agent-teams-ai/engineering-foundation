@@ -60,30 +60,27 @@ async function fixture(
   return { consumerRoot, packageRoot, manifest, manifestPath, program, cohort };
 }
 
-test(
-  "installed fixture accepts original bytes and the exact seed executable normalization",
-  async (t) => {
-    for (const publish of [undefined, { access: "public" }, { executableFiles: ["historical"] }]) {
-      const input = await fixture(t, publish);
-      await assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort);
-      const executableFiles = input.cohort.roots[0]!.files.filter((file) => file.executable).map(
-        (file) => file.path,
-      );
-      await writeFile(
-        input.manifestPath,
-        JSON.stringify(
-          {
-            ...input.manifest,
-            publishConfig: { ...publish, executableFiles },
-          },
-          null,
-          2,
-        ),
-      );
-      await assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort);
-    }
-  },
-);
+test("installed fixture accepts original bytes and the exact seed executable normalization", async (t) => {
+  for (const publish of [undefined, { access: "public" }, { executableFiles: ["historical"] }]) {
+    const input = await fixture(t, publish);
+    await assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort);
+    const executableFiles = input.cohort.roots[0]!.files.filter((file) => file.executable).map(
+      (file) => file.path,
+    );
+    await writeFile(
+      input.manifestPath,
+      JSON.stringify(
+        {
+          ...input.manifest,
+          publishConfig: { ...publish, executableFiles },
+        },
+        null,
+        2,
+      ),
+    );
+    await assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort);
+  }
+});
 
 test("executable normalization cannot conceal additional manifest changes", async (t) => {
   const input = await fixture(t);

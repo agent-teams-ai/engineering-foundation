@@ -112,7 +112,13 @@ for (const seam of ["lstatSync", "openSync"]) {
   test(`v3 marker ancestor swap at ${seam} refuses before any outside descriptor read`, async (context) => {
     await withTemporaryDirectory((root) => {
       const fixture = outputFixture(root);
+      // Windows file identifiers can exceed Number's exact integer range.
       const outsideMetadata = fs.statSync(join(fixture.outside, "package.json"), { bigint: true });
+      const insideMetadata = fs.statSync(fixture.marker, { bigint: true });
+      assert.ok(
+        insideMetadata.dev !== outsideMetadata.dev || insideMetadata.ino !== outsideMetadata.ino,
+        "the inside and outside fixture markers must be distinct files",
+      );
       const original = fs[seam];
       const read = fs.readSync;
       let switched = false;

@@ -1,4 +1,5 @@
-import { cp, mkdir, readFile, realpath } from "node:fs/promises";
+import { constants } from "node:fs";
+import { cp, lstat, mkdir, open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -9,6 +10,38 @@ function contained(root, filename) {
   return suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix);
 }
 
+function sameManifestFile(left, right) {
+  return (
+    left.isFile() &&
+    right.isFile() &&
+    ["dev", "ino", "mode", "size", "mtimeNs", "ctimeNs"].every((key) => left[key] === right[key])
+  );
+}
+
+// Read and validate the same file handle; hardlinks are valid installed files.
+export async function readInstalledManifest(manifest) {
+  const flags =
+    constants.O_RDONLY |
+    (process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const handle = await open(manifest, flags);
+  try {
+    const opened = await handle.stat({ bigint: true });
+    if (!sameManifestFile(opened, await lstat(manifest, { bigint: true }))) {
+      throw new Error("Fixture installed manifest must be a stable regular file");
+    }
+    const data = JSON.parse(await handle.readFile("utf8"));
+    if (
+      !sameManifestFile(opened, await handle.stat({ bigint: true })) ||
+      !sameManifestFile(opened, await lstat(manifest, { bigint: true }))
+    ) {
+      throw new Error("Fixture installed manifest changed during reading");
+    }
+    return data;
+  } finally {
+    await handle.close();
+  }
+}
+
 // Package manifests are filesystem metadata, not necessarily public exports.
 // Follow only the issuer's Node lookup paths inside this installed repository.
 async function installedManifest(name, resolveFrom) {
@@ -16,24 +49,24 @@ async function installedManifest(name, resolveFrom) {
     if (!contained(repositoryRoot, modules)) {
       continue;
     }
-    const candidate = join(modules, name, "package.json");
     let manifest;
+    let data;
     try {
-      manifest = await realpath(candidate);
+      manifest = join(await realpath(join(modules, name)), "package.json");
+      if (!contained(join(repositoryRoot, "node_modules"), manifest)) {
+        throw new Error(`Fixture dependency escapes installed graph: ${name}`);
+      }
+      data = await readInstalledManifest(manifest);
     } catch (error) {
       if (error.code === "ENOENT" || error.code === "ENOTDIR") {
         continue;
       }
       throw error;
     }
-    if (!contained(join(repositoryRoot, "node_modules"), manifest)) {
-      throw new Error(`Fixture dependency escapes installed graph: ${name}`);
-    }
-    const identity = JSON.parse(await readFile(manifest, "utf8"));
-    if (identity.name !== name) {
+    if (data.name !== name) {
       throw new Error(`Fixture dependency identity differs: ${name}`);
     }
-    return manifest;
+    return { manifest, data };
   }
   throw Object.assign(new Error(`Fixture installed dependency is missing: ${name}`), {
     code: "MODULE_NOT_FOUND",
@@ -48,8 +81,7 @@ export async function copyPinnedToolchain(consumerRoot) {
     if (copied.has(name)) {
       return;
     }
-    const manifest = await installedManifest(name, resolveFrom);
-    const data = JSON.parse(await readFile(manifest, "utf8"));
+    const { manifest, data } = await installedManifest(name, resolveFrom);
     copied.add(name);
     const destination = join(consumerRoot, "node_modules", name);
     await mkdir(dirname(destination), { recursive: true });
@@ -77,8 +109,10 @@ export async function copyPinnedToolchain(consumerRoot) {
 
 async function installedToolchain() {
   const resolveFromTest = createRequire(import.meta.url);
-  const manifestPath = await installedManifest("stack-toolchain", resolveFromTest);
-  const installed = JSON.parse(await readFile(manifestPath, "utf8"));
+  const { manifest: manifestPath, data: installed } = await installedManifest(
+    "stack-toolchain",
+    resolveFromTest,
+  );
   if (installed.name !== "stack-toolchain" || !/^\d+\.\d+\.\d+$/u.test(installed.version)) {
     throw new Error("Fixture requires an installed released Stack Toolchain identity");
   }

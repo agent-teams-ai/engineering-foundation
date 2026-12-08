@@ -1,4 +1,6 @@
 import { createRequire } from "node:module";
+import { realpath as realpathCallback } from "node:fs";
+import { promisify } from "node:util";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,6 +16,9 @@ import type {
   FoundationPackageArtifactPolicy,
   FoundationPackageSelfCheck,
 } from "../../application/package-metadata.js";
+
+// Node's callback API retains installed hardlink names while resolving symlinks.
+const resolveDeclarationPath = promisify(realpathCallback);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,8 +49,8 @@ async function isInstalledDeclarationDependency(
     ) {
       return false;
     }
-    const packageDirectory = dirname(await realpath(manifestPath));
-    const declarationPath = await realpath(resolve(packageDirectory, manifest.types));
+    const packageDirectory = await realpath(dirname(manifestPath));
+    const declarationPath = await resolveDeclarationPath(resolve(packageDirectory, manifest.types));
     const suffix = relative(packageDirectory, declarationPath);
     if (suffix === ".." || suffix.startsWith(`..${sep}`) || isAbsolute(suffix)) {
       return false;

@@ -8,6 +8,7 @@ import {
   readRepositoryRuntimePolicy,
   projectNodeAgentWorkflowPolicy,
   projectNodeDependencyDeclarationsPolicy,
+  parsePnpmWorkspaceAuthority,
 } from "./runtime-policy.mts";
 
 export interface ProfileEvidence {
@@ -67,6 +68,9 @@ export async function prepareProfileProjection(input: {
       : originalDependencies;
   if (input.profile === "node") {
     await writeFile(dependencyPath, derivedDependencies, "utf8");
+    const workspacePath = resolve(target, "pnpm-workspace.yaml");
+    const workspace = await readFile(workspacePath, "utf8");
+    await writeFile(workspacePath, projectNodePnpmWorkspace(workspace), "utf8");
   }
   const evidence: ProfileEvidence = {
     profile: input.profile,
@@ -85,6 +89,42 @@ export async function prepareProfileProjection(input: {
   };
   await writeProfileEvidence(target, evidence);
   return evidence;
+}
+
+/** Persist the native compiler's import policy in its owning Node projection. */
+export function projectNodePnpmWorkspace(
+  source: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform !== "win32") {
+    return source;
+  }
+  parsePnpmWorkspaceAuthority(source);
+  if (/^(?:packageImportMethod|package-import-method):/mu.test(source)) {
+    throw new Error("Node workspace projection requires source-owned import policy to be absent.");
+  }
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  return `packageImportMethod: copy${newline}${source}`;
+}
+
+export async function assertNodePnpmWorkspaceProjection(
+  root: string,
+  sourceRoot: string,
+): Promise<void> {
+  const sourceWorkspace = await readFile(resolve(sourceRoot, "pnpm-workspace.yaml"), "utf8");
+  const derivedWorkspace = await readFile(resolve(root, "pnpm-workspace.yaml"), "utf8").catch(
+    (cause: unknown) => {
+      throw new Error(
+        "Node profile source projection digest evidence is stale: workspace policy.",
+        {
+          cause,
+        },
+      );
+    },
+  );
+  if (derivedWorkspace !== projectNodePnpmWorkspace(sourceWorkspace)) {
+    throw new Error("Node profile source projection digest evidence is stale: workspace policy.");
+  }
 }
 
 export function projectPackageManager(manifestSource: string, packageManager: string): string {

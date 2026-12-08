@@ -3,6 +3,7 @@
   "include": [
     "docs-reference-snapshots*.ts",
     "**/*.mts",
+    "mandatory-node-cli-isolation.ts",
     "public-api-native-migration-version.ts",
     "public-docs-quickstart.ts",
     "public-docs-documented-e2e.ts",

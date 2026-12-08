@@ -211,9 +211,16 @@ The repository workflow and workspace dependency declarations use policy v2
 with explicit Bun managers. Dependency declarations retain the canonical
 `pnpm-workspace.yaml` inventory and catalog authority. The clean Node projection
 changes the root manager declaration and those two policy managers to pnpm.
+On Windows it additionally prepends `packageImportMethod: copy` to its own
+workspace configuration, retaining every source byte. This preserves the native
+compiler layout when pnpm's dependency check performs an implicit reinstall.
 Its closed nine-field evidence records the source digest and all three original
-and derived file pairs' digests, and rejects policy drift before building or
-running commands. Historical seven-field evidence is not current qualification.
+and derived file pairs' digests. The original workspace is bound by that source
+digest; its derived bytes must equal the exact platform-specific projection
+before workspace normalization in the profile source check. Missing policy,
+changed values and unrelated workspace edits reject before execution. Bun and
+non-Windows Node workspace bytes remain unchanged. Historical seven-field
+evidence is not current qualification.
 This closed repository projection is Host policy; public parsers never read a
 profile environment override. Both published v1 pnpm-only schemas remain unchanged.
 
@@ -319,7 +326,6 @@ This navigation change does not adopt a backend stack or change consumer policy.
 The current CMS document at Get Modular `eadd9d391657ae6f508a874dd30e923bdc4054f0`
 is byte-identical to the retained doctor guidance; the reviewed `7131d0d7a6bb5dd4c3e8906ccac065c0be0e0333`
 pin and all doctor evidence remain unchanged.
-
 
 ## Release-checks integration classification, 2026-10-23
 

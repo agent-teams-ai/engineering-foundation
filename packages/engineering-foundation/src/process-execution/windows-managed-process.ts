@@ -3,11 +3,16 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import fileSystemPromises from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
-import { join, win32 } from "node:path";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { waitForWindowsCommandLaunch } from "./windows-command-launch.js";
+import {
+  assertWindowsCommandLineFits,
+  commandEnvironmentWithSystemRoot,
+  resolveWindowsPowerShellPath,
+  waitForWindowsCommandLaunch,
+} from "./windows-command-launch.js";
 import { requireAdmittedNodeExecutable } from "./node-runtime-verifier.js";
 import { windowsControlRetirementFailure } from "./windows-managed-process-diagnostics.js";
 import { removeWindowsControlRoot } from "./windows-control-retirement.js";
@@ -35,7 +40,6 @@ const WINDOWS_BOOTSTRAP_PATH = fileURLToPath(
   new URL("../../assets/windows-managed-process/bootstrap.ps1", import.meta.url),
 );
 const PROCESS_HOST_PATH = fileURLToPath(new URL("./windows-process-host.js", import.meta.url));
-const MAX_WINDOWS_COMMAND_LINE_CHARACTERS = 32_766;
 const CONTROL_CONFIRMATION_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_TIMEOUT_MS = 5_000;
 const WRAPPER_EXIT_CONFIRMATION_GRACE_MS = 1_000;
@@ -64,31 +68,6 @@ function createControl(): WindowsProcessControl {
     requestPath: join(root, "request.json"),
     root,
   };
-}
-
-function resolveWindowsPowerShellPath(
-  environment: Readonly<NodeJS.ProcessEnv> | undefined,
-): string {
-  const systemRoot = Object.entries(environment ?? {}).find(
-    ([key]) => key.toLowerCase() === "systemroot",
-  )?.[1];
-  if (typeof systemRoot !== "string" || systemRoot.length === 0 || !win32.isAbsolute(systemRoot)) {
-    throw new Error("SystemRoot must be an absolute Windows path.");
-  }
-  return win32.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-}
-
-function commandEnvironmentWithSystemRoot(
-  environment: Readonly<NodeJS.ProcessEnv>,
-  launcherEnvironment: Readonly<NodeJS.ProcessEnv>,
-): Readonly<NodeJS.ProcessEnv> {
-  if (Object.keys(environment).some((key) => key.toLowerCase() === "systemroot")) {
-    return environment;
-  }
-  const systemRoot = Object.entries(launcherEnvironment).find(
-    ([key]) => key.toLowerCase() === "systemroot",
-  )?.[1];
-  return { ...environment, SystemRoot: systemRoot };
 }
 
 function removeControlRootBestEffort(root: string): boolean {
@@ -123,39 +102,6 @@ function disposeControlAfterWrapperExit(child: ChildProcess, control: WindowsPro
   if (child.exitCode !== null || child.signalCode !== null) {
     child.removeListener("exit", disposeAfterExit);
     disposeAfterExit();
-  }
-}
-
-function quoteWindowsArgument(value: string): string {
-  if (value.length > 0 && !/[ \t"]/u.test(value)) {
-    return value;
-  }
-  let output = '"';
-  let slashes = 0;
-  for (const character of value) {
-    if (character === "\\") {
-      slashes += 1;
-      continue;
-    }
-    if (character === '"') {
-      output += "\\".repeat(slashes * 2 + 1) + character;
-      slashes = 0;
-      continue;
-    }
-    output += "\\".repeat(slashes) + character;
-    slashes = 0;
-  }
-  return output + "\\".repeat(slashes * 2) + '"';
-}
-
-function assertWindowsCommandLineFits(executable: string, args: readonly string[]): void {
-  const commandLine = [executable, ...args]
-    .map((argument) => quoteWindowsArgument(argument))
-    .join(" ");
-  if (commandLine.length > MAX_WINDOWS_COMMAND_LINE_CHARACTERS) {
-    throw new Error(
-      `The managed Windows process bootstrap command line exceeds ${MAX_WINDOWS_COMMAND_LINE_CHARACTERS} characters.`,
-    );
   }
 }
 

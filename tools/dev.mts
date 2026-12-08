@@ -1,6 +1,7 @@
 import {
   prepareProfileProjection,
   projectPackageManager,
+  assertNodePnpmWorkspaceProjection,
   writeProfileEvidence,
   type ProfileEvidence,
 } from "./profile-projection.ts";
@@ -363,6 +364,7 @@ export async function assertPnpmProfileQualificationRoot(
   }
   await assertNodeAgentWorkflowPolicyProjection(root, sourceRoot, evidence);
   await assertNodeDependencyDeclarationsPolicyProjection(root, sourceRoot, evidence);
+  await assertNodePnpmWorkspaceProjection(root, sourceRoot);
   if ((await sourceTreeDigest(sourceRoot)) !== evidence.sourceDigest) {
     throw new Error("Node profile source digest evidence is stale.");
   }
@@ -404,6 +406,7 @@ export async function assertPnpmProfileSourceIdentity(
         "package.json",
         "architecture/foundation/repository-agent-workflow.yaml",
         "architecture/foundation/dependency-declarations.yaml",
+        "pnpm-workspace.yaml",
       ].map(async (path): Promise<[string, string]> => [
         path,
         await readFile(resolve(sourceRoot, path), "utf8"),

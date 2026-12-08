@@ -11,6 +11,7 @@ import { qualifyPackedDocsIntegration } from "./packed-docs-consumer-integration
 import { testPackedQualityCoverage } from "./pack-quality-coverage-test.ts";
 import { testPackedSdkGrowth } from "./pack-sdk-growth-test.mjs";
 import { testPackedQualityGateRunner } from "./pack-quality-gate-runner-test.mjs";
+import { qualifyMandatoryNodeCliIsolation } from "./mandatory-node-cli-isolation.ts";
 import { verifyPackedAuthorityScaffolding } from "./pack-scaffolding-test.mjs";
 import {
   runQualifiedArtifactConsumer,
@@ -217,12 +218,19 @@ export function qualifyPackedConsumers(handle, group) {
           });
           return testPackedQualityCoverage({ consumerRoot: current.consumerRoot, artifact });
         }),
-        consumerPhase("quality gate runner", (current) =>
-          testPackedQualityGateRunner({
+        consumerPhase("quality gate runner", async (current) => {
+          await testPackedQualityGateRunner({
             consumerRoot: current.consumerRoot,
             runPnpm,
-          }),
-        ),
+          });
+          const evidence = await qualifyMandatoryNodeCliIsolation({
+            packageRoot: current.toolEntrypoints.foundationRoot,
+            manifest: current.packedManifest,
+          });
+          process.stdout.write(
+            `Packed mandatory Node CLI isolation verified: ${JSON.stringify(evidence)}\n`,
+          );
+        }),
       ]);
       const current = await getFixture();
       if (group === undefined || group === "integration") {

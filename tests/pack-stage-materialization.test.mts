@@ -25,7 +25,93 @@ import {
   wireStagedPackageDependencies,
 } from "../scripts/pack-artifact-stage-support.mjs";
 import { createPnpmRunner, runCommand } from "../scripts/pack-test-support.mjs";
+import { resolvePackagingPnpm } from "../scripts/packaging-pnpm.ts";
+import { projectNodePnpmWorkspace } from "../tools/profile-projection.ts";
 import { tarArchive } from "./pack-publishable-artifacts-support.mjs";
+
+// Exercise the Windows workspace policy with the actual host pnpm. Native
+// Windows qualification additionally covers its compiler and filesystem layout.
+void test("producer copy policy survives implicit install without overriding a standalone child", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "profile-copy-custody-TEST-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const producer = join(root, "producer");
+  const standalone = join(root, "standalone");
+  const store = join(root, "store with spaces");
+  const archive = join(root, "vfile-6.0.3.tgz");
+  const observation = join(root, "child.json");
+  await writeFile(
+    archive,
+    tarArchive([
+      { name: "package/package.json", data: Buffer.from('{"name":"vfile","version":"6.0.3"}\n') },
+      { name: "package/index.js", data: Buffer.from('module.exports = "owned fixture";\n') },
+    ]),
+  );
+  for (const path of [producer, standalone]) {
+    await mkdir(path);
+    await writeFile(
+      join(path, "package.json"),
+      JSON.stringify({
+        name: "TEST-copy-policy",
+        version: "1.0.0",
+        private: true,
+        dependencies: { vfile: `file:${archive.replaceAll("\\", "/")}` },
+        scripts: { child: "node child.mjs" },
+      }),
+    );
+  }
+  const workspace = `packages:\n  - "."\nstoreDir: ${JSON.stringify(store)}\noffline: true\nverifyDepsBeforeRun: install\n`;
+  await writeFile(
+    join(producer, "pnpm-workspace.yaml"),
+    projectNodePnpmWorkspace(workspace, "win32"),
+  );
+  await writeFile(
+    join(standalone, "pnpm-workspace.yaml"),
+    `packageImportMethod: hardlink\n${workspace}`,
+  );
+  const { node, entrypoint } = await resolvePackagingPnpm();
+  await writeFile(
+    join(producer, "child.mjs"),
+    `import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const result = spawnSync(${JSON.stringify(node)}, [${JSON.stringify(entrypoint)}, "install", "--ignore-scripts", "--offline"], { cwd: ${JSON.stringify(standalone)}, env: process.env, stdio: "inherit" });
+if (result.error) throw result.error;
+assert.equal(result.status, 0);
+const require = createRequire(${JSON.stringify(join(standalone, "package.json"))});
+for (const name of ["@agent-teams/engineering-foundation", "typescript"]) {
+  assert.throws(() => require.resolve(name), { code: "MODULE_NOT_FOUND" });
+}
+writeFileSync(${JSON.stringify(observation)}, JSON.stringify({ importMethod: process.env.pnpm_config_package_import_method ?? process.env.npm_config_package_import_method ?? null }));
+`,
+  );
+  const runPnpm = createPnpmRunner();
+  await runPnpm(["install", "--ignore-scripts", "--offline"], producer);
+  const installed = join(producer, "node_modules/vfile/index.js");
+  const before = await lstat(installed, { bigint: true });
+  assert.equal(before.nlink, 1n);
+  const canonical = await realpath(installed);
+  const modules = await readFile(join(producer, "node_modules/.modules.yaml"), "utf8");
+  // Remove only this disposable owner's pnpm state cache, preserving its install.
+  const state = join(producer, "node_modules/.pnpm-workspace-state-v1.json");
+  await rm(state);
+  await runPnpm(["--config.verify-deps-before-run=install", "run", "child"], producer);
+  assert.ok(
+    (await readFile(state, "utf8")).length > 0,
+    "the real implicit install restores its cache",
+  );
+  const after = await lstat(installed, { bigint: true });
+  for (const field of ["dev", "ino", "mode", "size", "mtimeNs", "ctimeNs", "nlink"] as const) {
+    assert.equal(after[field], before[field], field);
+  }
+  assert.equal(await realpath(installed), canonical);
+  assert.equal(await readFile(join(producer, "node_modules/.modules.yaml"), "utf8"), modules);
+  const childInstalled = await lstat(join(standalone, "node_modules/vfile/index.js"), {
+    bigint: true,
+  });
+  assert.ok(childInstalled.nlink > 1n, "the child workspace retains real store hardlinks");
+  assert.deepEqual(JSON.parse(await readFile(observation, "utf8")), { importMethod: null });
+});
 
 // pnpm 11's implicit pre-build install used to link shared-store inodes while
 // another stage held their proved identities, making the strict ctime guard red.

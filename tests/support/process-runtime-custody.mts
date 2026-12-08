@@ -104,6 +104,33 @@ export async function waitForFixtureMarker(
   }
 }
 
+// Keep executable source constant; marker paths and the existing timeout are data.
+export function retainedFixtureArguments(
+  identityMarker: string,
+  childReadyMarker: string,
+  lifetimeMs: number,
+  releaseMarker?: string,
+): string[] {
+  const source = [
+    'const fs=require("node:fs");const cp=require("node:child_process");',
+    "const [identityMarker,childReadyMarker,lifetimeMs,releaseMarker]=process.argv.slice(1);",
+    'const child=cp.spawn(process.execPath,["-e",\'const fs=require("node:fs");process.on("SIGTERM",()=>{});fs.writeFileSync(process.argv[1],"ready");setInterval(()=>{},1000);\',"--",childReadyMarker],{stdio:"ignore"});',
+    'child.once("error",error=>{process.stderr.write(String(error));process.exitCode=91;});',
+    "fs.writeFileSync(identityMarker,JSON.stringify({parent:process.pid,descendant:child.pid,host:process.ppid}));const deadline=Date.now()+Number(lifetimeMs);",
+    'const waitFor=async path=>{while(!fs.existsSync(path)){if(Date.now()>=deadline)throw new Error("marker readiness expired");await new Promise(resolve=>setTimeout(resolve,2));}};',
+    "(async()=>{await waitFor(childReadyMarker);if(releaseMarker){await waitFor(releaseMarker);process.exit(0);}else{setInterval(()=>{},1000);}})().catch(error=>{process.stderr.write(String(error));process.exitCode=93;});",
+  ].join("");
+  return [
+    "-e",
+    source,
+    "--",
+    identityMarker,
+    childReadyMarker,
+    String(lifetimeMs),
+    releaseMarker ?? "",
+  ];
+}
+
 export async function observeOwnedPid(pid: number): Promise<Observation> {
   let processState = "unobserved";
   if (process.platform === "linux") {

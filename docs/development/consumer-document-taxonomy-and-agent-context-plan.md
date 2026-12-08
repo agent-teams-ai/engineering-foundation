@@ -248,10 +248,10 @@ Three review rounds completed against exact successive revisions. All findings w
   invocation collapsed to Oxfmt's one-line form. The diagnostic test is
   removed entirely from `tests/changeset-coverage.test.mjs`, along with its
   now-unused `dirname` import; no diagnostic-only test or output remains.
-- The latest exact-head Linux and macOS package lanes both resolved
-  `minimatch@11.0.11` through ordinary manager resolution. The assertion is
-  aligned to the observed `11.0.11`; no overrides, lock bypass or dependency
-  suppression are introduced.
+- The current packed ESLint qualification admits only the two reviewed
+  manager-resolved patch versions, `11.0.10` and `11.0.11`. The latest Linux
+  and macOS package observations resolved `11.0.11`; no overrides, lock
+  bypass or dependency suppression are introduced.
 - PR Feedback also identified the existing JavaScript `runCommand` boundary
   in the touched pack-qualification script as `any`. The runtime stdout is now
   narrowed from `unknown` before assertion; no lint rule or gate was weakened.

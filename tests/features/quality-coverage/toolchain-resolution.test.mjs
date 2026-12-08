@@ -9,6 +9,7 @@ import {
   cp,
   symlink,
   lstat,
+  link,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -16,9 +17,24 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { createInstalledStackToolchainFixture } from "../../../scripts/packed-stack-toolchain-qualification.ts";
 import { discoverSourceWorkspacePaths } from "../../../packages/engineering-foundation/dist/capabilities/source-dependencies/adapters/outbound/node/selected-package-source-discovery.js";
-import { copyPinnedToolchain } from "./copied-toolchain.mjs";
+import { copyPinnedToolchain, readInstalledManifest } from "./copied-toolchain.mjs";
 import { qualifyMissingInstalledOxlint } from "../../../scripts/packed-quality-lint-protections.ts";
 import { inspectConsumerToolchain } from "../../../packages/engineering-foundation/dist/features/quality-coverage/node.js";
+
+test("installed manifest custody accepts hardlinks and rejects same-byte symlinks", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "TEST-manifest-custody-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = join(root, "source.json");
+  const manifest = join(root, "package.json");
+  const data = { name: "stack-toolchain", version: "0.1.0" };
+  await writeFile(source, JSON.stringify(data));
+  await link(source, manifest);
+  assert.deepEqual(await readInstalledManifest(manifest), data);
+  await rm(manifest);
+  await symlink(source, manifest, "file");
+  await assert.rejects(readInstalledManifest(manifest));
+  await assert.rejects(readInstalledManifest(root));
+});
 
 test("installed exact toolchain owns versions and rejects workspace or manifest drift", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "TEST-toolchain-resolution-")));

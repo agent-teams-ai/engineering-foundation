@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { parse, stringify } from "yaml";
 import {
@@ -90,7 +90,7 @@ async function copyFixture(root: string, repositoryRoot: string) {
 
 async function prepareManifest(root: string, input: QualificationInput) {
   const manifestPath = join(root, "package.json");
-  const manifest = json(await readFile(manifestPath, "utf8"));
+  const manifest = json((await readEffectFixtureRegularFile(manifestPath)).toString("utf8"));
   const dev = record(manifest["devDependencies"]);
   const overrides: Record<string, string> = {};
   const targets = [];
@@ -237,7 +237,7 @@ async function withMutation(
   action: () => Promise<void>,
 ) {
   const filename = join(root, path);
-  const original = await readFile(filename);
+  const original = await readEffectFixtureRegularFile(filename);
   const next = change(original.toString("utf8"));
   assert.notEqual(next, original.toString("utf8"));
   await writeFile(filename, next);
@@ -245,7 +245,7 @@ async function withMutation(
     await action();
   } finally {
     await writeFile(filename, original);
-    assert.deepEqual(await readFile(filename), original);
+    assert.deepEqual(await readEffectFixtureRegularFile(filename), original);
   }
 }
 
@@ -293,7 +293,7 @@ async function positive(root: string, run: Run) {
       "typecheck:passed",
     ],
   );
-  const receipt = json(await readFile(receiptPath, "utf8"));
+  const receipt = json((await readEffectFixtureRegularFile(receiptPath)).toString("utf8"));
   await rm(receiptPath);
   assert.equal(receipt["driver"], "playwright-core@1.65.1");
   assert.equal(receipt["outcome"], "passed");
@@ -317,7 +317,7 @@ async function checkOmission(root: string, run: Run) {
     async () => {
       // Remove the orphaned config too, not any of the retained production sources.
       const projectPath = join(root, "frontend/tsconfig.json");
-      const project = await readFile(projectPath);
+      const project = await readEffectFixtureRegularFile(projectPath);
       await rm(projectPath);
       try {
         await failedRun(run, "check");
@@ -334,7 +334,7 @@ async function checkOmission(root: string, run: Run) {
         }
       } finally {
         await writeFile(projectPath, project, { flag: "wx" });
-        assert.deepEqual(await readFile(projectPath), project);
+        assert.deepEqual(await readEffectFixtureRegularFile(projectPath), project);
       }
     },
   );
@@ -471,9 +471,9 @@ export async function qualifyEffectBrowserConsumer(input: QualificationInput): P
       : ["--registry", input.registry.url, "--config.userconfig=" + input.registry.userConfigPath]),
   ];
   await run([...args, "--no-frozen-lockfile"]);
-  const lock = await readFile(join(root, "pnpm-lock.yaml"));
+  const lock = await readEffectFixtureRegularFile(join(root, "pnpm-lock.yaml"));
   await run([...args, "--offline", "--frozen-lockfile"]);
-  assert.deepEqual(await readFile(join(root, "pnpm-lock.yaml")), lock);
+  assert.deepEqual(await readEffectFixtureRegularFile(join(root, "pnpm-lock.yaml")), lock);
   const modules = await realpath(join(root, "node_modules"));
   for (const name of [
     ...Object.keys(input.effectDependencies.pins),
@@ -499,7 +499,7 @@ export async function qualifyEffectBrowserConsumer(input: QualificationInput): P
   await checkSourceBoundaries(root, run);
   await checkEffectDiagnostics(root, run);
   const browser = await positive(root, run);
-  assert.deepEqual(await readFile(join(root, "pnpm-lock.yaml")), lock);
+  assert.deepEqual(await readEffectFixtureRegularFile(join(root, "pnpm-lock.yaml")), lock);
   process.stdout.write(
     JSON.stringify({
       event: "effect-browser-consumer-qualification",

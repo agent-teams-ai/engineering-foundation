@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { readStableRegularFile, sameFileState } from "./pack-stage-stable-file.ts";
+import { readStableRegularFile } from "./pack-stage-stable-file.ts";
 
 export interface PayloadFile {
   readonly path: string;
@@ -67,7 +66,7 @@ export async function readEffectFixturePayload(
 ): Promise<PayloadFile[]> {
   const files: PayloadFile[] = [];
   const directories = [root];
-  let bytes = 0;
+  const byteState = { bytes: 0, maximumBytes: 512 * 1024 * 1024 };
   let entries = 0;
   for (const directory of directories) {
     assert.ok(relative(root, directory).split(/[\\/]/u).length <= 64);
@@ -83,30 +82,25 @@ export async function readEffectFixturePayload(
         "Effect fixture contains an unadmitted nested dependency tree",
       );
       const path = join(directory, entry.name);
-      const state = await lstat(path);
-      assert.ok(!state.isSymbolicLink(), "Effect fixture package contains a link");
-      if (state.isDirectory()) {
+      const metadata = await lstat(path);
+      assert.ok(!metadata.isSymbolicLink(), "Effect fixture package contains a link");
+      if (metadata.isDirectory()) {
         directories.push(path);
         continue;
       }
-      assert.ok(state.isFile(), "Effect fixture payload is not a regular file");
-      bytes += state.size;
-      assert.ok(bytes <= 512 * 1024 * 1024, "Effect fixture payload exceeds its byte bound");
-      const hash = createHash("sha256");
-      let observedBytes = 0;
-      for await (const chunk of createReadStream(path)) {
-        observedBytes += chunk.length;
-        assert.ok(observedBytes <= state.size, "Effect fixture payload grew while being read");
-        hash.update(chunk);
-      }
-      const after = await lstat(path);
-      assert.equal(observedBytes, state.size);
-      assert.ok(sameFileState(state, after), "Effect fixture payload changed while being read");
+      assert.ok(metadata.isFile(), "Effect fixture payload is not a regular file");
+      const { bytes, mode } = await readStableRegularFile(
+        path,
+        byteState,
+        "Effect fixture payload",
+        { physical: await realpath(path), pathname: metadata, metadata },
+        512 * 1024 * 1024,
+      );
       files.push({
         path: relative(root, path).replaceAll("\\", "/"),
-        size: state.size,
-        sha256: hash.digest("hex"),
-        executable: (state.mode & 0o111) !== 0,
+        size: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        executable: (mode & 0o111) !== 0,
       });
     }
   }

@@ -156,7 +156,13 @@ async function qualifyRuntime(root: string): Promise<void> {
   await writeFile(join(root, "deny-legacy.ts"), legacyTripwire);
   await writeFile(join(root, "runtime.mjs"), runtimeConsumer);
   const guarded = ["--import", pathToFileURL(join(root, "deny-legacy.ts")).href];
-  const runtime = await runCommand(process.execPath, [...guarded, "runtime.mjs"], root);
+  const runtime: unknown = await runCommand(process.execPath, [...guarded, "runtime.mjs"], root);
+  assert.ok(
+    runtime !== null &&
+      typeof runtime === "object" &&
+      "stdout" in runtime &&
+      typeof runtime.stdout === "string",
+  );
   assert.match(runtime.stdout, /packed-eslint-syntax-runtime: PASS/u);
   for (const expression of [
     'await import("typescript");',

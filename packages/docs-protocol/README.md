@@ -26,6 +26,38 @@ references, environment interpolation, or executable consumer code. Semantic
 validator IDs are reported by `docs:info` and `docs:check`; this package never
 executes them.
 
+## Consumer-defined document taxonomies
+
+Document Authoring profiles own the allowed artifact types, initial status,
+identity, placement, template, owner set and reachability. Each consumer's
+metadata JSON Schema owns the permitted type-specific fields and status values.
+Docs Protocol does not reserve an organization taxonomy or infer document
+meaning from filenames or prose.
+
+For example, a consumer may declare `implementation-plan` with statuses
+`draft/active/complete/superseded` and `qualification` with statuses
+`active/qualified/failed/superseded`. Add those types to the local
+`document-authoring.yaml` profile and the local metadata schema; use the
+existing `artifactTypes` and conditional JSON Schema mechanisms. Other
+consumers can use different names or only a subset.
+
+Exact filters are deterministic and combine as AND:
+
+```bash
+docs-protocol find --type implementation-plan --status active
+docs-protocol find --type adr --status accepted
+docs-protocol context --type implementation-plan --status active --max-documents 8
+```
+
+`find` returns catalog matches in stable ID/path order. `context` applies the
+same filters but emits only a bounded navigation projection (summaries,
+metadata and source links), not document bodies or proof of current execution.
+Read linked Markdown and verify its exact GitHub/qualification evidence before
+acting. Fuzzy ranking remains advisory. Status validation does not enforce
+transitions, establish approval, or prove completion; those remain consumer
+and owner responsibilities. Do not create a second task registry or put
+organization-specific vocabulary into this universal package.
+
 ## Portable quick start
 
 Use the [canonical community workflow](https://github.com/agent-teams-ai/engineering-foundation/blob/main/docs/reference/open-source-docs-protocol.md#install-one-exact-version)

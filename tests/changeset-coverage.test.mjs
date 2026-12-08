@@ -29,6 +29,7 @@ async function createFixture() {
       name: "fixture-repository",
       private: true,
       packageManager: "pnpm@11.20.0",
+      devDependencies: { "@fixture/package": "0.1.0" },
     }),
   );
   await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
@@ -41,6 +42,7 @@ async function createFixture() {
       linked: [],
       access: "restricted",
       baseBranch: "main",
+      bumpVersionsWithWorkspaceProtocolOnly: true,
       updateInternalDependencies: "patch",
       ignore: [],
     }),

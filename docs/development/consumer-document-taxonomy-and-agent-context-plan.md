@@ -202,7 +202,9 @@ Three review rounds completed against exact successive revisions. All findings w
   tests. No production library/API/schema/CLI/dependency/version/release change.
 - The consumer E2E is isolated in
   `packages/docs-protocol/tests/consumer-taxonomy.test.mjs` and reuses the
-  existing `portableRepository`, `snapshot`, CLI and support helpers. It
+  existing `portableRepository`, `snapshot`, CLI and support helpers. The
+  original `task/todo/done` vocabulary test was moved unchanged into the same
+  focused suite so the broader portable DX file remains under the lint limit. It
   exercises consumer-defined `implementation-plan` and `qualification`
   types, real dry-run/apply, exact status/type filters, deterministic order
   across two active plans, one-document bounded context without body leakage,
@@ -210,10 +212,12 @@ Three review rounds completed against exact successive revisions. All findings w
 - The first implementation attempt exposed two lint failures (existing
   portable-dx file line limit and helper parameter count). The test was moved
   into a separate test file while retaining the same existing harness, and the
-  helper now accepts one options object. Lint was not weakened.
+  helper now accepts one options object. The existing task-vocabulary test was
+  moved unchanged alongside it to keep the original file below the limit. Lint
+  was not weakened.
 - Earlier PR Feedback on `fe83eaa` is historical and failed on those two
   lint rules. The final implementation source after correction is
-  `130a36789020664c1f9d24ad881b0eb0b1626ed3`. Full CI has been re-requested
+  `91519491d84a0e6dd3ed7d2f51febf664524128f`. Full CI has been re-requested
   for the exact final PR head; its outcome is recorded in the PR/checks rather
   than inferred from earlier runs.
 - No consumer profile was migrated and no historical document was rewritten.

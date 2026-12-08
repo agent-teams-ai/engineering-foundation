@@ -217,7 +217,7 @@ Three review rounds completed against exact successive revisions. All findings w
   was not weakened.
 - Earlier PR Feedback on `fe83eaa` is historical and failed on those two
   lint rules. The final implementation source after correction is
-  `91519491d84a0e6dd3ed7d2f51febf664524128f`. Full CI has been re-requested
+  `0224b1282d3591ce5882843bf6e3f3e705e50655`. Full CI has been re-requested
   for the exact final PR head; its outcome is recorded in the PR/checks rather
   than inferred from earlier runs.
 - No consumer profile was migrated and no historical document was rewritten.

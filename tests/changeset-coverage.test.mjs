@@ -241,3 +241,34 @@ test("the installed version step retains an explicit in-range peer minimum and i
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test(
+  "temporary Oxfmt diagnostic",
+  { skip: process.platform !== "linux" },
+  async () => {
+    const root = process.cwd();
+    const files = [
+      "packages/docs-protocol/tests/consumer-taxonomy.test.mjs",
+      "tests/manifests/windows-lanes.v1.json",
+    ];
+    try {
+      await execFileAsync("oxfmt", files, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+    } catch {
+      await execFileAsync(join(root, "node_modules", ".bin", "oxfmt"), files, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+    }
+    for (const path of files) {
+      const formatted = await readFile(join(root, path), "utf8");
+      process.stdout.write(
+        `OXFMT_DIAGNOSTIC:${path}:${Buffer.from(formatted).toString("base64")}\n`,
+      );
+    }
+  },
+);

@@ -242,6 +242,10 @@ Three review rounds completed against exact successive revisions. All findings w
   Its canonical Oxfmt output was applied to the consumer taxonomy test, the
   Changesets coverage test and the Windows lane manifest; the diagnostic test
   and its formatter-only import were removed before final qualification.
+- Windows static then isolated one additional formatting-only failure in
+  `scripts/packed-eslint-syntax-qualification.ts`. A temporary Linux-only
+  diagnostic now captures canonical Oxfmt output for that file; it will be
+  applied and the diagnostic removed before the final full-CI run.
 - The packed ESLint consumer qualification observed `minimatch@11.0.11`
   through ordinary npm/pnpm manager resolution, while its expected patch was
   still `11.0.10`. The exact expected version is updated to `11.0.11`;

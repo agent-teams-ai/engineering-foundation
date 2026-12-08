@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
@@ -241,3 +241,35 @@ test("the installed version step retains an explicit in-range peer minimum and i
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test(
+  "temporary Oxfmt diagnostic",
+  { skip: process.platform !== "linux" },
+  async () => {
+    const root = await git(process.cwd(), "rev-parse", "--show-toplevel");
+    const files = [
+      "scripts/packed-eslint-syntax-qualification.ts",
+      "tests/changeset-coverage.test.mjs",
+    ];
+    const stackRequire = createRequire(join(root, "packages/stack-toolchain/package.json"));
+    const oxfmtManifestPath = stackRequire.resolve("oxfmt/package.json");
+    const oxfmtManifest = JSON.parse(await readFile(oxfmtManifestPath, "utf8"));
+    const oxfmtBin =
+      typeof oxfmtManifest.bin === "string"
+        ? oxfmtManifest.bin
+        : oxfmtManifest.bin?.oxfmt;
+    assert.equal(typeof oxfmtBin, "string");
+    const oxfmtPath = join(dirname(oxfmtManifestPath), oxfmtBin);
+    await execFileAsync(oxfmtPath, files, {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    for (const path of files) {
+      const formatted = await readFile(join(root, path), "utf8");
+      process.stdout.write(
+        `OXFMT_DIAGNOSTIC:${path}:${Buffer.from(formatted).toString("base64")}\n`,
+      );
+    }
+  },
+);

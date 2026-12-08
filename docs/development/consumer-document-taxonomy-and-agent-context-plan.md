@@ -234,12 +234,21 @@ Three review rounds completed against exact successive revisions. All findings w
   manifest. The test uses canonical CLI argument vectors and the Windows
   strategy records the unmeasured placement concisely; exact-head format:check
   remains the acceptance evidence.
-- Earlier PR Feedback on `fe83eaa` is historical and failed on those two
-  lint rules. The final implementation source after correction is
-  `0224b1282d3591ce5882843bf6e3f3e705e50655`. Full CI has been re-requested
-  for the exact final PR head; its outcome is recorded in the PR/checks rather
-  than inferred from earlier runs.
+- Earlier PR Feedback on `fe83eaa` and the implementation source
+  `0224b1282d3591ce5882843bf6e3f3e705e50655` are historical checkpoints, not
+  the final qualification reference. The current exact source and check results
+  are tracked by PR #526.
+- Linux shard 5–6 executed the temporary formatter diagnostic successfully.
+  Its canonical Oxfmt output was applied to the consumer taxonomy test, the
+  Changesets coverage test and the Windows lane manifest; the diagnostic test
+  and its formatter-only import were removed before final qualification.
+- The packed ESLint consumer qualification observed `minimatch@11.0.11`
+  through ordinary npm/pnpm manager resolution, while its expected patch was
+  still `11.0.10`. The exact expected version is updated to `11.0.11`;
+  no overrides, lock bypass or dependency suppression were introduced.
 - No consumer profile was migrated and no historical document was rewritten.
+- Exact-head CI, review and merge evidence is maintained on PR #526 rather than
+  duplicated as a volatile status dashboard in this plan.
 
 ## 12. Stop condition
 

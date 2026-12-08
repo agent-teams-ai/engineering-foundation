@@ -95,7 +95,7 @@ async function verifyInstalledSyntaxGraph(stackManifest: string): Promise<void> 
   for (const issuer of [eslint, configArray]) {
     assert.equal(
       await installedVersion(issuer.resolve("minimatch/package.json"), "minimatch"),
-      "11.0.10",
+      "11.0.11",
     );
   }
   assert.equal(

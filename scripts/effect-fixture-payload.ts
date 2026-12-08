@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
-import { readStableRegularFile } from "./pack-stage-stable-file.ts";
+import { hashStableRegularFile, readStableRegularFile } from "./pack-stage-stable-file.ts";
 
 export interface PayloadFile {
   readonly path: string;
@@ -89,7 +89,7 @@ export async function readEffectFixturePayload(
         continue;
       }
       assert.ok(metadata.isFile(), "Effect fixture payload is not a regular file");
-      const { bytes, mode } = await readStableRegularFile(
+      const { size, mode, sha256 } = await hashStableRegularFile(
         path,
         byteState,
         "Effect fixture payload",
@@ -98,8 +98,8 @@ export async function readEffectFixturePayload(
       );
       files.push({
         path: relative(root, path).replaceAll("\\", "/"),
-        size: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
+        size,
+        sha256,
         executable: (mode & 0o111) !== 0,
       });
     }

@@ -118,8 +118,13 @@ test(
         return applied;
       }
 
-      await create(
+      const activePlan = await create(
         "implementation-plan", "plan.core", "Core plan", "Active implementation plan.",
+      );
+      assert.match(
+        await readFile(join(root, activePlan.envelope.result.documentPath), "utf8"),
+        /PLAN-BODY-ONLY-SENTINEL/u,
+        "the body-only sentinel must exist before proving context excludes it",
       );
       await create(
         "implementation-plan", "plan.module", "Module plan", "Active module implementation plan.",

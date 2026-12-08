@@ -100,20 +100,23 @@ test("executable normalization cannot conceal additional manifest changes", asyn
 });
 
 
-test("installed fixture reads a regular payload member larger than the default package member limit", async (t) => {
-  const input = await fixture(t);
-  const bytes = Buffer.alloc(33 * 1024 * 1024, 0x5a);
-  const filename = join(input.packageRoot, "large-native-payload.bin");
-  await writeFile(filename, bytes);
-  const files = await readEffectFixturePayload(input.packageRoot);
-  const observed = files.find((file) => file.path === "large-native-payload.bin");
-  assert.deepEqual(observed, {
-    path: "large-native-payload.bin",
-    size: bytes.length,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-    executable: false,
-  });
-});
+test(
+  "installed fixture reads a regular payload member larger than the default package member limit",
+  async (t) => {
+    const input = await fixture(t);
+    const bytes = Buffer.alloc(32 * 1024 * 1024 + 1, 0x5a);
+    const filename = join(input.packageRoot, "large-native-payload.bin");
+    await writeFile(filename, bytes);
+    const files = await readEffectFixturePayload(input.packageRoot);
+    const observed = files.find((file) => file.path === "large-native-payload.bin");
+    assert.deepEqual(observed, {
+      path: "large-native-payload.bin",
+      size: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      executable: false,
+    });
+  },
+);
 
 test("installed fixture rejects changed, additional and missing payload files", async (t) => {
   const input = await fixture(t);

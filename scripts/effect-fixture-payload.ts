@@ -94,6 +94,7 @@ export async function readEffectFixturePayload(
         byteState,
         "Effect fixture payload",
         { physical: await realpath(path), pathname: metadata, metadata },
+        512 * 1024 * 1024,
       );
       files.push({
         path: relative(root, path).replaceAll("\\", "/"),

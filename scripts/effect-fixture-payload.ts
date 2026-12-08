@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { lstat, readdir, realpath } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { hashStableRegularFile, readStableRegularFile } from "./pack-stage-stable-file.ts";

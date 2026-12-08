@@ -108,7 +108,7 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
       "minimatch",
     );
     // Admit only reviewed patch releases, never an unbounded fresh semver selection.
-    assert.ok(["11.0.10", "11.0.11"].includes(version), "Unadmitted minimatch: " + version);
+    assert.ok(["11.0.10", "11.0.11", "11.0.12"].includes(version), "Unadmitted minimatch: " + version);
   }
   const crossSpawnPath = eslint.resolve("cross-spawn/package.json");
   const crossSpawnManifest = await installedFile(modules, crossSpawnPath);

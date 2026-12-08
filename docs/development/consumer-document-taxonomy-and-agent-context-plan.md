@@ -215,6 +215,11 @@ Three review rounds completed against exact successive revisions. All findings w
   helper now accepts one options object. The existing task-vocabulary test was
   moved unchanged alongside it to keep the original file below the limit. Lint
   was not weakened.
+- Exact-head PR Feedback then caught the new E2E callback's 150-line function
+  limit. The scenario is now decomposed into small file-local setup, negative
+  input, creation and query helpers without changing the existing harness or
+  assertions. No lint rule is disabled; full CI and PR Feedback must qualify
+  the corrected head.
 - Earlier PR Feedback on `fe83eaa` is historical and failed on those two
   lint rules. The final implementation source after correction is
   `0224b1282d3591ce5882843bf6e3f3e705e50655`. Full CI has been re-requested

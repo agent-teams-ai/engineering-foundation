@@ -241,4 +241,3 @@ test("the installed version step retains an explicit in-range peer minimum and i
     await rm(root, { recursive: true, force: true });
   }
 });
-

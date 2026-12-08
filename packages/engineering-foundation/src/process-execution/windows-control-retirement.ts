@@ -35,6 +35,19 @@ function removeControlEntries(root: string): void {
   }
   // Unexpected entries stay owned by their creator and prevent successful retirement.
   rmdirSync(root);
+  assertControlRootRetired(root);
+}
+
+function assertControlRootRetired(root: string): void {
+  try {
+    lstatSync(root);
+  } catch (error) {
+    if (missingEntry(error)) {
+      return;
+    }
+    throw error;
+  }
+  throw new Error("Windows control directory remains after removal.");
 }
 
 export function removeWindowsControlRoot(root: string): void {
@@ -44,6 +57,7 @@ export function removeWindowsControlRoot(root: string): void {
       return;
     } catch (error) {
       if (missingEntry(error)) {
+        assertControlRootRetired(root);
         return;
       }
       if (

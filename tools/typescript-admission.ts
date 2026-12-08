@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { access, lstat, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { parsePnpmWorkspaceAuthority } from "./runtime-policy.mts";
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
@@ -26,9 +26,10 @@ function diagnosticPath(path: string): string {
 }
 
 async function admittedFile(path: string, root: string): Promise<string> {
-  const physical = await realpath(path);
+  // Retain the installed leaf name; native realpath may select a pnpm store hardlink.
+  const physical = join(await realpath(dirname(path)), basename(path));
   const contained = within(root, physical);
-  const metadata = contained ? await stat(physical) : undefined;
+  const metadata = contained ? await lstat(physical) : undefined;
   if (!contained || !metadata?.isFile()) {
     const observation = {
       reason: contained ? "not-regular" : "outside-package",
@@ -41,7 +42,11 @@ async function admittedFile(path: string, root: string): Promise<string> {
         metadata === undefined
           ? null
           : {
-              kind: metadata.isDirectory() ? "directory" : "other",
+              kind: metadata.isSymbolicLink()
+                ? "symlink"
+                : metadata.isDirectory()
+                  ? "directory"
+                  : "other",
               mode: metadata.mode,
               device: metadata.dev,
               inode: metadata.ino,
@@ -193,8 +198,10 @@ export async function admitRepositoryTypeScript(root: string): Promise<{
     );
   }
   if (
-    (await realpath(createRequire(resolver).resolve(`${nativeName}/package.json`))) !==
-    nativeManifest
+    (await admittedFile(
+      createRequire(resolver).resolve(`${nativeName}/package.json`),
+      installation,
+    )) !== nativeManifest
   ) {
     throw new Error("Repository TypeScript native metadata resolution differs from its owner.");
   }

@@ -75,7 +75,12 @@ async function withFailingSynchronousControlCleanup(mockTracker, callback) {
   });
   syncBuiltinESMExports();
   try {
-    return await callback(cleanupError);
+    const result = await callback(cleanupError);
+    assert.ok(
+      mockedRmdirSync.mock.callCount() > 0,
+      "The control cleanup failure must be exercised.",
+    );
+    return result;
   } finally {
     mockedRmdirSync.mock.restore();
     syncBuiltinESMExports();

@@ -17,6 +17,7 @@ import {
   projectNodeDependencyDeclarationsPolicy,
 } from "../../tools/runtime-policy.mts";
 import { repositorySourceRoot } from "./repository-source.ts";
+import { projectNodePnpmWorkspace } from "../../tools/profile-projection.ts";
 
 function sha256(source: Buffer | string): string {
   return createHash("sha256").update(source).digest("hex");
@@ -69,7 +70,10 @@ export async function prepareProfileQualificationFixture(
     join(sourceRoot, "pnpm-workspace.yaml"),
     'packages:\n  - "packages/*"\ncatalogMode: strict\ncatalog: {}\ncatalogs: {}\noverrides:\n',
   );
-  await copyFile(join(sourceRoot, "pnpm-workspace.yaml"), join(profileRoot, "pnpm-workspace.yaml"));
+  await writeFile(
+    join(profileRoot, "pnpm-workspace.yaml"),
+    projectNodePnpmWorkspace(await readFile(join(sourceRoot, "pnpm-workspace.yaml"), "utf8")),
+  );
   await writeFile(join(sourceRoot, "architecture/foundation/repository-runtime.json"), policy);
   await writeFile(join(profileRoot, "architecture/foundation/repository-runtime.json"), policy);
   const workflowPath = "architecture/foundation/repository-agent-workflow.yaml";

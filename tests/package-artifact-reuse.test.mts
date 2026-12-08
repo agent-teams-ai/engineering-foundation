@@ -142,7 +142,16 @@ test("same bytes do not authorize inode replacement, hardlinks or symlink ancest
           fixture.bytes,
         );
       }
-      await assert.rejects(verifyArchiveCustody(fixture.custody, fixture.records), /custody/iu);
+      if (mutation === "hardlink") {
+        await assert.rejects(
+          retainArchiveCustody(fixture.root, fixture.records),
+          /archive has a hardlink alias/u,
+        );
+      }
+      await assert.rejects(
+        verifyArchiveCustody(fixture.custody, fixture.records),
+        mutation === "hardlink" ? /hardlink alias/u : /custody/iu,
+      );
     });
   }
 });
@@ -177,7 +186,7 @@ test("qualified reader refuses wrong claimed package identity and unsafe archive
   );
 });
 
-test("installed payload verification rejects bytes that retain the right package version", async (t) => {
+test("installed payload verification accepts hardlinks and rejects changed bytes", async (t) => {
   const fixture = await snapshot(t);
   const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
     name: "@fixture/qualified",
@@ -189,34 +198,80 @@ test("installed payload verification rejects bytes that retain the right package
   const packageRoot = join(installation, "package");
   const license = join(packageRoot, "LICENSE");
   const licenseAlias = join(fixture.parent, "installed-license-alias");
-  await link(license, licenseAlias);
-  const before = await lstat(license, { bigint: true });
-  const alias = await lstat(licenseAlias, { bigint: true });
-  assert.equal(before.isFile(), true);
-  assert.equal(before.isSymbolicLink(), false);
-  assert.ok(before.nlink > 1n);
-  assert.deepEqual([alias.dev, alias.ino, alias.nlink], [before.dev, before.ino, before.nlink]);
-  const handle = await open(license, "r");
+  await rename(license, licenseAlias);
+  await link(licenseAlias, license);
+  const originalHandle = await open(license, "r");
+  const aliasHandle = await open(licenseAlias, "r+");
   try {
-    const opened = await handle.stat({ bigint: true });
+    const before = await originalHandle.stat({ bigint: true });
+    const alias = await aliasHandle.stat({ bigint: true });
+    assert.ok(before.isFile());
+    assert.ok(before.nlink > 1n);
+    assert.deepEqual([alias.dev, alias.ino, alias.nlink], [before.dev, before.ino, before.nlink]);
+    const originalLicense = await originalHandle.readFile();
+    await verifyInstalledTargetPayload(packageRoot, target);
+    const after = await originalHandle.stat({ bigint: true });
     assert.deepEqual(
-      [opened.dev, opened.ino, opened.nlink],
-      [before.dev, before.ino, before.nlink],
+      [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
+      [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
     );
+    const changedLicense = Buffer.from("changed fixture license\n");
+    await aliasHandle.truncate(0);
+    const changed = await aliasHandle.write(changedLicense, 0, changedLicense.length, 0);
+    assert.equal(changed.bytesWritten, changedLicense.length);
+    await assert.rejects(
+      verifyInstalledTargetPayload(packageRoot, target),
+      /differs from original qualified bytes/u,
+    );
+    await aliasHandle.truncate(0);
+    const restored = await aliasHandle.write(originalLicense, 0, originalLicense.length, 0);
+    assert.equal(restored.bytesWritten, originalLicense.length);
+    const restoredBytes = Buffer.alloc(originalLicense.length);
+    const observed = await originalHandle.read(restoredBytes, 0, restoredBytes.length, 0);
+    assert.equal(observed.bytesRead, originalLicense.length);
+    assert.deepEqual(restoredBytes, originalLicense);
+    await verifyInstalledTargetPayload(packageRoot, target);
   } finally {
-    await handle.close();
+    await aliasHandle.close();
+    await originalHandle.close();
   }
-  await verifyInstalledTargetPayload(packageRoot, target);
-  const after = await lstat(license, { bigint: true });
-  assert.deepEqual(
-    [after.dev, after.ino, after.nlink, after.size, after.mtimeNs, after.ctimeNs],
-    [before.dev, before.ino, before.nlink, before.size, before.mtimeNs, before.ctimeNs],
-  );
   await writeFile(join(packageRoot, "dist", "index.js"), "export const forged = true;\n");
   await assert.rejects(
     verifyInstalledTargetPayload(packageRoot, target),
     /differs from original qualified bytes/u,
   );
+});
+
+test("installed payload verification rejects same-byte symlink leaves and ancestors", async (t) => {
+  for (const mutation of ["leaf", "ancestor"]) {
+    await t.test(mutation, async (sub) => {
+      const fixture = await snapshot(sub);
+      const target = await readQualifiedReleaseArtifact(fixture.records["@fixture/qualified"], {
+        name: "@fixture/qualified",
+        version: "1.2.3",
+      });
+      const installation = join(fixture.parent, "installed");
+      await mkdir(installation);
+      await runCommand("tar", ["-xzf", target.archivePath, "-C", installation], fixture.parent);
+      const packageRoot = join(installation, "package");
+      await verifyInstalledTargetPayload(packageRoot, target);
+      const replacedPath = join(packageRoot, mutation === "leaf" ? "LICENSE" : "dist");
+      const storedPath = join(fixture.parent, mutation === "leaf" ? "store-LICENSE" : "store-dist");
+      const memberPath = mutation === "leaf" ? replacedPath : join(replacedPath, "index.js");
+      const expectedBytes = await readFile(memberPath);
+      await rename(replacedPath, storedPath);
+      await symlink(
+        storedPath,
+        replacedPath,
+        mutation === "leaf" ? "file" : process.platform === "win32" ? "junction" : "dir",
+      );
+      assert.deepEqual(await readFile(memberPath), expectedBytes);
+      await assert.rejects(
+        verifyInstalledTargetPayload(packageRoot, target),
+        /path traverses a symlink or special entry/u,
+      );
+    });
+  }
 });
 
 async function producerFixture(t: TestContext, { failBuild = false } = {}) {

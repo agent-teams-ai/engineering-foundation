@@ -140,7 +140,13 @@ export async function verifyPackedReleaseChecks(
   );
   await writeFile(join(consumerRoot, "pnpm-workspace.yaml"), "packages: []\n");
   await input.runPnpm(
-    ["install", "--offline", "--ignore-scripts", "--strict-peer-dependencies"],
+    [
+      "install",
+      "--offline",
+      "--ignore-scripts",
+      "--strict-peer-dependencies",
+      ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
+    ],
     consumerRoot,
   );
   const lock: unknown = parseYaml(await readFile(join(consumerRoot, "pnpm-lock.yaml"), "utf8"));

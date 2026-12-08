@@ -135,7 +135,13 @@ export async function verifyPackedKnownFileContract(input: {
     );
     await writeFile(join(root, "pnpm-workspace.yaml"), "packages: []\n");
     await input.runPnpm(
-      ["install", "--offline", "--ignore-scripts", "--strict-peer-dependencies"],
+      [
+        "install",
+        "--offline",
+        "--ignore-scripts",
+        "--strict-peer-dependencies",
+        ...(process.platform === "win32" ? ["--package-import-method=copy"] : []),
+      ],
       root,
     );
     const fixture = await readFile(

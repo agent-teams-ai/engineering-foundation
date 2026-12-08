@@ -534,6 +534,23 @@ async function prepareFixtureToolchain(directory: string, root: string) {
   return { tool, scriptNode, scriptCompiler, assertScriptToolPaths, toolingDigest };
 }
 
+async function writeObserverScript(root: string): Promise<void> {
+  await writeFile(
+    join(root, "observe.mts"),
+    `import {run} from 'node:test'; import {writeFileSync, readFileSync} from 'node:fs';
+const args=process.argv.slice(2), p=args[args.indexOf('--foundation-observation')+1], binding=JSON.parse(args[args.indexOf('--foundation-binding')+1]);
+const mode=readFileSync('mode.txt','utf8').trim();
+if(mode==='noop') process.exit(0);
+const suites=mode==='empty'?[]:['suite.mts']; let executed=0, skipped=0, failed=false;
+if(suites.length) for await(const event of run({files:suites,isolation:'process',concurrency:1})) {
+if(event.type==='test:pass') { if(event.data.skip) skipped++; else if(event.data.details.type==='test') executed++; }
+if(event.type==='test:fail') failed=true;
+}
+writeFileSync(p,JSON.stringify({...binding,schemaVersion:1,runnerIdentity:${JSON.stringify(testRunnerIdentity)},selectedSuites:suites,executed,skipped,outcome:failed?'failed':suites.length===0?'empty-selection':'passed'}));
+process.exitCode=failed?1:0;\n`,
+  );
+}
+
 async function fixtureBody(
   body: (subject: {
     root: string;
@@ -625,20 +642,7 @@ async function fixtureBody(
     join(root, "suite.mts"),
     `import test from 'node:test'; import assert from 'node:assert/strict'; test('actual assertion',()=>assert.equal(2+2,4));\n`,
   );
-  await writeFile(
-    join(root, "observe.mts"),
-    `import {run} from 'node:test'; import {writeFileSync, readFileSync} from 'node:fs';
-const args=process.argv.slice(2), p=args[args.indexOf('--foundation-observation')+1], binding=JSON.parse(args[args.indexOf('--foundation-binding')+1]);
-const mode=readFileSync('mode.txt','utf8').trim();
-if(mode==='noop') process.exit(0);
-const suites=mode==='empty'?[]:['suite.mts']; let executed=0, skipped=0, failed=false;
-if(suites.length) for await(const event of run({files:suites,isolation:'process',concurrency:1})) {
-if(event.type==='test:pass') { if(event.data.skip) skipped++; else if(event.data.details.type==='test') executed++; }
-if(event.type==='test:fail') failed=true;
-}
-writeFileSync(p,JSON.stringify({...binding,schemaVersion:1,runnerIdentity:${JSON.stringify(testRunnerIdentity)},selectedSuites:suites,executed,skipped,outcome:failed?'failed':suites.length===0?'empty-selection':'passed'}));
-process.exitCode=failed?1:0;\n`,
-  );
+  await writeObserverScript(root);
   await writeFile(join(root, "mode.txt"), "positive");
   await writeFile(
     join(root, "workflow.json"),
@@ -757,7 +761,11 @@ process.exitCode=failed?1:0;\n`,
   abaPhase?.("cleanup-start");
   const childrenBeforeCleanup = snapshotC1OwnedChildren();
   try {
-    await rm(directory, { recursive: true, force: true });
+    await rm(directory, {
+      recursive: true,
+      force: true,
+      ...(process.platform === "win32" ? { maxRetries: 3 } : {}),
+    });
   } catch (cleanup) {
     retainCleanupFailure(directory, cleanup, failed, primary, phaseFailure, childrenBeforeCleanup);
     if (phaseFailure !== undefined) {

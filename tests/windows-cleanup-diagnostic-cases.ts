@@ -181,6 +181,45 @@ function registerFiniteControlRetirementCases(): void {
       });
     });
   }
+  void test("finite Windows control retirement refuses a no-op native root removal", () => {
+    const source = `
+      import assert from "node:assert/strict";
+      import fs from "node:fs";
+      import { syncBuiltinESMExports } from "node:module";
+      import { tmpdir } from "node:os";
+      import { join } from "node:path";
+      const root = fs.mkdtempSync(join(tmpdir(), "windows-control-noop-"));
+      const remove = fs.rmdirSync;
+      let attempts = 0;
+      try {
+        fs.rmdirSync = (path, options) => {
+          if (path !== root) return remove(path, options);
+          attempts += 1;
+        };
+        syncBuiltinESMExports();
+        const { removeWindowsControlRoot } = await import(
+          "./packages/engineering-foundation/dist/process-execution/windows-control-retirement.js"
+        );
+        assert.throws(() => removeWindowsControlRoot(root), /remains after removal/u);
+        assert.equal(attempts, 1);
+        assert.equal(fs.existsSync(root), true);
+        fs.rmdirSync = remove;
+        syncBuiltinESMExports();
+        removeWindowsControlRoot(root);
+        assert.equal(fs.existsSync(root), false);
+      } finally {
+        fs.rmdirSync = remove;
+        syncBuiltinESMExports();
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    `;
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+  });
   void test("finite Windows control retirement refuses a file root", () => {
     withControlFixture((root) => {
       writeFileSync(root, "unrelated root fixture");

@@ -1,11 +1,19 @@
 import { rename } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createNodeFoundationCleanupTransition } from "../../packages/engineering-foundation/dist/transaction-coordination/adapters/node/node-foundation-cleanup-transition.js";
 import { syncFoundationStateDirectoryStrictly } from "../../packages/engineering-foundation/dist/transaction-coordination/adapters/node/node-foundation-state-directory.js";
 
-const [consumerRoot, checkpoint] = process.argv.slice(2);
-if (consumerRoot === undefined || checkpoint === undefined) {
-  throw new Error("Expected consumer root and cleanup marker checkpoint.");
+const [consumerRoot, checkpoint, timeout] = process.argv.slice(2);
+const checkpointTimeoutMs = Number(timeout);
+if (
+  consumerRoot === undefined ||
+  checkpoint === undefined ||
+  !Number.isSafeInteger(checkpointTimeoutMs) ||
+  checkpointTimeoutMs <= 0 ||
+  checkpointTimeoutMs > 2_147_483_647
+) {
+  throw new Error("Expected consumer root, cleanup marker checkpoint and bounded deadline.");
 }
 
 const token = "c".repeat(64);
@@ -20,7 +28,8 @@ async function reached(name) {
       }
     });
   });
-  await new Promise(() => {});
+  await delay(checkpointTimeoutMs, undefined, { ref: true });
+  throw new Error(`Marker worker was not killed at ${name} within ${checkpointTimeoutMs} ms.`);
 }
 
 if (checkpoint === "after-marker-synced") {

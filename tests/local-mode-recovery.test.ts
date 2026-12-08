@@ -21,6 +21,7 @@ import {
   inspectFoundationMode,
 } from "../packages/engineering-foundation/dist/local-mode/index.js";
 import { createFixture, writeJson } from "./helpers/local-mode-fixture.ts";
+import { registerLocalModeDeclarationCases } from "./support/local-mode-declaration-cases.ts";
 
 const HOLDER_PATH = fileURLToPath(new URL("./fixtures/operation-lock-holder.mjs", import.meta.url));
 const SERVICE_MODULE_PATH = fileURLToPath(
@@ -30,6 +31,8 @@ const SERVICE_MODULE_PATH = fileURLToPath(
   ),
 );
 const CHILD_WAIT_TIMEOUT_MS = 5_000;
+
+registerLocalModeDeclarationCases();
 
 function interceptDirectorySync(
   context: TestContext,

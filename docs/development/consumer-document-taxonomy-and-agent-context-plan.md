@@ -196,19 +196,27 @@ Three review rounds completed against exact successive revisions. All findings w
 
 - Organization guidance and the reusable plan template are delivered directly
   in [agent-teams-ai/.github main commit `e262b472`](https://github.com/agent-teams-ai/.github/commit/e262b472cac181a8ca76640d56e0b4c0cebe85a5).
-  It updates the central `AGENTS.md`, Engineering Quality Standard,
-  documentation maps, the maintained document model and the plan template.
-- The universal Docs Protocol package changes only its generic README; the
-  existing `portable-dx.test.mjs` harness now exercises consumer-defined
-  implementation-plan and qualification types through the real CLI, catalog,
-  planner and writer. It checks dry-run/apply, type/status filters, bounded
-  context projection, schema/type refusals without writes and the final catalog.
-- No universal production library code, public API, package schema, CLI,
-  dependency, release or consumer profile was changed. No historical document
-  was mass-migrated.
-- Implementation PR: [Engineering Foundation #526](https://github.com/agent-teams-ai/engineering-foundation/pull/526).
-  Exact current source: `5330c8204dbc5e97c915d905a534b8357cd957c4`. The final test uses two active plans to prove stable ordering and a one-document context limit; it also verifies that context omits body-only content. Full CI, Docs Protocol quality and CodeQL
-  are requested; final outcomes are recorded here after they finish.
+  The central `AGENTS.md`, Engineering Quality Standard and navigation indexes
+  route agents to the document model.
+- The universal Docs Protocol package changes only its generic README and
+  tests. No production library/API/schema/CLI/dependency/version/release change.
+- The consumer E2E is isolated in
+  `packages/docs-protocol/tests/consumer-taxonomy.test.mjs` and reuses the
+  existing `portableRepository`, `snapshot`, CLI and support helpers. It
+  exercises consumer-defined `implementation-plan` and `qualification`
+  types, real dry-run/apply, exact status/type filters, deterministic order
+  across two active plans, one-document bounded context without body leakage,
+  invalid type/status refusal with no writes, and the real catalog check.
+- The first implementation attempt exposed two lint failures (existing
+  portable-dx file line limit and helper parameter count). The test was moved
+  into a separate test file while retaining the same existing harness, and the
+  helper now accepts one options object. Lint was not weakened.
+- Earlier PR Feedback on `fe83eaa` is historical and failed on those two
+  lint rules. The final implementation source after correction is
+  `130a36789020664c1f9d24ad881b0eb0b1626ed3`. Full CI has been re-requested
+  for the exact final PR head; its outcome is recorded in the PR/checks rather
+  than inferred from earlier runs.
+- No consumer profile was migrated and no historical document was rewritten.
 
 ## 12. Stop condition
 

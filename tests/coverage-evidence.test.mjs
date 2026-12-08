@@ -756,6 +756,7 @@ test("coverage keeps Linux shards complete and adds package evidence", () => {
       .toSorted(),
     [
       "packages/docs-protocol/tests/bounded-adoption-input.test.ts",
+      "packages/docs-protocol/tests/consumer-taxonomy.test.mjs",
       "packages/docs-protocol/tests/portable-dx.test.mjs",
       "packages/docs-protocol/tests/qualification-application.test.mjs",
       "packages/docs-protocol/tests/query-evidence.test.ts",

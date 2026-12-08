@@ -88,7 +88,7 @@ export async function assertInstalledEffectFixtureDependencies(
   for (const expected of cohort.roots) {
     const name = String(expected.manifest["name"]);
     const root = await realpath(join(consumerRoot, "node_modules", ...name.split("/")));
-    const actual = json(await readFile(join(root, "package.json")));
+    const actual = json(await readEffectFixtureRegularFile(join(root, "package.json")));
     assert.equal(
       canonicalDigest(normalizedManifest(actual, expected)),
       canonicalDigest(expected.manifest),
@@ -182,7 +182,7 @@ export async function prepareEffectFixtureDependencies(
     assertNpmSignatureEvidence(evidence, { name, version });
     const packageRoot = await realpath(join(root, "node_modules", ...name.split("/")));
     assert.equal(packageRoot, resolve(root, "node_modules", ...name.split("/")));
-    const manifest = json(await readFile(join(packageRoot, "package.json")));
+    const manifest = json(await readEffectFixtureRegularFile(join(packageRoot, "package.json")));
     assert.equal(manifest["name"], name);
     assert.equal(manifest["version"], version);
     roots.push({
@@ -319,7 +319,7 @@ async function admittedBrowserRoots(
   for (const [name, version] of Object.entries(browserPins)) {
     const packageRoot = await realpath(join(root, "node_modules", ...name.split("/")));
     assert.equal(packageRoot, resolve(root, "node_modules", ...name.split("/")));
-    const manifest = json(await readFile(join(packageRoot, "package.json")));
+    const manifest = json(await readEffectFixtureRegularFile(join(packageRoot, "package.json")));
     assert.equal(manifest["name"], name);
     assert.equal(manifest["version"], version);
     roots.push({
@@ -340,7 +340,7 @@ async function installReviewedBrowser(
 ): Promise<string> {
   assert.deepEqual(driver.manifest["dependencies"] ?? {}, {});
   assert.equal(record(driver.manifest["bin"])["playwright-core"], "cli.js");
-  const browsers = json(await readFile(join(driver.root, "browsers.json")));
+  const browsers = json(await readEffectFixtureRegularFile(join(driver.root, "browsers.json")));
   assert.ok(Array.isArray(browsers["browsers"]));
   const shell = browsers["browsers"]
     .map(record)

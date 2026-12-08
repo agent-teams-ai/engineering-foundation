@@ -246,9 +246,7 @@ test(
   "temporary Oxfmt diagnostic",
   { skip: process.platform !== "linux" },
   async () => {
-    const root =
-      process.env["GITHUB_WORKSPACE"] ??
-      (await git(process.cwd(), "rev-parse", "--show-toplevel"));
+    const root = await git(process.cwd(), "rev-parse", "--show-toplevel");
     const files = [
       "packages/docs-protocol/tests/consumer-taxonomy.test.mjs",
       "tests/changeset-coverage.test.mjs",

@@ -164,8 +164,7 @@ test("browser pnpm layout accepts only verified self-bin links", { skip: process
   const shim = join(bins, "tool");
   await mkdir(bins, { recursive: true });
   await symlink(input.program, shim);
-  const verify = () =>
-    assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort, "pnpm-self-bins");
+  const verify = () => assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort, "pnpm-self-bins");
   await assert.rejects(
     assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort),
     /unadmitted nested dependency/u,

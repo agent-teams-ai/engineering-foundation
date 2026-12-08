@@ -17,7 +17,7 @@ jobs:
       - name: Install locked workspace dependencies
         run: bun tools/dev.mts install
       - name: Format the exact regression test
-        run: bun ./packages/stack-toolchain/node_modules/.bin/oxfmt --write tests/effect-fixture-dependencies.test.ts
+        run: cd packages/stack-toolchain && bun x oxfmt --write ../../tests/effect-fixture-dependencies.test.ts
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: oxfmt-formatted-file

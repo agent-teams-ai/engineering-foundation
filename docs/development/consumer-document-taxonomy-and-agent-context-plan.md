@@ -220,10 +220,10 @@ Three review rounds completed against exact successive revisions. All findings w
   input, creation and query helpers without changing the existing harness or
   assertions. No lint rule is disabled; full CI and PR Feedback must qualify
   the corrected head.
-- Final integration review confirmed the repository test manifest is the
-  authoritative shard inventory. The new consumer-taxonomy E2E is explicitly
-  assigned to shard 8 beside portable-dx without a historical timing; exact-head
-  full CI must qualify its actual runtime.
+- Final integration review confirmed both repository test manifests are
+  authoritative: the consumer-taxonomy E2E is assigned to canonical shard 8
+  and Windows lane a beside portable-dx, without historical timings; exact-head
+  Linux/Windows CI must qualify its actual runtime.
 - Earlier PR Feedback on `fe83eaa` is historical and failed on those two
   lint rules. The final implementation source after correction is
   `0224b1282d3591ce5882843bf6e3f3e705e50655`. Full CI has been re-requested

@@ -22,7 +22,11 @@ import {
   runPackageQualificationPhases,
 } from "./package-qualification-groups.mts";
 import { createPackedConsumerFixture } from "./packed-consumer-fixture.mjs";
-import { prepareEffectFixtureDependencies } from "./effect-fixture-dependencies.ts";
+import {
+  prepareEffectBrowserInputs,
+  prepareEffectFixtureDependencies,
+} from "./effect-fixture-dependencies.ts";
+import { qualifyEffectBrowserConsumer } from "./effect-browser-consumer-qualification.ts";
 import { verifyPackedConsumer } from "./packed-consumer-e2e.mjs";
 import { verifyPackedCiInputProof } from "./packed-ci-input-proof.mts";
 import { verifyPackedFeatureModuleStandard } from "./packed-feature-module-standard.mjs";
@@ -152,6 +156,21 @@ export function qualifyPackedConsumers(handle, group) {
         },
         consumerPhase("packed consumer E2E", async (current) => {
           await verifyPackedConsumer({ fixture: current });
+          if (process.platform === "linux" && process.arch === "x64") {
+            const cohort =
+              effectDependencies ?? (await prepareEffectFixtureDependencies(temporaryRoot));
+            if (cohort === undefined) {
+              throw new Error("Missing Linux Effect qualification inputs");
+            }
+            await qualifyEffectBrowserConsumer({
+              artifacts,
+              repositoryRoot,
+              temporaryRoot,
+              packageManager,
+              effectDependencies: cohort,
+              browserInputs: await prepareEffectBrowserInputs(temporaryRoot),
+            });
+          }
           await verifyPackedKnownFileContract({
             artifact: mutationArtifact,
             temporaryRoot,

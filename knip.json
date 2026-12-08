@@ -50,6 +50,18 @@
       ],
       "ignoreDependencies": ["stack-toolchain"]
     },
+    "tests/fixtures/effect-consumer": {
+      "entry": ["frontend/index.ts"],
+      "project": ["**/*.ts"],
+      "ignoreDependencies": [
+        "@effect/tsgo-linux-x64",
+        "@esbuild/linux-x64",
+        "eslint",
+        "oxlint",
+        "oxlint-tsgolint"
+      ],
+      "ignoreBinaries": ["agent-teams-foundation"]
+    },
     "packages/engineering-foundation": {
       "entry": [
         "src/capabilities/*/module.ts",

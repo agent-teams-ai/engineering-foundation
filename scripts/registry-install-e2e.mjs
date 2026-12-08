@@ -1,6 +1,10 @@
 // oxlint-disable max-lines -- The registry matrix remains one auditable disposable orchestration.
 import { materializeStableTree } from "./pack-artifact-stage-support.mjs";
-import { prepareEffectFixtureDependencies } from "./effect-fixture-dependencies.ts";
+import {
+  prepareEffectBrowserInputs,
+  prepareEffectFixtureDependencies,
+} from "./effect-fixture-dependencies.ts";
+import { qualifyEffectBrowserConsumer } from "./effect-browser-consumer-qualification.ts";
 import { prepareEffectRegistryFrozenClient } from "./effect-registry-frozen-client.ts";
 import { qualifyInstalledStackToolchain } from "./packed-stack-toolchain-qualification.ts";
 import assert from "node:assert/strict";
@@ -685,6 +689,21 @@ async function verifyConsumer(targets, registryUrl, matrixEntry, commands) {
       repositoryRoot,
       verifyInstalledBufQualifier,
     });
+    if (process.platform === "linux" && process.arch === "x64") {
+      if (commands.effectDependencies === undefined || commands.browserInputs === undefined) {
+        throw new Error("Missing mandatory Linux browser inputs");
+      }
+      const repositoryManifest = await readManifest(repositoryRoot);
+      await qualifyEffectBrowserConsumer({
+        artifacts: commands.artifacts,
+        repositoryRoot,
+        temporaryRoot: commands.temporaryRoot,
+        packageManager: repositoryManifest.packageManager,
+        effectDependencies: commands.effectDependencies,
+        browserInputs: commands.browserInputs,
+        registry: { url: registryUrl, userConfigPath },
+      });
+    }
     await verifyRegistryQualityCast({ consumerRoot, installedRoot: installedFoundationRoot });
     if (installedRoots.get(RELEASE_CHECKS_PACKAGE_NAME) === undefined) {
       throw new Error("Installed release-checks registry qualification target is missing.");
@@ -772,7 +791,9 @@ export function qualifyRegistryConsumers(handle, group) {
       const commands = {
         temporaryRoot,
         runPnpm,
+        artifacts,
         effectDependencies: undefined,
+        browserInputs: undefined,
         effectFrozenClient: undefined,
         runNpm: (args, cwd, options = {}) =>
           runRegistryNpm(args, cwd, {
@@ -791,13 +812,29 @@ export function qualifyRegistryConsumers(handle, group) {
             prepareEffectFixtureDependencies(temporaryRoot),
           );
           if (commands.effectDependencies !== undefined) {
+            commands.browserInputs = await runRegistryPhase("effect-browser-public-inputs", () =>
+              prepareEffectBrowserInputs(temporaryRoot),
+            );
             commands.effectFrozenClient = await runRegistryPhase("effect-frozen-test-client", () =>
               prepareEffectRegistryFrozenClient(temporaryRoot),
             );
           }
         }
+        const supplementalRoots = [
+          ...(commands.effectDependencies?.roots ?? []),
+          ...(commands.browserInputs?.roots ?? []),
+        ];
+        if (commands.browserInputs !== undefined) {
+          // ESLint is optional for Stack itself, but the installed fixture explicitly owns it.
+          const root = await resolveDependencyRoot(repositoryRoot, "eslint");
+          assert.ok(root);
+          const manifest = await readManifest(root);
+          assert.equal(manifest.name, "eslint");
+          assert.equal(manifest.version, "10.16.0");
+          supplementalRoots.push({ root, manifest, identity: "eslint@10.16.0" });
+        }
         const dependencies = await runRegistryPhase("dependency-closure", () =>
-          collectRuntimeDependencyClosure(commands.effectDependencies?.roots ?? []),
+          collectRuntimeDependencyClosure(supplementalRoots),
         );
         registry = await runRegistryPhase("registry-start", () =>
           startRegistry(temporaryRoot, commands.effectDependencies),

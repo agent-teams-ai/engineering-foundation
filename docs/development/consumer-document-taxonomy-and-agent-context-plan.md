@@ -246,6 +246,9 @@ Three review rounds completed against exact successive revisions. All findings w
   through ordinary npm/pnpm manager resolution, while its expected patch was
   still `11.0.10`. The exact expected version is updated to `11.0.11`;
   no overrides, lock bypass or dependency suppression were introduced.
+- PR Feedback also identified the existing JavaScript `runCommand` boundary
+  in the touched pack-qualification script as `any`. The runtime stdout is now
+  narrowed from `unknown` before assertion; no lint rule or gate was weakened.
 - No consumer profile was migrated and no historical document was rewritten.
 - Exact-head CI, review and merge evidence is maintained on PR #526 rather than
   duplicated as a volatile status dashboard in this plan.

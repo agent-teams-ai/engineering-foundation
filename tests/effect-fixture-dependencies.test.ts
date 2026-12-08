@@ -99,7 +99,6 @@ test("executable normalization cannot conceal additional manifest changes", asyn
   }
 });
 
-
 test(
   "installed fixture reads a regular payload member larger than the default package member limit",
   async (t) => {

@@ -3,9 +3,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 
-import { docsCheckV2 } from "../dist/index.js";
+import { docsCheckV2, docsNewV2 } from "../dist/index.js";
 import { portableRepository, snapshot } from "./fixtures/portable-test-repository.mjs";
-import { request, runCli, supported } from "./support/portable-walkthrough.ts";
+import { intent, request, runCli, supported } from "./support/portable-walkthrough.ts";
 
 test(
   "consumer-defined plan and qualification types are authored and selected by exact filters",
@@ -176,5 +176,97 @@ test(
       assert.doesNotMatch(context.envelope.result.content, /PLAN-BODY-ONLY-SENTINEL/u);
       assert.match(context.envelope.result.content, /Active implementation plan/u);
       assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");
+    }),
+);
+
+test(
+  "task/todo/done vocabulary works with the real catalog, planner and writer",
+  supported,
+  async () =>
+    portableRepository(async (root) => {
+      const { parse, stringify } = await import("yaml");
+      const profilePath = join(root, ".docs-protocol/document-authoring.yaml");
+      const authoring = parse(await readFile(profilePath, "utf8"));
+      const taskType = authoring.authoring.artifactTypes.find(({ type }) => type === "tutorial");
+      taskType.type = "task";
+      taskType.initialStatus = "todo";
+      taskType.placement.directory = "docs/tasks";
+      taskType.identity.grammar.prefixSegments = ["work", "task"];
+      await writeFile(profilePath, stringify(authoring));
+      const templatePath = join(root, ".docs-protocol/templates/tutorial.md");
+      await writeFile(
+        templatePath,
+        (await readFile(templatePath, "utf8"))
+          .replace("type: tutorial", "type: task")
+          .replace("status: proposed", "status: todo"),
+      );
+      const schemaPath = join(root, ".docs-protocol/metadata.schema.json");
+      const schema = JSON.parse(await readFile(schemaPath, "utf8"));
+      schema.properties.type.enum.push("task");
+      schema.oneOf.push({
+        type: "object",
+        required: ["type", "status"],
+        properties: { type: { const: "task" }, status: { enum: ["todo", "done"] } },
+      });
+      await writeFile(schemaPath, JSON.stringify(schema));
+      const portablePath = join(root, "docs.config.yaml");
+      const portable = parse(await readFile(portablePath, "utf8"));
+      portable.relations.blockers = {
+        types: ["task"],
+        statuses: ["todo"],
+        subjectIncompatibleStatuses: ["done"],
+      };
+      await writeFile(portablePath, stringify(portable));
+
+      const taskArgs = [
+        "new",
+        "--type",
+        "task",
+        "--id",
+        "work.task.first",
+        "--title",
+        "First task",
+        "--owner",
+        "documentation/team",
+        "--summary",
+        "First portable task.",
+        "--json",
+      ];
+      const preview = await runCli([...taskArgs, "--dry-run"], root);
+      assert.equal(preview.exitCode, 0, JSON.stringify(preview));
+      const blocker = await runCli(
+        [...taskArgs, "--apply", "--expect", preview.envelope.result.planDigest],
+        root,
+      );
+      assert.equal(blocker.exitCode, 0, JSON.stringify(blocker));
+      const second = request(root, {
+        apply: false,
+        intent: { ...intent, type: "task", id: "work.task.second", title: "Second task" },
+        blockedBy: ["work.task.first"],
+      });
+      const dependent = await docsNewV2(second);
+      assert.deepEqual(dependent.envelope.result.compiled.relations, {
+        blockedBy: ["work.task.first"],
+        related: ["work.task.first"],
+      });
+      const applied = await docsNewV2({
+        ...second,
+        apply: true,
+        expectedPlanDigest: dependent.envelope.result.planDigest,
+      });
+      assert.equal(applied.envelope.result.writeState, "applied");
+      assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");
+      const subjectPath = join(root, applied.envelope.result.documentPath);
+      await writeFile(
+        subjectPath,
+        (await readFile(subjectPath, "utf8")).replace("status: todo", "status: done"),
+      );
+      const checked = await docsCheckV2(request(root));
+      assert.equal(checked.envelope.outcome, "violation");
+      assert.ok(
+        checked.envelope.diagnostics.some(({ message }) =>
+          /done.*cannot retain blockers/u.test(message),
+        ),
+      );
     }),
 );

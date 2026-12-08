@@ -10,7 +10,11 @@ import {
 } from "../scripts/effect-fixture-dependencies.ts";
 import { readEffectFixturePayload } from "../scripts/effect-fixture-payload.ts";
 
-async function fixture(t: TestContext, publishConfig?: Record<string, unknown>, bin?: Record<string, string>) {
+async function fixture(
+  t: TestContext,
+  publishConfig?: Record<string, unknown>,
+  bin?: Record<string, string>,
+) {
   const consumerRoot = await mkdtemp(join(tmpdir(), "TEST-effect-payload-"));
   t.after(() => rm(consumerRoot, { recursive: true, force: true }));
   const packageRoot = join(consumerRoot, "node_modules", "@fixture", "native");
@@ -164,7 +168,8 @@ test("browser pnpm layout accepts only verified self-bin links", { skip: process
   const shim = join(bins, "tool");
   await mkdir(bins, { recursive: true });
   await symlink(input.program, shim);
-  const verify = () => assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort, "pnpm-self-bins");
+  const verify = () =>
+    assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort, "pnpm-self-bins");
   await assert.rejects(
     assertInstalledEffectFixtureDependencies(input.consumerRoot, input.cohort),
     /unadmitted nested dependency/u,

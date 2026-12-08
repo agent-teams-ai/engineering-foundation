@@ -15,7 +15,14 @@ async function configureConsumerTaxonomy(root) {
   assert.ok(baseType);
   const baseTemplate = await readFile(join(root, ".docs-protocol/templates/tutorial.md"), "utf8");
 
-  async function addType({ type, initialStatus, directory, prefix, title, sentinel }) {
+  async function addType({
+    type,
+    initialStatus,
+    directory,
+    prefix,
+    title,
+    sentinel,
+  }) {
     const definition = structuredClone(baseType);
     definition.type = type;
     definition.initialStatus = initialStatus;
@@ -28,7 +35,10 @@ async function configureConsumerTaxonomy(root) {
       .replace("status: proposed", "status: " + initialStatus)
       .replace("# Tutorial title", "# " + title)
       .replace("## Goal\n\nREPLACE_ME", "## Purpose\n\n" + sentinel);
-    await writeFile(join(root, ".docs-protocol/templates/" + type + ".md"), template);
+    await writeFile(
+      join(root, ".docs-protocol/templates/" + type + ".md"),
+      template,
+    );
   }
 
   await addType({
@@ -69,8 +79,19 @@ async function assertUnknownConsumerTypeRefused(root) {
   const before = await snapshot(root);
   const result = await runCli(
     [
-      "new", "--type", "unregistered-kind", "--id", "plan.invalid", "--title", "Invalid type",
-      "--owner", "documentation/team", "--summary", "Must be refused.", "--dry-run", "--json",
+      "new",
+      "--type",
+      "unregistered-kind",
+      "--id",
+      "plan.invalid",
+      "--title",
+      "Invalid type",
+      "--owner",
+      "documentation/team",
+      "--summary",
+      "Must be refused.",
+      "--dry-run",
+      "--json",
     ],
     root,
   );
@@ -93,9 +114,19 @@ async function assertInvalidConsumerStatusRefused(root) {
     const before = await snapshot(root);
     const result = await runCli(
       [
-        "new", "--type", "implementation-plan", "--id", "plan.invalid-status",
-        "--title", "Invalid status", "--owner", "documentation/team",
-        "--summary", "Must be refused by the consumer schema.", "--dry-run", "--json",
+        "new",
+        "--type",
+        "implementation-plan",
+        "--id",
+        "plan.invalid-status",
+        "--title",
+        "Invalid status",
+        "--owner",
+        "documentation/team",
+        "--summary",
+        "Must be refused by the consumer schema.",
+        "--dry-run",
+        "--json",
       ],
       root,
     );
@@ -108,8 +139,18 @@ async function assertInvalidConsumerStatusRefused(root) {
 
 async function createConsumerTaxonomyDocument(root, { type, id, title, summary }) {
   const args = [
-    "new", "--type", type, "--id", id, "--title", title,
-    "--owner", "documentation/team", "--summary", summary, "--json",
+    "new",
+    "--type",
+    type,
+    "--id",
+    id,
+    "--title",
+    title,
+    "--owner",
+    "documentation/team",
+    "--summary",
+    summary,
+    "--json",
   ];
   const before = await snapshot(root);
   const preview = await runCli([...args, "--dry-run"], root);
@@ -155,7 +196,14 @@ async function assertConsumerTaxonomyQueries(root, activePlan) {
   );
 
   const active = await runCli(
-    ["find", "--type", "implementation-plan", "--status", "active", "--json"],
+    [
+      "find",
+      "--type",
+      "implementation-plan",
+      "--status",
+      "active",
+      "--json",
+    ],
     root,
   );
   assert.deepEqual(
@@ -164,12 +212,26 @@ async function assertConsumerTaxonomyQueries(root, activePlan) {
     "exact filters preserve deterministic ID ordering across consumer-defined plans",
   );
   const complete = await runCli(
-    ["find", "--type", "implementation-plan", "--status", "complete", "--json"],
+    [
+      "find",
+      "--type",
+      "implementation-plan",
+      "--status",
+      "complete",
+      "--json",
+    ],
     root,
   );
   assert.deepEqual(complete.envelope.result.documents.map(({ id }) => id), ["plan.retired"]);
   const qualified = await runCli(
-    ["find", "--type", "qualification", "--status", "qualified", "--json"],
+    [
+      "find",
+      "--type",
+      "qualification",
+      "--status",
+      "qualified",
+      "--json",
+    ],
     root,
   );
   assert.deepEqual(
@@ -179,8 +241,16 @@ async function assertConsumerTaxonomyQueries(root, activePlan) {
 
   const context = await runCli(
     [
-      "context", "--type", "implementation-plan", "--status", "active",
-      "--max-documents", "1", "--max-bytes", "4096", "--json",
+      "context",
+      "--type",
+      "implementation-plan",
+      "--status",
+      "active",
+      "--max-documents",
+      "1",
+      "--max-bytes",
+      "4096",
+      "--json",
     ],
     root,
   );
@@ -193,7 +263,10 @@ async function assertConsumerTaxonomyQueries(root, activePlan) {
   assert.equal(context.envelope.result.truncated, true);
   assert.doesNotMatch(context.envelope.result.content, /PLAN-BODY-ONLY-SENTINEL/u);
   assert.match(context.envelope.result.content, /Active implementation plan/u);
-  assert.equal((await docsCheckV2(request(root))).envelope.outcome, "success");
+  assert.equal(
+    (await docsCheckV2(request(root))).envelope.outcome,
+    "success",
+  );
 }
 
 async function runConsumerTaxonomyE2E(root) {

@@ -224,6 +224,16 @@ Three review rounds completed against exact successive revisions. All findings w
   authoritative: the consumer-taxonomy E2E is assigned to canonical shard 8
   and Windows lane a beside portable-dx, without historical timings; exact-head
   Linux/Windows CI must qualify its actual runtime.
+- Exact-head E2E proved the consumer-taxonomy scenario itself passes. Integration
+  regressions found and corrected the explicit Docs Protocol coverage inventory,
+  the portable README walkthrough boundary, and the Changesets external-dev-pin
+  false positive. The Changesets fixture reproduces a pinned external dev
+  dependency whose name also exists in the workspace, while workspace-protocol
+  links remain eligible for normal release-plan updates.
+- Full CI's formatter gate also identified the new test file and Windows lane
+  manifest. The test uses canonical CLI argument vectors and the Windows
+  strategy records the unmeasured placement concisely; exact-head format:check
+  remains the acceptance evidence.
 - Earlier PR Feedback on `fe83eaa` is historical and failed on those two
   lint rules. The final implementation source after correction is
   `0224b1282d3591ce5882843bf6e3f3e705e50655`. Full CI has been re-requested

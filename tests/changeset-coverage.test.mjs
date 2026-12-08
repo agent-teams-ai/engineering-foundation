@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 
@@ -246,24 +246,28 @@ test(
   "temporary Oxfmt diagnostic",
   { skip: process.platform !== "linux" },
   async () => {
-    const root = process.cwd();
+    const root =
+      process.env["GITHUB_WORKSPACE"] ??
+      (await git(process.cwd(), "rev-parse", "--show-toplevel"));
     const files = [
       "packages/docs-protocol/tests/consumer-taxonomy.test.mjs",
+      "tests/changeset-coverage.test.mjs",
       "tests/manifests/windows-lanes.v1.json",
     ];
-    try {
-      await execFileAsync("oxfmt", files, {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 30_000,
-      });
-    } catch {
-      await execFileAsync(join(root, "node_modules", ".bin", "oxfmt"), files, {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 30_000,
-      });
-    }
+    const stackRequire = createRequire(join(root, "packages/stack-toolchain/package.json"));
+    const oxfmtManifestPath = stackRequire.resolve("oxfmt/package.json");
+    const oxfmtManifest = JSON.parse(await readFile(oxfmtManifestPath, "utf8"));
+    const oxfmtBin =
+      typeof oxfmtManifest.bin === "string"
+        ? oxfmtManifest.bin
+        : oxfmtManifest.bin?.oxfmt;
+    assert.equal(typeof oxfmtBin, "string");
+    const oxfmtPath = join(dirname(oxfmtManifestPath), oxfmtBin);
+    await execFileAsync(oxfmtPath, files, {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 30_000,
+    });
     for (const path of files) {
       const formatted = await readFile(join(root, path), "utf8");
       process.stdout.write(

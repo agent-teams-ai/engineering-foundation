@@ -238,18 +238,21 @@ Three review rounds completed against exact successive revisions. All findings w
   `0224b1282d3591ce5882843bf6e3f3e705e50655` are historical checkpoints, not
   the final qualification reference. The current exact source and check results
   are tracked by PR #526.
-- Linux shard 5–6 executed the temporary formatter diagnostic successfully.
-  Its canonical Oxfmt output was applied to the consumer taxonomy test, the
-  Changesets coverage test and the Windows lane manifest; the diagnostic test
-  and its formatter-only import were removed before final qualification.
-- Windows static then isolated one additional formatting-only failure in
-  `scripts/packed-eslint-syntax-qualification.ts`. A temporary Linux-only
-  diagnostic now captures canonical Oxfmt output for that file; it will be
-  applied and the diagnostic removed before the final full-CI run.
-- The packed ESLint consumer qualification observed `minimatch@11.0.11`
-  through ordinary npm/pnpm manager resolution, while its expected patch was
-  still `11.0.10`. The exact expected version is updated to `11.0.11`;
-  no overrides, lock bypass or dependency suppression were introduced.
+- Exact-head Full CI on `ac2c421f4d51031c403e91ab7304f6231326624c`
+  confirmed the consumer-taxonomy E2E on Linux shard 8 and Windows lane A, and
+  coverage evidence passed. It exposed only the remaining formatter and
+  packed-package graph mismatches below; no Docs Protocol behavior regression
+  was observed.
+- Linux shard 5–6 executed the temporary Oxfmt diagnostic and captured the
+  canonical output. The pack-qualification script needs only its runtime
+  invocation collapsed to Oxfmt's one-line form. The diagnostic test is
+  removed entirely from `tests/changeset-coverage.test.mjs`, along with its
+  now-unused `dirname` import; no diagnostic-only test or output remains.
+- The exact-head Linux and macOS package lanes both resolved
+  `minimatch@11.0.10` through ordinary manager resolution, while the
+  temporary assertion expected `11.0.11`. The assertion is restored to the
+  observed `11.0.10`; no overrides, lock bypass or dependency suppression
+  are introduced.
 - PR Feedback also identified the existing JavaScript `runCommand` boundary
   in the touched pack-qualification script as `any`. The runtime stdout is now
   narrowed from `unknown` before assertion; no lint rule or gate was weakened.

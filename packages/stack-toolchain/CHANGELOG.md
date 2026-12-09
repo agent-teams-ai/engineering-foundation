@@ -1,5 +1,14 @@
 # Stack Toolchain
 
+## 0.6.0
+
+### Minor Changes
+
+- [#468](https://github.com/agent-teams-ai/engineering-foundation/pull/468) [`73c6507`](https://github.com/agent-teams-ai/engineering-foundation/commit/73c6507ddde0f2f42ed40fd05a1bbcfea5b92618) Thanks [@777genius](https://github.com/777genius)! - Add a narrow opt-in Oxlint test-integrity preset for Landmines fixed sleeps
+  and flake masking. Keep third-party plugin registration and exact dependency
+  pins consumer-owned; do not change default linting or mandatory toolchain
+  dependencies.
+
 ## 0.5.0
 
 ### Minor Changes

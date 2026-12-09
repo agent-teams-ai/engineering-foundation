@@ -385,14 +385,26 @@ function checkGraphs(ctx: Context, loadEdges: readonly Edge[]): void {
       );
     }
   }
+  if (!ctx.nested) {
+    return;
+  }
+  // Resolve each composition surface owner once instead of scanning all surfaces
+  // and searching the feature tree again for every nested feature.
+  const exposed = new Set<FeatureNode>();
+  for (const [file, kinds] of ctx.surfaces) {
+    if (!kinds.has("composition-surface")) {
+      continue;
+    }
+    const owner = ctx.tree.ownerOf(file);
+    if (owner !== undefined) {
+      exposed.add(owner);
+    }
+  }
   for (const node of ctx.tree.nodes) {
     if (node.parent === undefined) {
       continue;
     }
-    const exposes = [...ctx.surfaces].some(
-      ([file, kinds]) => kinds.has("composition-surface") && ctx.tree.ownerOf(file) === node,
-    );
-    if (exposes && !ctx.wired.has(node.id)) {
+    if (exposed.has(node) && !ctx.wired.has(node.id)) {
       ctx.problems.push(
         diagnostic(
           "assembly-missing",

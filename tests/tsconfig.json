@@ -25,6 +25,7 @@
     "support/findings-baseline-writer.ts",
     "repository-profile-lint.test.ts",
     "repository-profile-git.test.ts",
+    "support/repository-profile-fixture.ts",
     "local-mode-bun.test.ts",
     "pack-internal-stage-resolution-cases.ts",
     "source-root-export-condition-cases.ts",

@@ -61,14 +61,9 @@ export async function copyEffectBrowserFixture(
 ) {
   // Use the existing Git authority, not inherited repository selectors or a
   // source-root argument to the shared process runner.
-  const authority = await assertExplicitSourceGitAuthority(requestedSourceRoot);
-  const sourceRoot = authority.sourceRoot;
-  const listing = await runCommand(
-    "git",
-    ["ls-files", "-z", "--", fixturePrefix],
-    sourceRoot,
-    { environment: authority.environment },
-  );
+  const { sourceRoot, environment } = await assertExplicitSourceGitAuthority(requestedSourceRoot);
+  const args = ["ls-files", "-z", "--", fixturePrefix];
+  const listing = await runCommand("git", args, sourceRoot, { environment });
   assert.equal(typeof listing.stdout, "string");
   const stdout: string = listing.stdout;
   const paths = stdout.split("\0").filter(Boolean).toSorted();

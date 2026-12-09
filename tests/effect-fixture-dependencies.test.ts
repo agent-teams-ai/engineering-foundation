@@ -221,12 +221,8 @@ test(
     }
     await runCommand("git", ["init", "--quiet"], source, { environment });
     await runCommand("git", ["add", "--", fixturePath], source, { environment });
-    await runCommand(
-      "git",
-      ["commit", "--quiet", "--no-gpg-sign", "-m", "fixture"],
-      source,
-      { environment },
-    );
+    const commitArgs = ["commit", "--quiet", "--no-gpg-sign", "-m", "fixture"];
+    await runCommand("git", commitArgs, source, { environment });
     await writeFile(join(source, "tests/fixtures/effect-consumer/untracked.ts"), "untracked\n");
     await writeFile(join(projection, "tests/fixtures/effect-consumer/untracked.ts"), "untracked\n");
 

@@ -80,7 +80,11 @@ async function changedProfileFixture(t: TestContext) {
       'await writeFile(join(profileRoot, "generated-source.ts"), "export const temporary = true;\\n");',
       'await symlink(join(process.cwd(), ".worker-tmp/profiles/operator-profile"), join(profileRoot, "generated-link"), process.platform === "win32" ? "junction" : "dir");',
       'if (process.env["C1_TEST_WAIT_FOR_SIGNAL"] === "1") {',
+      // Signal listeners do not keep Node alive while its top-level await is pending.
+      "const keepAlive = setInterval(() => {}, 1_000);",
+      "try {",
       'await new Promise(fulfill => { process.once("SIGTERM", fulfill); process.stdout.write("ready\\n"); });',
+      "} finally { clearInterval(keepAlive); }",
       '} else if (process.env["C1_TEST_INSTALL_SIGNAL"] === "1") { process.kill(process.pid, "SIGTERM"); }',
       'process.exitCode = Number(process.env["C1_TEST_INSTALL_STATUS"] ?? 0);',
       "} else {",

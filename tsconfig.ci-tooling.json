@@ -69,6 +69,7 @@
     "tools/check-changed-repository.ts",
     "tests/repository-profile-lint.test.ts",
     "tests/repository-profile-git.test.ts",
+    "tests/support/repository-profile-fixture.ts",
     "tests/local-mode-bun.test.ts",
     "packages/stack-toolchain/tests/**/*.ts",
     "scripts/packed-stack-toolchain-qualification.ts",

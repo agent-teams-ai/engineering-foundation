@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { parse, stringify } from "yaml";
+import { assertExplicitSourceGitAuthority } from "../tools/profile-root.mts";
 import {
   assertInstalledEffectFixtureDependencies,
   type EffectBrowserInputs,
@@ -53,13 +54,20 @@ function digest(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-async function copyFixture(root: string, repositoryRoot: string) {
-  const sourceRoot = process.env["AGENT_TEAMS_FOUNDATION_SOURCE_ROOT"];
-  assert.ok(sourceRoot, "Browser qualification needs the exact tracked repository source");
+export async function copyEffectBrowserFixture(
+  root: string,
+  repositoryRoot: string,
+  requestedSourceRoot: string,
+) {
+  // Use the existing Git authority, not inherited repository selectors or a
+  // source-root argument to the shared process runner.
+  const authority = await assertExplicitSourceGitAuthority(requestedSourceRoot);
+  const sourceRoot = authority.sourceRoot;
   const listing = await runCommand(
     "git",
-    ["-C", sourceRoot, "ls-files", "-z", "--", fixturePrefix],
-    repositoryRoot,
+    ["ls-files", "-z", "--", fixturePrefix],
+    sourceRoot,
+    { environment: authority.environment },
   );
   assert.equal(typeof listing.stdout, "string");
   const stdout: string = listing.stdout;
@@ -459,7 +467,9 @@ export async function qualifyEffectBrowserConsumer(input: QualificationInput): P
   assert.equal(process.arch, "x64");
   assert.match(input.packageManager, /^pnpm@\d+\.\d+\.\d+$/u);
   const root = await mkdtemp(join(input.temporaryRoot, "effect-browser-consumer-"));
-  const inventory = await copyFixture(root, input.repositoryRoot);
+  const sourceRoot = process.env["AGENT_TEAMS_FOUNDATION_SOURCE_ROOT"];
+  assert.ok(sourceRoot, "Browser qualification needs the exact tracked repository source");
+  const inventory = await copyEffectBrowserFixture(root, input.repositoryRoot, sourceRoot);
   const targets = await prepareManifest(root, input);
   const run = runner(root, input);
   const args = [

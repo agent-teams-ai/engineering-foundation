@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -9,6 +9,9 @@ import {
   type EffectFixtureDependencies,
 } from "../scripts/effect-fixture-dependencies.ts";
 import { readEffectFixturePayload } from "../scripts/effect-fixture-payload.ts";
+import { copyEffectBrowserFixture } from "../scripts/effect-browser-consumer-qualification.ts";
+import { runCommand } from "../scripts/pack-test-support.mjs";
+import { withoutGitRepositorySelectors } from "../tools/git-environment.ts";
 
 async function fixture(
   t: TestContext,
@@ -192,5 +195,60 @@ test(
     await writeFile(outside, "inert fixture bytes\n");
     await symlink(outside, shim);
     await assert.rejects(verify(), /unadmitted nested dependency/u);
+  },
+);
+
+test(
+  "browser fixture copies tracked source bytes through explicit Git authority",
+  { skip: process.platform !== "linux" },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "TEST-effect browser source-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const source = join(root, "source checkout");
+    const projection = join(root, "projection");
+    const fixturePath = "tests/fixtures/effect-consumer/scripts/check-runtime.ts";
+    const tracked = "export const value = 1;\n";
+    const environment = {
+      ...withoutGitRepositorySelectors(),
+      GIT_AUTHOR_NAME: "Foundation test",
+      GIT_AUTHOR_EMAIL: "foundation-test@example.invalid",
+      GIT_COMMITTER_NAME: "Foundation test",
+      GIT_COMMITTER_EMAIL: "foundation-test@example.invalid",
+    };
+    for (const tree of [source, projection]) {
+      await mkdir(join(tree, "tests/fixtures/effect-consumer/scripts"), { recursive: true });
+      await writeFile(join(tree, fixturePath), tracked);
+    }
+    await runCommand("git", ["init", "--quiet"], source, { environment });
+    await runCommand("git", ["add", "--", fixturePath], source, { environment });
+    await runCommand(
+      "git",
+      ["commit", "--quiet", "--no-gpg-sign", "-m", "fixture"],
+      source,
+      { environment },
+    );
+    await writeFile(join(source, "tests/fixtures/effect-consumer/untracked.ts"), "untracked\n");
+    await writeFile(join(projection, "tests/fixtures/effect-consumer/untracked.ts"), "untracked\n");
+
+    const destination = join(root, "consumer");
+    const inventory = await copyEffectBrowserFixture(destination, projection, source);
+    assert.deepEqual(inventory, [
+      {
+        path: "scripts/check-runtime.ts",
+        sha256: createHash("sha256").update(tracked).digest("hex"),
+      },
+    ]);
+    assert.equal(await readFile(join(destination, "scripts/check-runtime.ts"), "utf8"), tracked);
+    await assert.rejects(readFile(join(destination, "untracked.ts")), { code: "ENOENT" });
+
+    await writeFile(join(projection, fixturePath), "export const value = 2;\n");
+    await assert.rejects(
+      copyEffectBrowserFixture(join(root, "changed"), projection, source),
+      /Projected browser fixture differs from source/u,
+    );
+    await assert.rejects(
+      copyEffectBrowserFixture(join(root, "unowned"), projection, projection),
+      /explicit repository \.git marker/u,
+    );
   },
 );

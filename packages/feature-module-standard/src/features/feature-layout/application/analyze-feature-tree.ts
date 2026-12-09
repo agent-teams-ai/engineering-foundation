@@ -9,6 +9,7 @@ import type {
   FeatureModuleInput,
   FeatureNode,
   LayerRole,
+  RoleRoot,
 } from "../../feature-model/domain/model.js";
 
 export type FeatureTree = Readonly<{
@@ -198,12 +199,21 @@ function checkEntries(
   }
 }
 
-function deepest(
-  path: string,
-  nodes: readonly FeatureNode[],
-  rootOf: (node: FeatureNode) => string,
-): FeatureNode | undefined {
-  return nodes.filter((node) => isWithin(path, rootOf(node))).at(-1);
+function nearestRoot<T>(path: string, byRoot: ReadonlyMap<string, T>): T | undefined {
+  // Walk literal segment boundaries: normalization would change ownership of
+  // invalid paths, which are still reported by the ordinary path diagnostics.
+  let candidate = path;
+  for (;;) {
+    const found = byRoot.get(candidate);
+    if (found !== undefined) {
+      return found;
+    }
+    const slash = candidate.lastIndexOf("/");
+    if (slash < 0) {
+      return undefined;
+    }
+    candidate = candidate.slice(0, slash);
+  }
 }
 
 // Test root of `a/b` is `<testFeaturesRoot>/a/features/b`; walk the mirrored path down.
@@ -255,6 +265,7 @@ export type FeatureTreeAnalysis = Readonly<{
 function checkTests(
   input: FeatureModuleInput,
   byId: ReadonlyMap<string, FeatureNode>,
+  ownerOf: FeatureTree["ownerOf"],
   nested: boolean,
   problems: Diagnostic[],
 ): Map<string, number> {
@@ -267,7 +278,7 @@ function checkTests(
   // A test colocated with its source belongs to the deepest feature whose source root contains it.
   const inRootSet = new Set(inRoot);
   for (const file of portable.filter((candidate) => !inRootSet.has(candidate))) {
-    const owner = deepest(file, [...byId.values()], (node) => node.root);
+    const owner = ownerOf(file);
     if (owner !== undefined) {
       testsOwned.set(owner.id, (testsOwned.get(owner.id) ?? 0) + 1);
     }
@@ -356,19 +367,28 @@ export function analyzeFeatureTree(input: FeatureModuleInput): FeatureTreeAnalys
   const nested = nodes.some((node) => node.parent !== undefined);
   checkDirectories(input, nodes, files, nested, problems);
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const testsOwned = checkTests(input, byId, nested, problems);
+  const byRoot = new Map(nodes.map((node) => [node.root, node]));
+  const roleByRoot = new Map<string, RoleRoot>();
+  for (const mapping of input.roleRoots) {
+    // Equal-root mappings previously retained declaration order after sorting.
+    if (!roleByRoot.has(mapping.root)) {
+      roleByRoot.set(mapping.root, mapping);
+    }
+  }
+  const ownerOf: FeatureTree["ownerOf"] = (path) => nearestRoot(path, byRoot);
+  const testsOwned = checkTests(input, byId, ownerOf, nested, problems);
   const testRoot = input.testFeaturesRoot;
   const ordered = nodes.toSorted((a, b) => (a.root < b.root ? -1 : 1));
   const tree: FeatureTree = {
     nodes: ordered,
     node: (id) => byId.get(id),
-    ownerOf: (path) => deepest(path, nodes, (node) => node.root),
+    ownerOf,
     roleOf: (path) => {
-      const owner = deepest(path, nodes, (node) => node.root);
-      const mapped = input.roleRoots.filter(
-        ({ root }) => owner !== undefined && isWithin(path, root) && isWithin(root, owner.root),
-      );
-      return mapped.toSorted((a, b) => b.root.length - a.root.length).at(0)?.role;
+      const owner = ownerOf(path);
+      const mapped = nearestRoot(path, roleByRoot);
+      return owner !== undefined && mapped !== undefined && isWithin(mapped.root, owner.root)
+        ? mapped.role
+        : undefined;
     },
     testOwnerOf: (path) =>
       testRoot === undefined || !path.startsWith(`${testRoot}/`)

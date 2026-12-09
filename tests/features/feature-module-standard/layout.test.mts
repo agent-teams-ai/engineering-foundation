@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkFeatureModule } from "../../../packages/feature-module-standard/dist/index.js";
+import {
+  analyzeFeatureTree,
+  checkFeatureModule,
+} from "../../../packages/feature-module-standard/dist/index.js";
 import type { FeatureModuleInput } from "../../../packages/feature-module-standard/dist/index.js";
 import { exampleModule } from "../../../packages/feature-module-standard/dist/fixtures.js";
 
@@ -58,4 +61,43 @@ void test("empty nested directories remain visible to container and role checks"
       { code: "feature-undeclared", path: "src/features/orders/features/unknown-child" },
     ],
   );
+});
+
+void test("feature ownership uses exact raw segments and preserves node identity", () => {
+  const { tree } = analyzeFeatureTree(exampleModule());
+  const orders = "src/features/orders";
+  const pricing = `${orders}/features/pricing`;
+  const owner = tree.node("orders/pricing");
+  assert.notEqual(owner, undefined);
+  assert.equal(tree.ownerOf(pricing), owner);
+  assert.equal(tree.ownerOf(`${pricing}/contracts/price.ts`), owner);
+  assert.equal(tree.ownerOf(`${pricing}-extra/contracts/price.ts`), tree.node("orders"));
+  assert.equal(tree.ownerOf(`${orders}/../billing/file.ts`), tree.node("orders"));
+  assert.equal(tree.ownerOf(`${orders}-extra/file.ts`), undefined);
+  assert.equal(tree.ownerOf("src/unknown.ts"), undefined);
+  assert.equal(tree.ownerOf(""), undefined);
+});
+
+void test("role lookup keeps duplicate precedence and does not inherit a parent feature role", () => {
+  const input = exampleModule();
+  const orders = "src/features/orders";
+  const pricing = `${orders}/features/pricing`;
+  const detail = `${orders}/contracts/detail.ts`;
+  const { tree } = analyzeFeatureTree({
+    ...input,
+    roleRoots: [
+      { root: orders, role: "domain" },
+      { root: `${orders}/contracts`, role: "contracts" },
+      { root: detail, role: "application" },
+      { root: detail, role: "adapters" },
+      { root: `${pricing}/contracts`, role: "composition" },
+      { root: "src/unknown", role: "testing" },
+    ],
+  });
+  assert.equal(tree.roleOf(detail), "application");
+  assert.equal(tree.roleOf(`${orders}/contracts/other.ts`), "contracts");
+  assert.equal(tree.roleOf(`${orders}/contracts-extra/file.ts`), "domain");
+  assert.equal(tree.roleOf(`${pricing}/domain/file.ts`), undefined);
+  assert.equal(tree.roleOf(`${pricing}/contracts/type.ts`), "composition");
+  assert.equal(tree.roleOf("src/unknown/file.ts"), undefined);
 });

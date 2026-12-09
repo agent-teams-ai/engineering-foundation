@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
-  copyFile,
   lstat,
   mkdir,
   mkdtemp,
   open,
   readFile,
   readdir,
-  realpath,
   rm,
   symlink,
   utimes,
@@ -16,155 +14,16 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import test, { type TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
+import test from "node:test";
 import { GitRepositoryChangesReader } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/git/git-repository-changes-reader.js";
 import { withGitIndexSnapshot } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/git/git-index-snapshot.js";
 import { createProcessExecution } from "../packages/engineering-foundation/dist/capabilities/repository-agent-workflow/adapters/outbound/process/process-execution.js";
+import { createManagedProcessExecutor } from "../packages/engineering-foundation/dist/process-execution/module.js";
 import type { ManagedProcessRequest } from "../packages/engineering-foundation/dist/process-execution/api.js";
-import { createWorkflowProcess } from "./support/capability-adapters.mjs";
-import { withoutGitRepositorySelectors } from "../tools/git-environment.ts";
 import { registerGitIndexSnapshotLifecycleCases } from "./support/git-index-snapshot-lifecycle-cases.ts";
+import { changedProfileFixture, runChangedProfile } from "./support/repository-profile-fixture.ts";
 
 registerGitIndexSnapshotLifecycleCases();
-
-interface ProfileObservation {
-  readonly operation: string;
-  readonly profileRoot: string;
-  readonly sourceRoot: string;
-  readonly sourceSha: string;
-  readonly runtime: string;
-  readonly node: string;
-  readonly cwd: string;
-  readonly selectors: readonly string[];
-  readonly preserved: string;
-  readonly nxDaemon: string;
-}
-
-async function changedProfileFixture(t: TestContext) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "foundation-changed-profile-")));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const source = fileURLToPath(new URL("..", import.meta.url));
-  for (const path of [
-    "tools/check-changed-repository.ts",
-    "tools/executable-policy.mts",
-    "tools/git-environment.ts",
-    "tools/profile-root.mts",
-    "tools/runtime-policy.mts",
-    "packages/engineering-foundation/src/process-execution/node-runtime-verifier.ts",
-  ]) {
-    await mkdir(dirname(join(root, path)), { recursive: true });
-    await copyFile(join(source, path), join(root, path));
-  }
-  await writeFile(join(root, "package.json"), '{"type":"module"}\n');
-  await writeFile(join(root, ".gitignore"), ".worker-tmp/\nobservations.jsonl\n");
-  // The boundary probe observes the real wrapper's child requests. Actual projection
-  // receipts and package installation remain covered by the existing profile-owner tests.
-  await writeFile(
-    join(root, "tools/dev.mts"),
-    [
-      'import assert from "node:assert/strict";',
-      'import { appendFile, readFile, rm, mkdir, symlink, writeFile } from "node:fs/promises";',
-      'import { join } from "node:path";',
-      'const operation = process.argv[4], profileRoot = process.env["AGENT_TEAMS_FOUNDATION_PROFILE_ROOT"];',
-      'assert.deepEqual(process.argv.slice(2), ["--profile", "node", operation]);',
-      'await appendFile("observations.jsonl", JSON.stringify({ operation, profileRoot,',
-      'sourceRoot: process.env["AGENT_TEAMS_FOUNDATION_SOURCE_ROOT"], sourceSha: process.env["AGENT_TEAMS_FOUNDATION_SOURCE_SHA"],',
-      'runtime: process.env["AGENT_TEAMS_FOUNDATION_RUNTIME_PROFILE"], node: process.env["AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE"],',
-      "cwd: process.cwd(), selectors: Object.keys(process.env).filter(key => /^(?:GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_CONFIG_(?:COUNT|KEY_0|VALUE_0))$/u.test(key)),",
-      'preserved: process.env["C1_TEST_PRESERVED"], nxDaemon: process.env["NX_DAEMON"] }) + "\\n");',
-      "process.stdout.write(`observed ${operation}\\n`);",
-      'if (operation === "install") {',
-      "await rm(profileRoot, { recursive: true, force: true }); await mkdir(profileRoot);",
-      'await writeFile(join(profileRoot, "installed.marker"), "installed by boundary probe");',
-      'await writeFile(join(profileRoot, "generated-source.ts"), "export const temporary = true;\\n");',
-      'await symlink(join(process.cwd(), ".worker-tmp/profiles/operator-profile"), join(profileRoot, "generated-link"), process.platform === "win32" ? "junction" : "dir");',
-      'if (process.env["C1_TEST_WAIT_FOR_SIGNAL"] === "1") {',
-      'await new Promise(fulfill => { process.once("SIGTERM", fulfill); process.stdout.write("ready\\n"); });',
-      '} else if (process.env["C1_TEST_INSTALL_SIGNAL"] === "1") { process.kill(process.pid, "SIGTERM"); }',
-      'process.exitCode = Number(process.env["C1_TEST_INSTALL_STATUS"] ?? 0);',
-      "} else {",
-      'assert.equal(await readFile(join(profileRoot, "installed.marker"), "utf8"), "installed by boundary probe");',
-      'if (process.env["C1_TEST_LARGE_OUTPUT"] === "1") { process.stdout.write("x".repeat(2 * 1024 * 1024)); }',
-      'if (process.env["C1_TEST_UNSAFE_PROFILE"] === "1") {',
-      "await rm(profileRoot, { recursive: true, force: true });",
-      'await symlink(join(process.cwd(), ".worker-tmp/profiles/operator-profile"), profileRoot, process.platform === "win32" ? "junction" : "dir");',
-      "}",
-      'process.exitCode = Number(process.env["C1_TEST_CHECK_STATUS"] ?? 0);',
-      "}",
-    ].join("\n"),
-  );
-  const git = (...args: string[]) => {
-    const result = spawnSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      env: withoutGitRepositorySelectors(),
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout.trim();
-  };
-  git("init", "--quiet", "--initial-branch=main");
-  git("add", "--all");
-  git(
-    "-c",
-    "user.name=Foundation TEST",
-    "-c",
-    "user.email=test@agent-teams.invalid",
-    "commit",
-    "-qm",
-    "test: initialize",
-  );
-  const sourceSha = git("rev-parse", "HEAD");
-  const existing = join(root, ".worker-tmp/profiles/operator-profile");
-  await mkdir(existing, { recursive: true });
-  await writeFile(join(existing, "operator.marker"), "do not replace");
-  const environment = {
-    ...withoutGitRepositorySelectors(),
-    AGENT_TEAMS_FOUNDATION_PROFILE_ROOT: existing,
-    AGENT_TEAMS_FOUNDATION_SOURCE_ROOT: join(root, "foreign-source"),
-    AGENT_TEAMS_FOUNDATION_SOURCE_SHA: "0".repeat(40),
-    AGENT_TEAMS_FOUNDATION_RUNTIME_PROFILE: "bun",
-    AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE: process.execPath,
-    GIT_DIR: join(root, "foreign.git"),
-    GIT_WORK_TREE: join(root, "foreign-source"),
-    GIT_INDEX_FILE: join(root, "foreign-index"),
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: "core.worktree",
-    GIT_CONFIG_VALUE_0: join(root, "foreign-source"),
-    C1_TEST_PRESERVED: "keep",
-    NX_DAEMON: "true",
-  };
-  const entry = join(root, "tools/check-changed-repository.ts");
-  const observations = async (): Promise<ProfileObservation[]> =>
-    (await readFile(join(root, "observations.jsonl"), "utf8"))
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line) as ProfileObservation);
-  return { root, entry, sourceSha, existing, environment, observations };
-}
-
-function runChangedProfile(
-  fixture: Awaited<ReturnType<typeof changedProfileFixture>>,
-  overrides: NodeJS.ProcessEnv = {},
-): Promise<number | null> {
-  return new Promise((_resolve, reject) => {
-    const child = spawn(process.execPath, [fixture.entry], {
-      cwd: fixture.root,
-      env: { ...fixture.environment, ...overrides },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stderr = "";
-    child.stdout.resume();
-    child.stderr.setEncoding("utf8").on("data", (text: string) => {
-      stderr += text;
-    });
-    child.once("error", reject);
-    child.once("exit", (code, signal) => {
-      assert.equal(signal, null, stderr);
-      _resolve(code);
-    });
-  });
-}
 
 void test("changed repository composition owns concurrent profiles and overrides inherited source authority", async (t) => {
   const fixture = await changedProfileFixture(t);
@@ -255,7 +114,7 @@ void test("changed repository composition bounds retained diagnostics without ch
     name.endsWith(".log"),
   );
   assert.equal(logs.length, 1);
-  const path = join(fixture.root, ".worker-tmp", logs[0]!);
+  const path = join(fixture.root, ".worker-tmp", logs[0]);
   const handle = await open(path, "r");
   try {
     const metadata = await handle.stat();
@@ -281,7 +140,7 @@ void test("changed repository composition refuses unsafe cleanup and preserves o
       }),
       status || 1,
     );
-    const target = (await fixture.observations())[0]!.profileRoot;
+    const target = (await fixture.observations())[0].profileRoot;
     assert.ok((await lstat(target)).isSymbolicLink());
     assert.equal(
       await readFile(join(fixture.existing, "operator.marker"), "utf8"),
@@ -335,7 +194,7 @@ void test(
   },
 );
 
-test("Git snapshot preserves the explicit operator environment and owns only its forced overrides", async (t) => {
+void test("Git snapshot preserves the explicit operator environment and owns only its forced overrides", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "foundation-profile-git-environment-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const sourceIndex = join(root, "operator-index");
@@ -413,7 +272,7 @@ test("Git snapshot preserves the explicit operator environment and owns only its
   await assert.rejects(readFile(ownedIndex), { code: "ENOENT" });
 });
 
-test("workflow environment overrides use Windows name identity and preserve POSIX case sensitivity", async () => {
+void test("workflow environment overrides use Windows name identity and preserve POSIX case sensitivity", async () => {
   const environment = Object.freeze({
     Path: "/operator/bin",
     GIT_AUTHOR_NAME: "Operator",
@@ -447,7 +306,7 @@ test("workflow environment overrides use Windows name identity and preserve POSI
   }
 });
 
-test("Git snapshot forced variables override every Windows casing without duplicate names", async (t) => {
+void test("Git snapshot forced variables override every Windows casing without duplicate names", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "foundation-profile-git-windows-environment-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const sourceIndex = join(root, "source-index");
@@ -517,7 +376,7 @@ test("Git snapshot forced variables override every Windows casing without duplic
   await assert.rejects(readFile(ownedIndex), { code: "ENOENT" });
 });
 
-test("stat-only Git refresh preserves source index bytes and exact staged/unstaged groups", async (t) => {
+void test("stat-only Git refresh preserves source index bytes and exact staged/unstaged groups", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "foundation-profile-git-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git = (...args: string[]): void => {
@@ -546,7 +405,9 @@ test("stat-only Git refresh preserves source index bytes and exact staged/unstag
   await utimes(join(root, "src/stat-only.ts"), changedStat, changedStat);
   const indexPath = join(root, ".git/index");
   const before = await readFile(indexPath);
-  const report = await new GitRepositoryChangesReader(createWorkflowProcess()).collect({
+  const report = await new GitRepositoryChangesReader(
+    createProcessExecution(createManagedProcessExecutor(), process.env),
+  ).collect({
     consumerRoot: root,
     baseRef: "HEAD",
   });
@@ -561,13 +422,17 @@ test("stat-only Git refresh preserves source index bytes and exact staged/unstag
   const failure = new Error("stop after owning the index copy");
   let ownedIndex = "";
   await assert.rejects(
-    withGitIndexSnapshot(createWorkflowProcess(), root, async (read) => {
-      const result = await read("git", ["rev-parse", "--git-path", "index"], { cwd: root });
-      assert.equal(result.exitCode, 0);
-      ownedIndex = result.stdout.trim();
-      assert.notEqual(ownedIndex, indexPath);
-      throw failure;
-    }),
+    withGitIndexSnapshot(
+      createProcessExecution(createManagedProcessExecutor(), process.env),
+      root,
+      async (read) => {
+        const result = await read("git", ["rev-parse", "--git-path", "index"], { cwd: root });
+        assert.equal(result.exitCode, 0);
+        ownedIndex = result.stdout.trim();
+        assert.notEqual(ownedIndex, indexPath);
+        throw failure;
+      },
+    ),
     (error: unknown) => error === failure,
   );
   await assert.rejects(readFile(ownedIndex), { code: "ENOENT" });

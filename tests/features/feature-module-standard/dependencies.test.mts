@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  checkFeatureModule,
   findCycles,
   findOverlappingRoots,
   layerDirectionAllowed,
@@ -8,6 +9,7 @@ import {
 // The strongly connected components are internal to the kernel; the test reaches them in the built output.
 import { cyclicComponents } from "../../../packages/feature-module-standard/dist/features/feature-dependencies/application/feature-graphs.js";
 import type { LayerRole } from "../../../packages/feature-module-standard/dist/index.js";
+import { exampleModule } from "../../../packages/feature-module-standard/dist/fixtures.js";
 
 const allowed = (from: string, to: string, scope: "same-feature" | "other-feature"): boolean =>
   layerDirectionAllowed(from as LayerRole, to as LayerRole, scope);
@@ -63,4 +65,41 @@ void test("component search is iterative and survives a very long chain", () => 
 
 void test("overlapping ownership roots are reported in declaration order", () => {
   assert.deepEqual(findOverlappingRoots(["a/x", "a/y", "a/x/z", "a/xy"]), [["a/x", "a/x/z"]]);
+});
+
+void test("assembly validation reports each unwired nested surface owner once", () => {
+  const input = exampleModule();
+  assert.deepEqual(checkFeatureModule(input).diagnostics, []);
+  const pricing = "src/features/orders/features/pricing";
+  const coupons = "src/features/orders/features/discounts/features/coupons";
+  const additionalSurface = `${pricing}/composition/other.group.ts`;
+  const unownedSurface = "src/unowned-surface.ts";
+  const unwired = new Set([
+    `${pricing}/composition/feature.group.ts`,
+    `${coupons}/composition/feature.group.ts`,
+    "src/features/billing/composition/feature.group.ts",
+  ]);
+  const report = checkFeatureModule({
+    ...input,
+    files: [...input.files, additionalSurface, unownedSurface],
+    surfaces: {
+      ...input.surfaces,
+      compositionSurface: [
+        ...(input.surfaces?.compositionSurface ?? []),
+        additionalSurface,
+        additionalSurface,
+        unownedSurface,
+      ],
+    },
+    imports: input.imports.filter(({ to }) => !unwired.has(to)),
+  });
+  assert.equal(report.ok, false);
+  assert.deepEqual(
+    report.diagnostics.map(({ code, path }) => ({ code, path })),
+    [
+      { code: "assembly-missing", path: coupons },
+      { code: "assembly-missing", path: pricing },
+      { code: "surface-unowned", path: unownedSurface },
+    ],
+  );
 });

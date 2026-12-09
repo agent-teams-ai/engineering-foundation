@@ -1,5 +1,11 @@
 # @agent-teams/docs-protocol
 
+## 0.7.3
+
+### Patch Changes
+
+- [#532](https://github.com/agent-teams-ai/engineering-foundation/pull/532) [`4e3299c`](https://github.com/agent-teams-ai/engineering-foundation/commit/4e3299cd726fe772dce3b1600403127f3867c51c) Thanks [@777genius](https://github.com/777genius)! - Release the updated consumer-defined document taxonomy guidance in the published README under a new immutable package version. The existing 0.7.2 archive retains its original identity; no runtime API or behavior changes.
+
 ## 0.7.2
 
 ### Patch Changes

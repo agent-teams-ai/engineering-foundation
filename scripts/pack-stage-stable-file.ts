@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { constants as fsConstants, type Stats } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 import { reserveStageBytes, type StageByteState } from "./pack-stage-io.mts";
@@ -74,6 +75,87 @@ export async function readStableRegularFile(
     }
     reservation.commit();
     return { bytes, mode: opened.mode & 0o777 };
+  } finally {
+    reservation?.release();
+    await handle.close();
+  }
+}
+
+export async function hashStableRegularFile(
+  path: string,
+  state: StageByteState,
+  label: string,
+  expected?: { physical: string; pathname: Stats; metadata: Stats },
+  maximumBytes = MAX_MEMBER_BYTES,
+) {
+  const physical = await realpath(path);
+  const handle = await open(
+    physical,
+    fsConstants.O_RDONLY |
+      optionalOpenFlag(fsConstants.O_NOFOLLOW) |
+      optionalOpenFlag(fsConstants.O_NONBLOCK),
+  );
+  let reservation;
+  try {
+    if (expected !== undefined && expected.physical !== physical) {
+      throw new Error(`${label} changed before its proved identity was read: ${path}.`);
+    }
+    const [pathnameBefore, physicalBefore, handleState] = await Promise.all([
+      lstat(path),
+      lstat(physical),
+      handle.stat(),
+    ]);
+    const opened = handleState;
+    if (
+      expected !== undefined &&
+      (!sameFileState(expected.pathname, pathnameBefore) ||
+        !sameFileState(expected.metadata, opened))
+    ) {
+      throw new Error(`${label} changed before its proved identity was read: ${path}.`);
+    }
+    if (!sameFileState(physicalBefore, opened)) {
+      throw new Error(`${label} changed before staging: ${path}.`);
+    }
+    if (!opened.isFile() || opened.size > maximumBytes) {
+      throw new Error(`${label} contains a non-regular or oversized file: ${path}.`);
+    }
+    reservation = reserveStageBytes(state, opened.size, label);
+    const hash = createHash("sha256");
+    const chunk = Buffer.allocUnsafe(64 * 1024);
+    let offset = 0;
+    while (offset < opened.size) {
+      const { bytesRead } = await handle.read(
+        chunk,
+        0,
+        Math.min(chunk.length, opened.size - offset),
+        offset,
+      );
+      if (bytesRead === 0) {
+        break;
+      }
+      hash.update(chunk.subarray(0, bytesRead));
+      offset += bytesRead;
+    }
+    const overflow = Buffer.alloc(1);
+    const { bytesRead: overflowBytes } = await handle.read(overflow, 0, 1, opened.size);
+    const [after, pathnameAfter, physicalAfter, resolvedAfter] = await Promise.all([
+      handle.stat(),
+      lstat(path),
+      lstat(physical),
+      realpath(path),
+    ]);
+    if (
+      offset !== opened.size ||
+      overflowBytes !== 0 ||
+      !sameFileState(opened, after) ||
+      !sameFileState(pathnameBefore, pathnameAfter) ||
+      !sameFileState(opened, physicalAfter) ||
+      resolvedAfter !== physical
+    ) {
+      throw new Error(`${label} changed during staging: ${path}.`);
+    }
+    reservation.commit();
+    return { size: opened.size, mode: opened.mode & 0o777, sha256: hash.digest("hex") };
   } finally {
     reservation?.release();
     await handle.close();

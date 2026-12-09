@@ -1,0 +1,10 @@
+schemaVersion: 2
+project:
+  id: effect-browser-consumer
+capabilities:
+  architecture.source-dependencies:
+    configPath: architecture/source.yaml
+  quality.source-coverage:
+    configPath: architecture/quality.yaml
+  quality.gate-runner:
+    configPath: architecture/gates.yaml

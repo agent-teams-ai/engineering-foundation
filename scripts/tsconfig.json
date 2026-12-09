@@ -78,6 +78,8 @@
     "packed-local-mode-command.ts",
     "packed-local-mode-custody.ts",
     "effect-fixture-dependencies.ts",
+    "effect-fixture-payload.ts",
+    "effect-browser-consumer-qualification.ts",
     "packed-consumer-installation.ts",
     "packed-effect-diagnostics-qualification.ts",
     "packed-effect-diagnostics-fixtures.ts",

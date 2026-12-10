@@ -4,8 +4,11 @@ import filesystem, { readFile, rm, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
+import { ProcessRuntimeError } from "node-or-bun";
 import { SUPPORTED_NODE_VERSIONS } from "../packages/engineering-foundation/dist/process-execution/node-runtime-verifier.js";
 import { executeManagedProcess } from "../packages/engineering-foundation/dist/process-execution/node-process-runner.js";
+import { copyProcessLaunchFailureFacts } from "../packages/engineering-foundation/dist/process-execution/application/process-failure-policy.js";
+import { describeManagedProcessLaunchFailure } from "../packages/engineering-foundation/dist/process-execution/windows-command-launch.js";
 import {
   ProcessCancellationError,
   ProcessTimeoutError,
@@ -22,6 +25,12 @@ function assertLaunchStatus(error: unknown, status: string, message: RegExp): bo
     { ...readProcessFailureFacts(error) },
     { reason: "launch", launchStatus: status },
   );
+  const initiating = new ProcessRuntimeError("launch", "Windows command launch failed.", {
+    cause: error,
+  });
+  copyProcessLaunchFailureFacts(initiating, error);
+  assert.equal(initiating.cause, error);
+  assert.deepEqual(describeManagedProcessLaunchFailure(initiating, []), { launchStatus: status });
   assert.equal(
     processFailureMessage(error),
     `The process could not be started. [windows-launch=unknown;wrapper-phase=unreported;launch-status=${status}]`,

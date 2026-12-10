@@ -20,6 +20,8 @@ import {
 
 import {
   processFailure,
+  observeProcessLaunchFailure,
+  copyProcessLaunchFailureFacts,
   processExitResult,
   processExitFailure,
   processCancelled,
@@ -49,11 +51,6 @@ import type {
   ProcessResult,
   ProcessRunner,
 } from "./api.js";
-import {
-  associateProcessFailureFacts,
-  readProcessFailureFacts,
-} from "../features/validation-reporting/process-failure-facts.js";
-
 const TERMINATION_GRACE_MS = 1_000;
 
 export interface NodeManagedProcessRequest extends ProcessRequest {
@@ -359,10 +356,7 @@ function createManagedNodeAdapter(
           isProcessRuntimeError(error) &&
           error.code === "launch"
         ) {
-          associateProcessFailureFacts(error, {
-            reason: "launch",
-            launchStatus: "native-acquisition-failed",
-          });
+          observeProcessLaunchFailure(error, "native-acquisition-failed");
         }
         throw error;
       }
@@ -395,7 +389,7 @@ function createManagedNodeAdapter(
               facts: { initiatingCause: "launch" },
             },
           );
-          associateProcessFailureFacts(initiatingError, readProcessFailureFacts(cause));
+          copyProcessLaunchFailureFacts(initiatingError, cause);
           if (failures.length > 0) {
             throw new ProcessRuntimeError("cleanup", "Windows command launch rollback failed.", {
               cause: new AggregateError(failures, "Windows launch rollback did not complete."),

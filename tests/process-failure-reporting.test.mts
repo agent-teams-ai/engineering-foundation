@@ -165,6 +165,15 @@ void test("facts require identity and bounded own data properties", () => {
     { reason: "launch", exitCode: 23 },
     { reason: "launch", launchCode: "C:\\private\\path" },
     { reason: "launch", launchPhase: "arbitrary-provider-stage" },
+    { reason: "launch", launchStatus: secret },
+    { reason: "exit", launchStatus: "command-rejected" },
+    {
+      reason: "launch",
+      get launchStatus() {
+        getters++;
+        throw new Error(secret);
+      },
+    },
     { reason: "timeout", timeoutMs: 0 },
     { reason: "timeout", timeoutMs: 2_147_483_648 },
     { reason: "timeout", timeoutMs: 1.5 },
@@ -251,6 +260,25 @@ void test("facts require identity and bounded own data properties", () => {
     report(windowsLaunch).capability.problem?.message,
     "The process could not be started. [windows-launch=ENOENT;wrapper-phase=managed-command]",
   );
+  for (const launchStatus of [
+    "invalid-input",
+    "native-acquisition-failed",
+    "command-rejected",
+    "marker-invalid",
+    "marker-read-failed",
+    "wrapper-exited-unconfirmed",
+    "confirmation-timed-out",
+  ] as const) {
+    const boundary = new FoundationError("PROCESS_FAILED", secret);
+    associateProcessFailureFacts(boundary, { reason: "launch", launchStatus });
+    const { capability, aggregate } = report(boundary);
+    assert.equal(
+      capability.problem?.message,
+      `The process could not be started. [windows-launch=unknown;wrapper-phase=unreported;launch-status=${launchStatus}]`,
+    );
+    assert.equal(capability.problem.code, "UNEXPECTED_PROCESS_FAILURE");
+    assert.equal(aggregate.outcome, "failed");
+  }
   const hostile = new Proxy(
     {},
     {
@@ -375,7 +403,7 @@ void test(
         } catch (error) {
           const capability = capabilityFailureReport({ capabilityId: "fixture.process", capabilityConfigSchemaVersion: 1, error, phase: "execution" });
           const aggregate = foundationReport({ foundationVersion: "fixture", coverage: "full", capabilities: [capability] });
-          process.stdout.write(JSON.stringify({ capability, aggregate, reason: readProcessFailureFacts(error)?.reason }));
+          process.stdout.write(JSON.stringify({ capability, aggregate, reason: readProcessFailureFacts(error)?.reason, launchStatus: readProcessFailureFacts(error)?.launchStatus }));
         }
       `,
           ],
@@ -395,10 +423,14 @@ void test(
         assert.equal(child.status, 0, transport);
         assert.equal(child.signal, null, transport);
         assert.equal(child.stderr, "", transport);
-        const result = JSON.parse(child.stdout) as ReturnType<typeof report> & { reason?: unknown };
+        const result = JSON.parse(child.stdout) as ReturnType<typeof report> & { reason?: unknown; launchStatus?: unknown };
         assert.equal(result.reason, "launch");
+        assert.equal(result.launchStatus, "native-acquisition-failed");
         assertSafeReport(result);
-        assert.equal(result.capability.problem?.message, "The process could not be started.");
+        assert.equal(
+          result.capability.problem?.message,
+          "The process could not be started. [windows-launch=unknown;wrapper-phase=unreported;launch-status=native-acquisition-failed]",
+        );
         assert.equal(result.aggregate.outcome, "failed");
         assert.equal(result.capability.problem.code, "UNEXPECTED_PROCESS_FAILURE");
         return;

@@ -612,6 +612,12 @@ through 4,294,967,295, timeouts from 1 through 2,147,483,647 milliseconds, and a
 owned finite signal vocabulary. A signal exit's synthetic runner exit code is
 not reported as an observed child exit code. Unknown or invalid facts retain the
 fixed generic message. Reporting never parses process messages, output or causes.
+Windows launch observations also distinguish invalid input, native acquisition,
+command rejection, invalid or unreadable launch markers, an unconfirmed wrapper
+exit, and an expired confirmation deadline. The existing launch owner records
+each finite status at its failing branch; marker read failures retain their
+original error identity. These observations do not change launch deadlines,
+interruption precedence, cleanup, or the requirement for semantic completion.
 The facts remain internal to Foundation; consumers own fixture orchestration and
 artifact retention. The existing v1 problem shape, codes, outcomes and diagnostic
 counts stay unchanged. Human message wording is not a parseable API contract.

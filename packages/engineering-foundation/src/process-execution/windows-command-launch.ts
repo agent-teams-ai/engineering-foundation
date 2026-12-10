@@ -2,11 +2,25 @@ import type { ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { win32 } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  associateProcessFailureFacts,
+  type ProcessFailureFacts,
+} from "../features/validation-reporting/process-failure-facts.js";
 
 const COMMAND_LAUNCH_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_MARKER_GRACE_MS = 1_000;
 const LAUNCH_POLL_INTERVAL_MS = 10;
 const MAX_WINDOWS_COMMAND_LINE_CHARACTERS = 32_766;
+
+function observedLaunchFailure<T>(
+  error: T,
+  launchStatus: NonNullable<ProcessFailureFacts["launchStatus"]>,
+): T {
+  if (typeof error === "object" && error !== null) {
+    associateProcessFailureFacts(error, { reason: "launch", launchStatus });
+  }
+  return error;
+}
 
 export function resolveWindowsPowerShellPath(
   environment: Readonly<NodeJS.ProcessEnv> | undefined,
@@ -84,27 +98,39 @@ export async function waitForWindowsCommandLaunch(
       marker = await readFile(launchPath, "utf8");
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
-        throw error;
+        throw observedLaunchFailure(error, "marker-read-failed");
       }
     }
     if (marker === "STARTED") {
       return;
     }
     if (marker === "FAILED") {
-      throw new Error("The contained Windows command could not be started.");
+      throw observedLaunchFailure(
+        new Error("The contained Windows command could not be started."),
+        "command-rejected",
+      );
     }
     if (marker !== undefined && marker !== "") {
-      throw new Error("The contained Windows command sent an invalid launch confirmation.");
+      throw observedLaunchFailure(
+        new Error("The contained Windows command sent an invalid launch confirmation."),
+        "marker-invalid",
+      );
     }
     const now = performance.now();
     if (child.exitCode !== null || child.signalCode !== null) {
       exitObservedAt ??= now;
       if (now - exitObservedAt >= WRAPPER_EXIT_MARKER_GRACE_MS) {
-        throw new Error("The Windows wrapper exited without a command launch confirmation.");
+        throw observedLaunchFailure(
+          new Error("The Windows wrapper exited without a command launch confirmation."),
+          "wrapper-exited-unconfirmed",
+        );
       }
     }
     if (now >= deadline) {
-      throw new Error("The Windows command launch confirmation timed out.");
+      throw observedLaunchFailure(
+        new Error("The Windows command launch confirmation timed out."),
+        "confirmation-timed-out",
+      );
     }
     await delay(Math.min(LAUNCH_POLL_INTERVAL_MS, deadline - now));
   }

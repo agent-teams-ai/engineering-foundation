@@ -49,6 +49,10 @@ import type {
   ProcessResult,
   ProcessRunner,
 } from "./api.js";
+import {
+  associateProcessFailureFacts,
+  readProcessFailureFacts,
+} from "../features/validation-reporting/process-failure-facts.js";
 
 const TERMINATION_GRACE_MS = 1_000;
 
@@ -368,6 +372,16 @@ function createManagedNodeAdapter(
         running = await nativeAdapter.launch(request);
       } catch (error) {
         launchAbort.fail();
+        if (
+          process.platform === "win32" &&
+          isProcessRuntimeError(error) &&
+          error.code === "launch"
+        ) {
+          associateProcessFailureFacts(error, {
+            reason: "launch",
+            launchStatus: "native-acquisition-failed",
+          });
+        }
         throw error;
       }
       // Native custody is settled; the generic executor must observe aborts
@@ -399,6 +413,7 @@ function createManagedNodeAdapter(
               facts: { initiatingCause: "launch" },
             },
           );
+          associateProcessFailureFacts(initiatingError, readProcessFailureFacts(cause));
           if (failures.length > 0) {
             throw new ProcessRuntimeError("cleanup", "Windows command launch rollback failed.", {
               cause: new AggregateError(failures, "Windows launch rollback did not complete."),
@@ -433,13 +448,21 @@ function settleProcessRuntimeError(
 ): ManagedProcessResult {
   switch (error.code) {
     case "invalid-input":
-    case "launch":
+    case "launch": {
+      const launchStatus =
+        error.code === "invalid-input"
+          ? "invalid-input"
+          : readProcessFailureFacts(error)?.launchStatus;
       throw processFailure(request, "could not be started.", error, {
         reason: "launch",
         ...(process.platform === "win32"
-          ? describeManagedProcessLaunchFailure(diagnostics.chunks)
+          ? {
+              ...describeManagedProcessLaunchFailure(diagnostics.chunks),
+              ...(launchStatus === undefined ? {} : { launchStatus }),
+            }
           : {}),
       });
+    }
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {
         reason: "output-limit",

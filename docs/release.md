@@ -646,6 +646,36 @@ complete resulting graph. Neither recovery intent nor a merged version PR proves
 publication: both new artifacts still require normal OIDC publication,
 source-bound SLSA, final tags and consumer qualification.
 
+### Foundation 4.3.0 forward recovery
+
+Release run [`48479323666`, attempt 1](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48479323666)
+published Foundation `4.3.0` from protected commit
+`f8ad507ab96e580c441dac9821374864431bc3f4`. Its public archive matched the
+qualified candidate, but the unchanged signature gate refused the incomplete
+attestation witness before FMS `0.4.13` publication or GitHub reconciliation.
+
+The [original npm diagnostic](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48483386804)
+used the same Node `26.12.1` and npm `11.19.0`. The audit returned exit zero,
+empty `invalid` and `missing` arrays, and one exact Foundation entry containing
+one verified SLSA bundle and no npm publish bundle. A
+[separate raw endpoint observation](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48485570611)
+received identical SLSA-only bodies from the literal advertised and encoded
+publisher URLs. This observation did not perform new cryptographic verification.
+The [retained refusal evidence](research/evidence/ef-4.3.0-publication-refusal-2026-12-10.json)
+preserves the immutable artifact identity, exact verified target bundle,
+original audit hash and both diagnostic artifact identities. Missing proof
+establishes neither a confirmed transient registry incident nor artifact tampering.
+
+The normal recovery Changeset requests a new Foundation patch and an explicit
+FMS patch with the same public APIs and runtime behavior. FMS needs its own
+version because its exact packed Foundation development dependency changes;
+the existing compatible optional peer range remains unchanged. The official
+installed Changesets planner determines the actual new versions and must prove
+that unrelated packages are unchanged. This recovery does not overwrite,
+unpublish or deprecate Foundation `4.3.0`, or change any release guard.
+The new Foundation artifact must pass the complete ordinary proof before FMS
+publication; final tags and external consumer qualification are still required.
+
 Every pull request that changes a published package must include a normal
 Changeset. CI enforces this with the official `changeset status` command against
 the pull request's exact base commit. Repository-only tests, CI configuration,

@@ -17,7 +17,7 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: 777genius/review-router/.github/workflows/reviewrouter-runtime.yml@47a732c78efc7948c0ea7a667ab7aca2f4b8c3af
+    uses: 777genius/review-router/.github/workflows/reviewrouter-runtime.yml@a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
     with:
       review_request_id: ${{ inputs.review_request_id }}
       pr_number: ${{ inputs.pr_number }}

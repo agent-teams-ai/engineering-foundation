@@ -22,7 +22,7 @@ allowedUses:
     transitiveUses: []
   - uses: 777genius/review-router@75cbecab131d74021677fcd1fb21962994d306b8
     transitiveUses: []
-  - uses: 777genius/review-router/.github/workflows/reviewrouter-runtime.yml@47a732c78efc7948c0ea7a667ab7aca2f4b8c3af
+  - uses: 777genius/review-router/.github/workflows/reviewrouter-runtime.yml@a24b2a25d36334a66e6d0a3db6e8cb5a4ff2eef3
     transitiveUses: []
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
     transitiveUses: []

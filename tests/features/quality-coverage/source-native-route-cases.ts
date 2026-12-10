@@ -23,6 +23,8 @@ export async function qualifyNativeRoutes({
   scripts: Readonly<Record<string, string>>;
 }) {
   const nativePath = `${sourceRoot}/native/helper.c`;
+  const rustPath = `${sourceRoot}/native/helper.rs`;
+  const nativePaths = [nativePath, rustPath];
   const nativeScript = "scripts/architecture/native-quality.mjs";
   const nativeProfile = {
     ...profile,
@@ -48,6 +50,11 @@ export async function qualifyNativeRoutes({
     JSON.stringify({ name: "fixture-root", private: true, scripts: nativeScripts }),
   );
   assert.equal((await invoke(["check", "quality.source-coverage"])).code, 0);
+  await rm(join(root, nativePath));
+  await put(rustPath, "pub fn helper() -> u8 { 0 }\n");
+  const rustOnly = await invoke(["check", "quality.source-coverage"]);
+  assert.equal(rustOnly.code, 0, rustOnly.stdout || rustOnly.stderr);
+  await put(nativePath, "int helper(void) { return 0; }\n");
   const dispatcher = ".tools/native-dispatch.ts";
   await put(
     dispatcher,
@@ -78,12 +85,15 @@ export async function qualifyNativeRoutes({
     );
     const rejected = await invoke(["check", "quality.source-coverage"]);
     assert.equal(rejected.code, 1, rejected.stdout || rejected.stderr);
-    assert.ok(
-      qualityReport(rejected.stdout).capabilities[0].diagnostics.some(
-        ({ ruleId, location }) =>
-          ruleId === "quality.source-coverage.native-route" && location.path === nativePath,
-      ),
-    );
+    for (const path of nativePaths) {
+      assert.ok(
+        qualityReport(rejected.stdout).capabilities[0].diagnostics.some(
+          ({ ruleId, location }) =>
+            ruleId === "quality.source-coverage.native-route" && location.path === path,
+        ),
+        path,
+      );
+    }
   }
   await put(
     "package.json",
@@ -91,12 +101,15 @@ export async function qualifyNativeRoutes({
   );
   const unreachableNative = await invoke(["check", "quality.source-coverage"]);
   assert.equal(unreachableNative.code, 1, unreachableNative.stdout || unreachableNative.stderr);
-  assert.ok(
-    qualityReport(unreachableNative.stdout).capabilities[0].diagnostics.some(
-      ({ ruleId, location }) =>
-        ruleId === "quality.source-coverage.native-route" && location.path === nativePath,
-    ),
-  );
+  for (const path of nativePaths) {
+    assert.ok(
+      qualityReport(unreachableNative.stdout).capabilities[0].diagnostics.some(
+        ({ ruleId, location }) =>
+          ruleId === "quality.source-coverage.native-route" && location.path === path,
+      ),
+      path,
+    );
+  }
   await put("package.json", JSON.stringify({ scripts: nativeScripts }));
   await rm(join(root, nativeScript));
   assert.equal((await invoke(["check", "quality.source-coverage"])).code, 2);
@@ -108,12 +121,15 @@ export async function qualifyNativeRoutes({
     await put("quality.yaml", JSON.stringify({ ...profile, nativeChecks }));
     const rejected = await invoke(["check", "quality.source-coverage"]);
     assert.equal(rejected.code, 1, rejected.stdout || rejected.stderr);
-    assert.ok(
-      qualityReport(rejected.stdout).capabilities[0].diagnostics.some(
-        ({ ruleId, location }) =>
-          ruleId === "quality.source-coverage.native-route" && location.path === nativePath,
-      ),
-    );
+    for (const path of nativePaths) {
+      assert.ok(
+        qualityReport(rejected.stdout).capabilities[0].diagnostics.some(
+          ({ ruleId, location }) =>
+            ruleId === "quality.source-coverage.native-route" && location.path === path,
+        ),
+        path,
+      );
+    }
   }
   await put(
     "quality.yaml",
@@ -124,7 +140,7 @@ export async function qualifyNativeRoutes({
   );
   assert.equal((await invoke(["check", "quality.source-coverage"])).code, 2);
   await put("quality.yaml", JSON.stringify(nativeProfile));
-  await rm(join(root, nativePath));
+  await Promise.all(nativePaths.map((path) => rm(join(root, path))));
   const staleNative = await invoke(["check", "quality.source-coverage"]);
   assert.equal(staleNative.code, 2, staleNative.stdout || staleNative.stderr);
   assert.match(
@@ -134,5 +150,5 @@ export async function qualifyNativeRoutes({
   await put("quality.yaml", JSON.stringify(profile));
   await put("package.json", JSON.stringify({ name: "fixture-root", private: true, scripts }));
   await rm(join(root, nativeScript));
-  return { nativePath, nativeProfile, nativeScript, nativeScripts };
+  return { nativePath, rustPath, nativeProfile, nativeScript, nativeScripts };
 }

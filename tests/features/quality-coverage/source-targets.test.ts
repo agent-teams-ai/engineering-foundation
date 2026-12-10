@@ -35,6 +35,7 @@ void test("quality source targets reject non-source files and paths outside prod
         "packages/core/test/fixture.ts",
         "packages/core/src/types.d.ts",
         "packages/core/src/native.c",
+        "packages/core/src/native.rs",
         "apps/web/config.ts",
         "scripts/build.mjs",
         "packages/core/src/note.md",

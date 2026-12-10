@@ -317,6 +317,17 @@ boundary is consumer-owned tooling or test/specification source. Omitted or
 runtime-import an allowlisted package declared in the importing workspace
 package's `devDependencies`; undeclared and non-allowlisted packages remain
 violations, while allowlisted production dependencies remain valid.
+In v2/v3, one direct manifest `devDependencies` declaration may identify an
+external package with a literal `file:fixtures/tool.tgz` or
+`file:./fixtures/tool.tgz`. Its raw and effective specifiers must agree and the
+portable path must remain lexically inside the declaring package: parent
+segments, absolute paths, encoded characters, query strings and fragments are
+not admitted. The suffix is exactly lowercase `.tgz`. Catalog indirection,
+aliases, mixed dependency sections, local directories, links and workspace
+targets retain their existing rejection. This classifies a declared development
+edge only; Foundation does not read, unpack or execute the archive, or prove its
+existence, integrity, installed contents or release admission. Frozen installation
+and the artifact's owning qualification retain those responsibilities.
 Runtime boundaries may never import a development boundary, even through an
 otherwise allowed edge. This prevents a runtime boundary from reaching
 development dependencies through a wrapper or a longer boundary chain.

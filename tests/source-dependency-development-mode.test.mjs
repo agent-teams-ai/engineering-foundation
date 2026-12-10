@@ -20,6 +20,13 @@ import {
   sourceConfigPath,
   withCopiedFixture,
 } from "./helpers/source-dependency-v2-fixture.mjs";
+import {
+  assertV3Rule,
+  checkV3,
+  saveV3Policy,
+  withV3Fixture,
+  writeV3File,
+} from "./helpers/source-dependency-v3-fixture.mjs";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const foundationPackageRoot = join(repositoryRoot, "packages", "engineering-foundation");
@@ -684,5 +691,139 @@ test("resolver recognizes prefix-only node builtins without hiding ordinary pack
     kind: "external-package",
     packageName: "ordinary-tool",
     declaration: "runtime",
+  });
+});
+
+async function developmentArchiveFixture(root, policy, packageRoot, specifier) {
+  const manifestPath = packageRoot === "" ? "package.json" : `${packageRoot}/package.json`;
+  const sourceRoot = packageRoot === "" ? "tooling/task/src" : `${packageRoot}/src`;
+  const sourcePath = `${sourceRoot}/index.ts`;
+  const manifest = JSON.parse(await readFile(join(root, manifestPath), "utf8"));
+  manifest.devDependencies = { "@vendor/tool": specifier };
+  const selectedBoundary = policy.boundaries.find((candidate) =>
+    candidate.roots.includes(sourceRoot),
+  );
+  assert.ok(selectedBoundary);
+  selectedBoundary.dependencyMode = "development";
+  selectedBoundary.allow.packages = ["@vendor/tool"];
+  await writeV3File(root, manifestPath, manifest);
+  await writeV3File(root, sourcePath, 'import "@vendor/tool";\n');
+  await saveV3Policy(root, policy);
+  return { manifestPath, manifest, boundary: selectedBoundary, sourcePath };
+}
+
+for (const [version, packageRoot] of [
+  [2, "packages/domain"],
+  [3, "packages/contexts/supply"],
+  [3, ""],
+]) {
+  for (const specifier of ["file:fixtures/tool.tgz", "file:./fixtures/tool.tgz"]) {
+    test(`v${version} direct development archive declaration at ${packageRoot || "root"}: ${specifier}`, async () => {
+      await withV3Fixture(async (root, policy) => {
+        if (version === 2) {
+          policy.schemaVersion = 2;
+          delete policy.rootPackage;
+          policy.packageRoots = ["packages/domain", "packages/contexts/supply"];
+          policy.governedRoots = policy.governedRoots.filter((path) => path !== "tooling/task/src");
+          policy.boundaries = policy.boundaries.filter(
+            (candidate) => !candidate.roots.includes("tooling/task/src"),
+          );
+        }
+        await developmentArchiveFixture(root, policy, packageRoot, specifier);
+        // No archive is materialized: this capability classifies declarations,
+        // while installation and artifact qualification retain byte authority.
+        checkV3(root, "passed", version);
+      });
+    });
+  }
+}
+
+for (const specifier of [
+  "file:fixtures/tool",
+  "file:fixtures/tool.tar.gz",
+  "file:fixtures/tool.TGZ",
+  "file:../tool.tgz",
+  "file:fixtures/../tool.tgz",
+  "file:fixtures//tool.tgz",
+  "file:/tmp/tool.tgz",
+  "file://server/tool.tgz",
+  "file:C:/tool.tgz",
+  "file:fixtures\\tool.tgz",
+  "file:fixtures/%2e%2e/tool.tgz",
+  "file:fixtures/tool?query.tgz",
+  "file:fixtures/tool#fragment.tgz",
+  "file:fixtures/*.tgz",
+  "file:fixtures/NUL.tgz",
+  "file:fixtures/line\nbreak.tgz",
+  "file:fixtures/cafe\u0301.tgz",
+  "file: fixtures/tool.tgz",
+  "file:././fixtures/tool.tgz",
+  "link:fixtures/tool.tgz",
+  "workspace:fixtures/tool.tgz",
+  "npm:@vendor/other@file:fixtures/tool.tgz",
+]) {
+  test(`v3 development archive declaration refuses ${JSON.stringify(specifier)}`, async () => {
+    await withV3Fixture(async (root, policy) => {
+      const fixture = await developmentArchiveFixture(root, policy, "", specifier);
+      assertV3Rule(root, "undeclared-external-dependency", fixture.sourcePath);
+    });
+  });
+}
+
+test("v3 development archive preserves runtime, allowlist and declaration guards", async () => {
+  await withV3Fixture(async (root, policy) => {
+    const fixture = await developmentArchiveFixture(root, policy, "", "file:fixtures/tool.tgz");
+    checkV3(root);
+    fixture.boundary.dependencyMode = "runtime";
+    await saveV3Policy(root, policy);
+    assertV3Rule(root, "runtime-import-from-development-dependency", fixture.sourcePath);
+    fixture.boundary.dependencyMode = "development";
+    fixture.boundary.allow.packages = [];
+    await saveV3Policy(root, policy);
+    assertV3Rule(root, "forbidden-package-dependency", fixture.sourcePath);
+    fixture.boundary.allow.packages = ["@vendor/tool"];
+    await saveV3Policy(root, policy);
+    fixture.manifest.devDependencies = {};
+    await writeV3File(root, fixture.manifestPath, fixture.manifest);
+    assertV3Rule(root, "undeclared-external-dependency", fixture.sourcePath);
+  });
+});
+
+for (const section of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+  test(`v3 development archive cannot mix with ${section} or become a runtime declaration`, async () => {
+    await withV3Fixture(async (root, policy) => {
+      const fixture = await developmentArchiveFixture(root, policy, "", "file:fixtures/tool.tgz");
+      fixture.manifest[section] = { "@vendor/tool": "1.0.0" };
+      await writeV3File(root, fixture.manifestPath, fixture.manifest);
+      assertV3Rule(root, "undeclared-external-dependency", fixture.sourcePath);
+      delete fixture.manifest.devDependencies;
+      fixture.manifest[section] = { "@vendor/tool": "file:fixtures/tool.tgz" };
+      await writeV3File(root, fixture.manifestPath, fixture.manifest);
+      assertV3Rule(root, "undeclared-external-dependency", fixture.sourcePath);
+    });
+  });
+}
+
+test("v3 development archive requires direct manifest provenance", async () => {
+  await withV3Fixture(async (root, policy) => {
+    const fixture = await developmentArchiveFixture(root, policy, "", "catalog:fixtures");
+    await writeV3File(root, "pnpm-workspace.yaml", {
+      packages: ["packages/*", "packages/contexts/*"],
+      catalogs: { fixtures: { "@vendor/tool": "file:fixtures/tool.tgz" } },
+    });
+    assertV3Rule(root, "undeclared-external-dependency", fixture.sourcePath);
+  });
+});
+
+test("v3 development archive cannot replace a known workspace binding", async () => {
+  await withV3Fixture(async (root, policy) => {
+    const fixture = await developmentArchiveFixture(root, policy, "", "file:fixtures/tool.tgz");
+    delete fixture.manifest.dependencies;
+    fixture.manifest.devDependencies = { "@fixture/domain": "file:fixtures/tool.tgz" };
+    fixture.boundary.allow.packages = ["@fixture/domain"];
+    await writeV3File(root, fixture.manifestPath, fixture.manifest);
+    await writeV3File(root, fixture.sourcePath, 'import "@fixture/domain";\n');
+    await saveV3Policy(root, policy);
+    assertV3Rule(root, "undeclared-workspace-dependency", fixture.sourcePath);
   });
 });

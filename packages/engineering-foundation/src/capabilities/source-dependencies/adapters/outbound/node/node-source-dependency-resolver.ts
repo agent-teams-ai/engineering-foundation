@@ -115,14 +115,46 @@ function isLocalIdentitySpecifier(declaration: DependencyDeclaration): boolean {
   return /^(?:workspace|link|file):/u.test(declaration.effectiveSpecifier);
 }
 
+function isDevelopmentArchiveDeclaration(
+  declaration: DependencyDeclaration,
+  packageName: string,
+): boolean {
+  if (
+    declaration.section !== "devDependencies" ||
+    declaration.provenance.kind !== "manifest" ||
+    declaration.normalizationProblem !== undefined ||
+    declaration.targetPackageName !== packageName ||
+    declaration.specifier !== declaration.effectiveSpecifier ||
+    !declaration.specifier.startsWith("file:")
+  ) {
+    return false;
+  }
+  const raw = declaration.specifier.slice("file:".length);
+  const path = raw.startsWith("./") ? raw.slice(2) : raw;
+  return (
+    raw === raw.trim() &&
+    path.endsWith(".tgz") &&
+    !/[#%]/u.test(path) &&
+    portableRepositoryPathProblem(path) === undefined &&
+    portableRepositoryPathIdentity(path) === path.toLocaleLowerCase("en-US")
+  );
+}
+
 function externalDeclarationKind(
   declarations: readonly DependencyDeclaration[],
   packageName: string,
 ): "development" | "runtime" | "undeclared" {
   const matching = declarations.filter((declaration) => declaration.dependencyName === packageName);
+  if (matching.some(isLocalIdentitySpecifier)) {
+    const [only] = matching;
+    return matching.length === 1 &&
+      only !== undefined &&
+      isDevelopmentArchiveDeclaration(only, packageName)
+      ? "development"
+      : "undeclared";
+  }
   return matching.some(
     (declaration) =>
-      isLocalIdentitySpecifier(declaration) ||
       declaration.normalizationProblem !== undefined ||
       declaration.targetPackageName !== matching[0]?.targetPackageName,
   )

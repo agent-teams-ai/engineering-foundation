@@ -104,7 +104,7 @@ export function registerWindowsLaunchReportingCase(
         [1, "marker-read", "marker-read-failed"],
         [2, "invalid-input", "invalid-input"],
       ] as const) {
-        const result = results[index];
+        const result = results.at(index);
         assert.ok(result !== undefined);
         assert.equal(result.scenario, scenario);
         assert.equal(validate(result.aggregate), true, JSON.stringify(validate.errors));

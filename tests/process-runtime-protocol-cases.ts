@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
-import filesystem from "node:fs/promises";
+import filesystem, { readFile, rm, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
@@ -19,7 +18,10 @@ import {
 function assertLaunchStatus(error: unknown, status: string, message: RegExp): boolean {
   assert.ok(error instanceof Error);
   assert.match(error.message, message);
-  assert.deepEqual({ ...readProcessFailureFacts(error) }, { reason: "launch", launchStatus: status });
+  assert.deepEqual(
+    { ...readProcessFailureFacts(error) },
+    { reason: "launch", launchStatus: status },
+  );
   assert.equal(
     processFailureMessage(error),
     `The process could not be started. [windows-launch=unknown;wrapper-phase=unreported;launch-status=${status}]`,
@@ -73,10 +75,9 @@ export function registerProcessRuntimeProtocolCases(
         ProcessTimeoutError,
       );
       const cancellation = new AbortController();
-      const cancelTimer = setTimeout(
-        () => cancellation.abort(new Error("earlier Windows cancellation")),
-        1,
-      );
+      const cancelTimer = setTimeout(() => {
+        cancellation.abort(new Error("earlier Windows cancellation"));
+      }, 1);
       try {
         await assert.rejects(
           executeManagedProcess({
@@ -110,7 +111,8 @@ export function registerProcessRuntimeProtocolCases(
     await writeFile(marker, "unrecognized");
     await assert.rejects(
       waitForWindowsCommandLaunch(child, marker, () => false),
-      (error: unknown) => assertLaunchStatus(error, "marker-invalid", /invalid launch confirmation/u),
+      (error: unknown) =>
+        assertLaunchStatus(error, "marker-invalid", /invalid launch confirmation/u),
     );
     await rm(marker);
     let polls = 0;
@@ -119,19 +121,31 @@ export function registerProcessRuntimeProtocolCases(
     await assert.rejects(
       waitForWindowsCommandLaunch({ exitCode: 1, signalCode: null }, marker, () => false),
       (error: unknown) =>
-        assertLaunchStatus(error, "wrapper-exited-unconfirmed", /without a command launch confirmation/u),
+        assertLaunchStatus(
+          error,
+          "wrapper-exited-unconfirmed",
+          /without a command launch confirmation/u,
+        ),
     );
   });
 
   void test("Windows marker read diagnostics preserve the original failure without its message", async (t) => {
     const { waitForWindowsCommandLaunch } =
       await import("../packages/engineering-foundation/dist/process-execution/windows-command-launch.js");
-    const failure = Object.assign(new Error("private marker path and provider message"), { code: "EIO" });
-    const read = t.mock.method(filesystem, "readFile", async () => { throw failure; });
+    const failure = Object.assign(new Error("private marker path and provider message"), {
+      code: "EIO",
+    });
+    const read = t.mock.method(filesystem, "readFile", async () => {
+      throw failure;
+    });
     syncBuiltinESMExports();
     try {
       await assert.rejects(
-        waitForWindowsCommandLaunch({ exitCode: null, signalCode: null }, join(fixtureRoot, "launched"), () => false),
+        waitForWindowsCommandLaunch(
+          { exitCode: null, signalCode: null },
+          join(fixtureRoot, "launched"),
+          () => false,
+        ),
         (error: unknown) => {
           assert.equal(error, failure);
           return assertLaunchStatus(error, "marker-read-failed", /private marker path/u);
@@ -149,7 +163,7 @@ export function registerProcessRuntimeProtocolCases(
     const root = mkdtempSync(join(fixtureRoot, "launch-deadline-"));
     const marker = join(root, "launched");
     let reads = 0;
-    const clock = t.mock.method(performance, "now", () => reads++ === 0 ? 0 : 30_001);
+    const clock = t.mock.method(performance, "now", () => (reads++ === 0 ? 0 : 30_001));
     try {
       await assert.rejects(
         waitForWindowsCommandLaunch({ exitCode: null, signalCode: null }, marker, () => false),

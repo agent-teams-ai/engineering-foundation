@@ -423,7 +423,10 @@ void test(
         assert.equal(child.status, 0, transport);
         assert.equal(child.signal, null, transport);
         assert.equal(child.stderr, "", transport);
-        const result = JSON.parse(child.stdout) as ReturnType<typeof report> & { reason?: unknown; launchStatus?: unknown };
+        const result = JSON.parse(child.stdout) as ReturnType<typeof report> & {
+          reason?: unknown;
+          launchStatus?: unknown;
+        };
         assert.equal(result.reason, "launch");
         assert.equal(result.launchStatus, "native-acquisition-failed");
         assertSafeReport(result);

@@ -139,7 +139,9 @@ export function registerProcessFailurePrototypeCases(validate: ValidateFunction)
     const expected =
       key === "timeoutMs"
         ? "The process timed out."
-        : key === "launchStatus" ? "The process could not be started." : "The process exited unsuccessfully.";
+        : key === "launchStatus"
+          ? "The process could not be started."
+          : "The process exited unsuccessfully.";
     // RED: absent descriptor-map entries acquire inherited, apparently valid metadata.
     void test(`inherited descriptor-map ${key} cannot invent report observations`, () => {
       hostileReport("descriptor-map", key, expected, validate);

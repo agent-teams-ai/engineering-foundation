@@ -20,7 +20,6 @@ import {
 
 import {
   processFailure,
-  processLaunchFailureFacts,
   processExitResult,
   processExitFailure,
   processCancelled,
@@ -42,6 +41,7 @@ import {
   type WrapperStderrDiagnostics,
 } from "./windows-managed-process-diagnostics.js";
 import { NODE_EXECUTABLE_ENVIRONMENT_VARIABLE } from "./node-runtime-verifier.js";
+import { describeManagedProcessLaunchFailure } from "./windows-command-launch.js";
 import type {
   ManagedProcessRequest,
   ManagedProcessResult,
@@ -282,24 +282,6 @@ export function spawnNodeManagedProcess(
   return child;
 }
 
-function describeManagedProcessLaunchFailure(
-  wrapperStderr: readonly Buffer[],
-): ReturnType<typeof processLaunchFailureFacts> {
-  const stderr = Buffer.concat(wrapperStderr).toString("utf8");
-  const commandFailure = stderr
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith("Managed command could not be started:"));
-  if (commandFailure !== undefined) {
-    const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
-    return processLaunchFailureFacts(code, "managed-command");
-  }
-  const phaseLine = stderr
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
-  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
-  return processLaunchFailureFacts(undefined, phase);
-}
-
 async function drainWrapperStderr(
   source: AsyncIterable<Uint8Array>,
   diagnostics: WrapperStderrDiagnostics,
@@ -448,21 +430,13 @@ function settleProcessRuntimeError(
 ): ManagedProcessResult {
   switch (error.code) {
     case "invalid-input":
-    case "launch": {
-      const launchStatus =
-        error.code === "invalid-input"
-          ? "invalid-input"
-          : readProcessFailureFacts(error)?.launchStatus;
+    case "launch":
       throw processFailure(request, "could not be started.", error, {
         reason: "launch",
         ...(process.platform === "win32"
-          ? {
-              ...describeManagedProcessLaunchFailure(diagnostics.chunks),
-              ...(launchStatus === undefined ? {} : { launchStatus }),
-            }
+          ? describeManagedProcessLaunchFailure(error, diagnostics.chunks)
           : {}),
       });
-    }
     case "output-limit":
       throw processFailure(request, "exceeded its captured output limit.", error, {
         reason: "output-limit",

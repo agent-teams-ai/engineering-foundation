@@ -2,10 +2,13 @@ import type { ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { win32 } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import type { ProcessRuntimeError } from "node-or-bun";
 import {
   associateProcessFailureFacts,
+  readProcessFailureFacts,
   type ProcessFailureFacts,
 } from "../features/validation-reporting/process-failure-facts.js";
+import { processLaunchFailureFacts } from "./application/process-failure-policy.js";
 
 const COMMAND_LAUNCH_TIMEOUT_MS = 30_000;
 const WRAPPER_EXIT_MARKER_GRACE_MS = 1_000;
@@ -20,6 +23,28 @@ function observedLaunchFailure<T>(
     associateProcessFailureFacts(error, { reason: "launch", launchStatus });
   }
   return error;
+}
+
+export function describeManagedProcessLaunchFailure(
+  error: ProcessRuntimeError,
+  wrapperStderr: readonly Buffer[],
+): Pick<ProcessFailureFacts, "launchCode" | "launchPhase" | "launchStatus"> {
+  const launchStatus =
+    error.code === "invalid-input" ? "invalid-input" : readProcessFailureFacts(error)?.launchStatus;
+  const observation = launchStatus === undefined ? {} : { launchStatus };
+  const stderr = Buffer.concat(wrapperStderr).toString("utf8");
+  const commandFailure = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Managed command could not be started:"));
+  if (commandFailure !== undefined) {
+    const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
+    return { ...processLaunchFailureFacts(code, "managed-command"), ...observation };
+  }
+  const phaseLine = stderr
+    .split(/\r?\n/u)
+    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
+  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
+  return { ...processLaunchFailureFacts(undefined, phase), ...observation };
 }
 
 export function resolveWindowsPowerShellPath(

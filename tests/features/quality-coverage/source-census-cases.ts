@@ -160,7 +160,9 @@ function registerOwnershipCases(): void {
       ),
     );
   });
+}
 
+function registerRustOwnershipCases(): void {
   void test("Rust files retain native ownership and suppression obligations outside TypeScript roots", async (t) => {
     const { put, census } = await fixture(t);
     const nativeRoot = `${moduleRoot}/scripts`;
@@ -387,5 +389,6 @@ function registerTopologyOwnershipCases(): void {
 
 export function registerCensusCases(): void {
   registerOwnershipCases();
+  registerRustOwnershipCases();
   registerTopologyOwnershipCases();
 }

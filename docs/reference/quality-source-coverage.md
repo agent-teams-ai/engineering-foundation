@@ -65,12 +65,12 @@ exact coverage. Legitimate selected tests are allowed: production must equal
 actual selection intersected with production, after unknown selections reject.
 Full lint counts and diagnostic paths remain bound to the complete selection.
 Markdown documentation remains visible in the file census but is not a lint
-source. Native C files and headers require consumer-owned gate mappings;
+source. Native C files, headers and Rust files require consumer-owned gate mappings;
 unknown source languages receive an explicit unsupported-language diagnostic.
 
 The current language contract supports `.ts`, `.tsx`, `.mts` and `.cts`,
 including their declaration forms, and `.mjs` lint sources, plus classification
-and gate wiring for `.c` and `.h`. Other source extensions remain unqualified.
+and gate wiring for `.c`, `.h` and `.rs`. Other source extensions remain unqualified.
 Preserve existing consumer checks for those files until their coverage is
 explicitly qualified; do not remove fixtures or classify production as tooling
 to make adoption pass.
@@ -117,7 +117,7 @@ owner in the existing source policy is development tooling, not production.
 Its normal consumer lint and source-boundary gates remain required. Missing,
 unknown or ambiguous ownership cannot grant this classification. Files inside
 production roots always retain production protection, even if their boundary
-is marked development. Native C/header gate requirements are unchanged;
+is marked development. Native gate requirements apply to C, headers and Rust;
 `development` metadata alone cannot hide native source. This uses existing
 source-owner facts, not a second list of excluded scripts in the quality profile.
 
@@ -159,7 +159,7 @@ features or adoption status. Consumers adopting FMS can use the pure public
 `@agent-teams/feature-module-standard/quality-topology` projection described below;
 other consumers hand-author the same neutral facts.
 
-Native C source and headers stay in the production census, including files
+Native C source, headers and Rust source stay in the production census, including files
 outside a module's `src` directory. Optional `nativeChecks` entries map an
 existing source `boundaryId` to a consumer package `script` ID. Every native
 file requires exactly one mapping and its script must be reachable from the
@@ -178,6 +178,17 @@ platform applicability, and the behavior of the consumer's checker remain
 consumer-owned qualification. Oxlint selection must equal the lint-applicable
 production files; native files cannot disappear from ownership or suppression
 coverage merely because Oxlint does not select them.
+
+Rust classification does not execute Cargo, parse Rust dependencies or establish
+repository bootstrap admission. The existing nonempty TypeScript production
+scope and selected compiler projects remain required; this is coverage for native
+sources alongside that scope, not a pure-Rust quality profile.
+
+On upgrade, `.rs` files inside production roots can satisfy native coverage where
+they previously reported an unsupported language. Rust files outside TypeScript
+roots now enter the native census and may expose missing ownership, suppression
+coverage or gate mappings. Supply those existing obligations instead of excluding
+maintained native source.
 
 Root-only suppression options must be explicit in the selected consumer lint
 configuration: `options.respectEslintDisableDirectives: false` and

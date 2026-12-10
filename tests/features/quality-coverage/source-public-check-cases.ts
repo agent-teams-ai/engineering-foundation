@@ -39,13 +39,14 @@ export async function assertPublicQualityChecks({
   const staticResult = await invoke(["check", "quality.source-coverage"]);
   assert.equal(staticResult.code, 0, staticResult.stdout || staticResult.stderr);
   assert.equal(qualityReport(staticResult.stdout).outcome, "passed");
-  const { nativePath, nativeProfile, nativeScript, nativeScripts } = await qualifyNativeRoutes({
-    root,
-    put,
-    invoke,
-    profile,
-    scripts,
-  });
+  const { nativePath, rustPath, nativeProfile, nativeScript, nativeScripts } =
+    await qualifyNativeRoutes({
+      root,
+      put,
+      invoke,
+      profile,
+      scripts,
+    });
   await assertInheritedPublicLintRules({ put, invoke, lintBytes });
   for (const compilerProjects of [
     [],
@@ -80,6 +81,7 @@ export async function assertPublicQualityChecks({
   await put(`${sourceRoot}/owned.d.ts`, "export declare const declared: number;\n");
   await put(`${sourceRoot}/build.mjs`, "export const build = () => 1;\n");
   await put(nativePath, "int helper(void) { return 0; }\n");
+  await put(rustPath, "pub fn helper() -> u8 { 0 }\n");
   await put(nativeScript, "throw new Error('native execution belongs to the consumer gate');\n");
   await put("quality.yaml", JSON.stringify(nativeProfile));
   await put(
@@ -108,7 +110,11 @@ export async function assertPublicQualityChecks({
   await assertPublicCompilerContexts({ root, put, invoke });
   const full = await invoke(["quality", "check"]);
   assert.equal(full.code, 0, full.stdout || full.stderr);
-  await Promise.all([rm(join(root, nativePath)), rm(join(root, nativeScript))]);
+  await Promise.all([
+    rm(join(root, nativePath)),
+    rm(join(root, rustPath)),
+    rm(join(root, nativeScript)),
+  ]);
   await put("quality.yaml", JSON.stringify(profile));
   await put(
     "package.json",

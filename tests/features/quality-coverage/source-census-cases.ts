@@ -160,6 +160,99 @@ function registerOwnershipCases(): void {
       ),
     );
   });
+
+  void test("Rust files retain native ownership and suppression obligations outside TypeScript roots", async (t) => {
+    const { put, census } = await fixture(t);
+    const nativeRoot = `${moduleRoot}/scripts`;
+    const native = `${nativeRoot}/helper.rs`;
+    const productionTestName = `${sourceRoot}/fixtures/production.test.rs`;
+    const testOnly = `${moduleRoot}/tests/helper.rs`;
+    for (const path of [native, productionTestName, testOnly]) {
+      await put(path, "pub fn helper() -> u8 { 0 }\n");
+    }
+    const observed = await census();
+    assert.ok(observed.filePaths.includes(native));
+    assert.equal(observed.sourcePaths.includes(native), false);
+    const nativeOwner = {
+      id: "native",
+      roots: [nativeRoot],
+      dependencyMode: "development" as const,
+    };
+    const classify = (
+      boundaries: Parameters<typeof classifyQualityCensus>[0]["authority"]["boundaries"],
+      suppressionRoots: readonly string[] = [sourceRoot, nativeRoot],
+    ) =>
+      classifyQualityCensus({
+        ...observed,
+        topology,
+        authority: { ...authority, boundaries },
+        suppressionRoots,
+      });
+    const classified = classify([...authority.boundaries, nativeOwner]);
+    assert.deepEqual(
+      classified.sources.find(({ path }) => path === native),
+      {
+        path: native,
+        owners: ["native"],
+        suppressionCovered: true,
+      },
+    );
+    assert.deepEqual(classified.sources.find(({ path }) => path === productionTestName)?.owners, [
+      "worker",
+    ]);
+    assert.equal(
+      classified.sources.some(({ path }) => path === testOnly),
+      false,
+    );
+    assert.ok(classified.testPaths.includes(testOnly));
+    assert.equal(qualitySourceLanguage(native), "native");
+    const scenarios = [
+      {
+        boundaries: authority.boundaries,
+        roots: [sourceRoot, nativeRoot],
+        owners: [],
+        rule: "source-classification",
+      },
+      {
+        boundaries: [...authority.boundaries, nativeOwner, { id: "other", roots: [native] }],
+        roots: [sourceRoot, nativeRoot],
+        owners: ["native", "other"],
+        rule: "source-classification",
+      },
+      {
+        boundaries: [...authority.boundaries, nativeOwner],
+        roots: [sourceRoot],
+        owners: ["native"],
+        rule: "suppression-coverage",
+      },
+    ];
+    for (const { boundaries, roots, owners, rule } of scenarios) {
+      const input = classify(boundaries, roots);
+      assert.deepEqual(input.sources.find(({ path }) => path === native)?.owners, owners);
+      const report = await checkStaticQualityCoverage(
+        { consumerRoot: "/unused", configPath: "quality.yaml" },
+        {
+          read: async () =>
+            qualitySessionFixture({
+              ...input,
+              routes: [],
+              requiredRoutes: [],
+              requiredSettings: [],
+              requiredSettingObservations: [],
+              settings: [],
+            }),
+        },
+      );
+      assert.equal(report.outcome, "violations");
+      assert.ok(
+        report.diagnostics.some(
+          ({ ruleId, location }) =>
+            ruleId === `quality.source-coverage.${rule}` && location.path === native,
+        ),
+        rule,
+      );
+    }
+  });
 }
 
 function registerTopologyOwnershipCases(): void {

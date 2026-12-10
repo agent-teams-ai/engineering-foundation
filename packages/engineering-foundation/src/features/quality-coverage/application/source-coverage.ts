@@ -40,7 +40,7 @@ export function classifyQualityCensus(input: {
       ...input.sourcePaths,
       ...input.filePaths.filter(
         (path) =>
-          /\.(?:c|h)$/u.test(path) ||
+          /\.(?:c|h|rs)$/u.test(path) ||
           (path !== "package.json" &&
             !path.endsWith("/package.json") &&
             !path.endsWith(".md") &&
@@ -76,7 +76,7 @@ export function classifyQualityCensus(input: {
       path,
       owners:
         productionRoots.some((root) => inside(path, root)) ||
-        /\.(?:c|h)$/u.test(path) ||
+        /\.(?:c|h|rs)$/u.test(path) ||
         isRuntimeOwned(path)
           ? input.authority.boundaries
               .filter(({ roots }) => roots.some((root) => inside(path, root)))
@@ -105,7 +105,7 @@ export function qualitySourceLanguage(
   if (path.endsWith(".mjs")) {
     return "javascript";
   }
-  if (/\.(?:c|h)$/u.test(path)) {
+  if (/\.(?:c|h|rs)$/u.test(path)) {
     return "native";
   }
   return "unsupported";

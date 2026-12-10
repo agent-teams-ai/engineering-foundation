@@ -1,0 +1,53 @@
+{
+  "name": "EF 4.3.0 public attestation endpoint observation",
+  "on": {
+    "push": {
+      "branches": [
+        "diagnostic/ef430-attestation-endpoints"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "diagnostic-ef430-attestation-endpoints",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "observe": {
+      "name": "capture-original-registry-endpoint-responses",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 5,
+      "steps": [
+        {
+          "name": "Read literal and encoded public attestation endpoints once",
+          "shell": "bash",
+          "env": {
+            "EVIDENCE_ROOT": "${{ runner.temp }}/ef430-raw-attestation-evidence"
+          },
+          "run": "set -Eeuo pipefail\nmkdir -p \"$EVIDENCE_ROOT\"\njq -n --arg head \"$GITHUB_SHA\" --arg ref \"$GITHUB_REF\" --arg workflow \"$GITHUB_WORKFLOW_REF\" --arg run \"$GITHUB_RUN_ID\" --arg attempt \"$GITHUB_RUN_ATTEMPT\" '{kind:\"supplementary-raw-registry-observation\",cryptographicVerification:false,diagnosticHead:$head,ref:$ref,workflow:$workflow,run:$run,attempt:$attempt,originalAuditRun:48483386804,originalAuditAttempt:1,publicationCommit:\"f8ad507ab96e580c441dac9821374864431bc3f4\",publicationRun:48479323666,publicationAttempt:1}' > \"$EVIDENCE_ROOT/source.json\"\nobserve() {\n  local label=\"$1\" url=\"$2\" result\n  set +e\n  prlimit --fsize=1048576:1048576 -- curl --disable --silent --show-error --proto \"=https\" --tlsv1.2 --connect-timeout 10 --max-time 30 --max-filesize 1048576 --dump-header \"$EVIDENCE_ROOT/$label.headers\" --output \"$EVIDENCE_ROOT/$label.json\" --write-out \"%{http_code}\\n\" \"$url\" > \"$EVIDENCE_ROOT/$label.http-status\" 2> \"$EVIDENCE_ROOT/$label.stderr\"\n  result=\"$?\"\n  set -e\n  printf \"%s\\n\" \"$result\" > \"$EVIDENCE_ROOT/$label.exit-code\"\n}\nobserve metadata \"https://registry.npmjs.org/@agent-teams%2fengineering-foundation/4.3.0\"\ntest \"$(cat \"$EVIDENCE_ROOT/metadata.exit-code\")\" = 0\ntest \"$(cat \"$EVIDENCE_ROOT/metadata.http-status\")\" = 200\njq -e '.name == \"@agent-teams/engineering-foundation\" and .version == \"4.3.0\" and .dist.integrity == \"sha512-gr/UWx98U/m2Yyaw6KvTdM7ae6o9k9DqR2NZhRNvZasoRSx/02fUMqmoqXNHirzvXtW5lHTxHp4pM51GK+442A==\" and .dist.attestations.url == \"https://registry.npmjs.org/-/npm/v1/attestations/@agent-teams%2fengineering-foundation@4.3.0\"' \"$EVIDENCE_ROOT/metadata.json\"\nobserve advertised \"https://registry.npmjs.org/-/npm/v1/attestations/@agent-teams%2fengineering-foundation@4.3.0\"\nobserve encoded \"https://registry.npmjs.org/-/npm/v1/attestations/%40agent-teams%2Fengineering-foundation@4.3.0\"\nfor label in advertised encoded; do\n  test \"$(cat \"$EVIDENCE_ROOT/$label.exit-code\")\" = 0\n  test \"$(cat \"$EVIDENCE_ROOT/$label.http-status\")\" = 200\n  jq -e '.attestations | type == \"array\"' \"$EVIDENCE_ROOT/$label.json\"\ndone\njq -n --slurpfile advertised \"$EVIDENCE_ROOT/advertised.json\" --slurpfile encoded \"$EVIDENCE_ROOT/encoded.json\" '{kind:\"supplementary-raw-registry-observation\",cryptographicVerification:false,endpoints:([{label:\"advertised\",data:$advertised[0]},{label:\"encoded\",data:$encoded[0]}] | map({label:.label,bundleTypes:[.data.attestations[].predicateType],slsaCount:([.data.attestations[] | select(.predicateType==\"https://slsa.dev/provenance/v1\")] | length),publishCount:([.data.attestations[] | select(.predicateType==\"https://github.com/npm/attestation/tree/main/specs/publish/v0.1\")] | length)}))}' > \"$EVIDENCE_ROOT/summary.json\"\nfor label in metadata advertised encoded; do\n  sha256sum \"$EVIDENCE_ROOT/$label.json\" \"$EVIDENCE_ROOT/$label.headers\" \"$EVIDENCE_ROOT/$label.http-status\" \"$EVIDENCE_ROOT/$label.exit-code\" \"$EVIDENCE_ROOT/$label.stderr\"\ndone > \"$EVIDENCE_ROOT/SHA256SUMS\"\nsha256sum \"$EVIDENCE_ROOT/source.json\" \"$EVIDENCE_ROOT/summary.json\" >> \"$EVIDENCE_ROOT/SHA256SUMS\"\ncat \"$EVIDENCE_ROOT/summary.json\" \"$EVIDENCE_ROOT/SHA256SUMS\"\nprintf \"%s\\n\" \"Raw endpoint observation complete; no new cryptographic verification or publication performed.\"\n"
+        },
+        {
+          "name": "Check original expected witness inventory",
+          "shell": "bash",
+          "env": {
+            "EVIDENCE_ROOT": "${{ runner.temp }}/ef430-raw-attestation-evidence"
+          },
+          "run": "jq -e '.endpoints | all(.slsaCount == 1 and .publishCount == 1)' \"$EVIDENCE_ROOT/summary.json\"\n"
+        },
+        {
+          "name": "Retain original raw registry observations",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+          "with": {
+            "name": "ef430-raw-attestation-evidence-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/ef430-raw-attestation-evidence",
+            "if-no-files-found": "error",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}

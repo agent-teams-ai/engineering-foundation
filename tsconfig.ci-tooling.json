@@ -246,6 +246,8 @@
     "tests/support/command-host-fixture.ts",
     "tests/local-mode-settlement.test.ts",
     "scripts/effect-fixture-dependencies.ts",
+    "scripts/effect-fixture-payload.ts",
+    "scripts/effect-browser-consumer-qualification.ts",
     "scripts/packed-consumer-installation.ts",
     "scripts/packed-consumer-native-public-api.ts",
     "scripts/packed-effect-diagnostics-qualification.ts",

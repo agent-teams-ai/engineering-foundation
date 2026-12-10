@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.14
+
+### Patch Changes
+
+- [#538](https://github.com/agent-teams-ai/engineering-foundation/pull/538) [`0b4a046`](https://github.com/agent-teams-ai/engineering-foundation/commit/0b4a046cc7831172f24499ee463473c13580f4aa) Thanks [@777genius](https://github.com/777genius)! - Publish a new Foundation patch with unchanged public API and runtime behavior
+  after the preceding publication lacked the required complete npm attestation
+  witness. Preserve the existing immutable version and release verification guards.
+
+  Release FMS with its exact packed development dependency on the new Foundation
+  artifact, retaining the existing compatible optional peer range and public API.
+
 ## 0.4.13
 
 ### Patch Changes

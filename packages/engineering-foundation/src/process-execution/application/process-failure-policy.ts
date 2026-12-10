@@ -11,13 +11,33 @@ import type { ManagedProcessResult, ProcessRequest } from "./process.js";
 
 const MAX_PROCESS_TIMEOUT_MS = 2_147_483_647;
 
+export function observeProcessLaunchFailure<T>(
+  error: T,
+  launchStatus: NonNullable<ProcessFailureFacts["launchStatus"]>,
+): T {
+  if (typeof error === "object" && error !== null) {
+    associateProcessFailureFacts(error, { reason: "launch", launchStatus });
+  }
+  return error;
+}
+
+export function copyProcessLaunchFailureFacts(target: object, source: unknown): void {
+  const facts = readProcessFailureFacts(source);
+  if (facts?.reason === "launch") {
+    associateProcessFailureFacts(target, facts);
+  }
+}
+
 export function processLaunchFailureFacts(
   code: unknown,
   phase: unknown,
-): Pick<ProcessFailureFacts, "launchCode" | "launchPhase"> {
+  source?: unknown,
+): Pick<ProcessFailureFacts, "launchCode" | "launchPhase" | "launchStatus"> {
+  const launchStatus = readProcessFailureFacts(source)?.launchStatus;
   return {
     ...(isWindowsLaunchCode(code) ? { launchCode: code } : {}),
     ...(isWindowsLaunchPhase(phase) ? { launchPhase: phase } : {}),
+    ...(launchStatus === undefined ? {} : { launchStatus }),
   };
 }
 

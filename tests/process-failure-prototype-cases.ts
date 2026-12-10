@@ -18,8 +18,8 @@ function hostileFactsScenario(scenario: string, key: string) {
   const prototype = Object.prototype;
   const original = Object.getOwnPropertyDescriptor(prototype, key);
   const error = new FoundationError("PROCESS_FAILED", secret);
-  const reason = key === "timeoutMs" ? "timeout" : "exit";
-  const metadata = key === "signal" ? "SIGTERM" : 23;
+  const reason = key === "timeoutMs" ? "timeout" : key === "launchStatus" ? "launch" : "exit";
+  const metadata = key === "signal" ? "SIGTERM" : key === "launchStatus" ? "marker-invalid" : 23;
   let getters = 0;
   function inject(value: unknown) {
     Object.defineProperty(prototype, key, { value, configurable: true, writable: true });
@@ -122,7 +122,7 @@ function hostileReport(
     assert.ok(rendering.includes(expected), "complete report must retain the safe wording");
     assert.doesNotMatch(
       rendering,
-      /Observed exit code:|Observed signal:|Timeout:/u,
+      /Observed exit code:|Observed signal:|Timeout:|launch-status=/u,
       "inherited metadata must not invent observations",
     );
   }
@@ -135,9 +135,13 @@ function hostileReport(
 
 /** Preserve prototype fault cases in the original reporting test census. */
 export function registerProcessFailurePrototypeCases(validate: ValidateFunction): void {
-  for (const key of ["exitCode", "signal", "timeoutMs"]) {
+  for (const key of ["exitCode", "signal", "timeoutMs", "launchStatus"]) {
     const expected =
-      key === "timeoutMs" ? "The process timed out." : "The process exited unsuccessfully.";
+      key === "timeoutMs"
+        ? "The process timed out."
+        : key === "launchStatus"
+          ? "The process could not be started."
+          : "The process exited unsuccessfully.";
     // RED: absent descriptor-map entries acquire inherited, apparently valid metadata.
     void test(`inherited descriptor-map ${key} cannot invent report observations`, () => {
       hostileReport("descriptor-map", key, expected, validate);

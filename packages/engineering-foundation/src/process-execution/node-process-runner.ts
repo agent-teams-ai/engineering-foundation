@@ -20,7 +20,8 @@ import {
 
 import {
   processFailure,
-  processLaunchFailureFacts,
+  observeProcessLaunchFailure,
+  copyProcessLaunchFailureFacts,
   processExitResult,
   processExitFailure,
   processCancelled,
@@ -42,6 +43,7 @@ import {
   type WrapperStderrDiagnostics,
 } from "./windows-managed-process-diagnostics.js";
 import { NODE_EXECUTABLE_ENVIRONMENT_VARIABLE } from "./node-runtime-verifier.js";
+import { describeManagedProcessLaunchFailure } from "./windows-command-launch.js";
 import type {
   ManagedProcessRequest,
   ManagedProcessResult,
@@ -49,7 +51,6 @@ import type {
   ProcessResult,
   ProcessRunner,
 } from "./api.js";
-
 const TERMINATION_GRACE_MS = 1_000;
 
 export interface NodeManagedProcessRequest extends ProcessRequest {
@@ -278,24 +279,6 @@ export function spawnNodeManagedProcess(
   return child;
 }
 
-function describeManagedProcessLaunchFailure(
-  wrapperStderr: readonly Buffer[],
-): ReturnType<typeof processLaunchFailureFacts> {
-  const stderr = Buffer.concat(wrapperStderr).toString("utf8");
-  const commandFailure = stderr
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith("Managed command could not be started:"));
-  if (commandFailure !== undefined) {
-    const code = commandFailure.match(/\b[A-Z][A-Z0-9]+\b/gu)?.at(-1);
-    return processLaunchFailureFacts(code, "managed-command");
-  }
-  const phaseLine = stderr
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith("Windows Job Object runner failed [phase="));
-  const phase = phaseLine?.match(/\[phase=([a-z-]+)\]:/u)?.[1];
-  return processLaunchFailureFacts(undefined, phase);
-}
-
 async function drainWrapperStderr(
   source: AsyncIterable<Uint8Array>,
   diagnostics: WrapperStderrDiagnostics,
@@ -368,6 +351,13 @@ function createManagedNodeAdapter(
         running = await nativeAdapter.launch(request);
       } catch (error) {
         launchAbort.fail();
+        if (
+          process.platform === "win32" &&
+          isProcessRuntimeError(error) &&
+          error.code === "launch"
+        ) {
+          observeProcessLaunchFailure(error, "native-acquisition-failed");
+        }
         throw error;
       }
       // Native custody is settled; the generic executor must observe aborts
@@ -399,6 +389,7 @@ function createManagedNodeAdapter(
               facts: { initiatingCause: "launch" },
             },
           );
+          copyProcessLaunchFailureFacts(initiatingError, cause);
           if (failures.length > 0) {
             throw new ProcessRuntimeError("cleanup", "Windows command launch rollback failed.", {
               cause: new AggregateError(failures, "Windows launch rollback did not complete."),
@@ -437,7 +428,7 @@ function settleProcessRuntimeError(
       throw processFailure(request, "could not be started.", error, {
         reason: "launch",
         ...(process.platform === "win32"
-          ? describeManagedProcessLaunchFailure(diagnostics.chunks)
+          ? describeManagedProcessLaunchFailure(error, diagnostics.chunks)
           : {}),
       });
     case "output-limit":

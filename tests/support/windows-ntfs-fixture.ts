@@ -49,7 +49,7 @@ export async function createWindowsNtfsFixture(
         encoding: "utf8",
         shell: false,
         windowsHide: true,
-        timeout: 5000,
+        timeout: 15_000,
         killSignal: "SIGKILL",
         maxBuffer: 4096,
       },

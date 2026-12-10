@@ -1,0 +1,221 @@
+{
+  "name": "Foundation forward recovery preflight",
+  "on": {
+    "push": {
+      "branches": [
+        "diagnostic/ef430-forward-preflight"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "concurrency": {
+    "group": "foundation-forward-recovery-preflight",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "preflight": {
+      "name": "qualify-reviewed-forward-recovery-source",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 120,
+      "env": {
+        "PREFLIGHT_SOURCE_SHA": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+        "PREFLIGHT_BASE_SHA": "f8ad507ab96e580c441dac9821374864431bc3f4",
+        "AGENT_TEAMS_FOUNDATION_SOURCE_SHA": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+        "AGENT_TEAMS_FOUNDATION_SOURCE_ROOT": "${{ github.workspace }}",
+        "NX_DAEMON": "false"
+      },
+      "steps": [
+        {
+          "name": "Checkout exact reviewed source",
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "ref": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Bind actual source, base, and three changed paths",
+          "id": "source",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nmkdir \"$RUNNER_TEMP/foundation-forward-preflight\"\nprintf \"PREFLIGHT_EVIDENCE=%s\\n\" \"$RUNNER_TEMP/foundation-forward-preflight\" >> \"$GITHUB_ENV\"\nPREFLIGHT_EVIDENCE=\"$RUNNER_TEMP/foundation-forward-preflight\"\ngit rev-parse HEAD HEAD^ HEAD^{tree} refs/remotes/origin/main > \"$PREFLIGHT_EVIDENCE/source-git.txt\"\ngit status --porcelain=v1 > \"$PREFLIGHT_EVIDENCE/source-status-before.txt\"\ngit diff --name-status \"$PREFLIGHT_BASE_SHA\" HEAD > \"$PREFLIGHT_EVIDENCE/actual-files.txt\"\nprintf \"A\\t.changeset/recover-foundation-publication-proof.md\\nM\\tdocs/release.md\\nA\\tdocs/research/evidence/ef-4.3.0-publication-refusal-2026-12-10.json\\n\" > \"$PREFLIGHT_EVIDENCE/expected-files.txt\"\njq -n --arg workflowHead \"$GITHUB_SHA\" --arg workflowRef \"$GITHUB_WORKFLOW_REF\" --arg run \"$GITHUB_RUN_ID\" --arg attempt \"$GITHUB_RUN_ATTEMPT\" --arg source \"$PREFLIGHT_SOURCE_SHA\" --arg base \"$PREFLIGHT_BASE_SHA\" '{schemaVersion:1,scope:\"pre-PR commands and official version plan; not full-ci or publication\",workflowHead:$workflowHead,workflowRef:$workflowRef,run:$run,attempt:$attempt,checkedSource:$source,base:$base}' > \"$PREFLIGHT_EVIDENCE/source.json\"\ntest \"$(git rev-parse HEAD)\" = \"$PREFLIGHT_SOURCE_SHA\"\ntest \"$(git rev-parse HEAD^)\" = \"$PREFLIGHT_BASE_SHA\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"58ebbe5ee3af88136a179c4db61dff17ea374076\"\ntest \"$(git rev-parse refs/remotes/origin/main)\" = \"$PREFLIGHT_BASE_SHA\"\ntest \"$(git merge-base HEAD refs/remotes/origin/main)\" = \"$PREFLIGHT_BASE_SHA\"\ngit diff --exit-code HEAD\ngit diff --cached --exit-code\ntest ! -s \"$PREFLIGHT_EVIDENCE/source-status-before.txt\"\ndiff -u \"$PREFLIGHT_EVIDENCE/expected-files.txt\" \"$PREFLIGHT_EVIDENCE/actual-files.txt\"\ncat \"$PREFLIGHT_EVIDENCE/source.json\" \"$PREFLIGHT_EVIDENCE/actual-files.txt\"\n"
+        },
+        {
+          "name": "Set up exact pnpm",
+          "id": "setup-pnpm",
+          "uses": "pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b",
+          "env": {
+            "pnpm_config_pm_on_fail": "ignore"
+          },
+          "with": {
+            "version": "11.28.10",
+            "install": false
+          }
+        },
+        {
+          "name": "Set up exact Bun",
+          "id": "setup-bun",
+          "uses": "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+          "with": {
+            "bun-version": "1.4.3"
+          }
+        },
+        {
+          "name": "Select retained generation2 Node",
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "24.22.3",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Retain physical generation2 Node",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(node --version)\" = v24.22.3\nprintf \"PACK_TEST_GENERATION2_NODE=%s\\n\" \"$(command -v node)\" >> \"$GITHUB_ENV\"\n"
+        },
+        {
+          "name": "Select original managed Node 24 fixture",
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "24.21.0",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Retain original managed Node 24 fixture",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(node --version)\" = v24.21.0\nprintf \"MANAGED_TEST_NODE24_SOURCE=%s\\n\" \"$(command -v node)\" >> \"$GITHUB_ENV\"\n"
+        },
+        {
+          "name": "Select original managed Node 26 fixture",
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "26.10.0",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Retain original managed Node 26 fixture",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(node --version)\" = v26.10.0\nprintf \"MANAGED_TEST_NODE26_SOURCE=%s\\n\" \"$(command -v node)\" >> \"$GITHUB_ENV\"\n"
+        },
+        {
+          "name": "Set up exact Node",
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "26.12.1",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Retain physical tool and lock identities",
+          "shell": "bash",
+          "env": {
+            "BUN_EXECUTABLE": "${{ steps.setup-bun.outputs.bun-path }}",
+            "PNPM_ENTRYPOINT": "${{ steps.setup-pnpm.outputs.bin-dest }}/pnpm",
+            "pnpm_config_pm_on_fail": "ignore"
+          },
+          "run": "set -Eeuo pipefail\ntest \"$(node --version)\" = v26.12.1\ntest \"$(bun --version)\" = 1.4.3\ntest \"$(pnpm --version)\" = 11.28.10\nprintf \"AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\\n\" \"$(command -v node)\" >> \"$GITHUB_ENV\"\nprintf \"AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE=%s\\n\" \"$BUN_EXECUTABLE\" >> \"$GITHUB_ENV\"\nprintf \"AGENT_TEAMS_FOUNDATION_PNPM_ENTRYPOINT=%s\\n\" \"$PNPM_ENTRYPOINT\" >> \"$GITHUB_ENV\"\nfor preflight_tool in node bun pnpm npm; do\n  printf \"%s\\n\" \"$preflight_tool\"\n  command -v \"$preflight_tool\"\n  realpath \"$(command -v \"$preflight_tool\")\"\n  \"$preflight_tool\" --version\ndone > \"$PREFLIGHT_EVIDENCE/tool-identities-before-npm.txt\"\nsha256sum bun.lock pnpm-lock.yaml .node-version > \"$PREFLIGHT_EVIDENCE/source-lock-identities.txt\"\ncat \"$PREFLIGHT_EVIDENCE/tool-identities-before-npm.txt\" \"$PREFLIGHT_EVIDENCE/source-lock-identities.txt\"\ntest \"$(\"$PACK_TEST_GENERATION2_NODE\" --version)\" = v24.22.3\ntest \"$(\"$MANAGED_TEST_NODE24_SOURCE\" --version)\" = v24.21.0\ntest \"$(\"$MANAGED_TEST_NODE26_SOURCE\" --version)\" = v26.10.0\nprintf \"%s\\n\" \"$PACK_TEST_GENERATION2_NODE\" \"$MANAGED_TEST_NODE24_SOURCE\" \"$MANAGED_TEST_NODE26_SOURCE\" > \"$PREFLIGHT_EVIDENCE/retained-node-paths.txt\"\nsha256sum \"$PACK_TEST_GENERATION2_NODE\" \"$MANAGED_TEST_NODE24_SOURCE\" \"$MANAGED_TEST_NODE26_SOURCE\" > \"$PREFLIGHT_EVIDENCE/retained-node-identities.txt\"\n"
+        },
+        {
+          "name": "Provision existing qualified npm verifier",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 120s npm install --global npm@11.19.0 --ignore-scripts --no-audit --fund=false --registry=https://registry.npmjs.org/ > \"$PREFLIGHT_EVIDENCE/npm-provision.stdout\" 2> \"$PREFLIGHT_EVIDENCE/npm-provision.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/npm-provision.exit-code\"\nprintf \"%s\\n\" \"npm-provision: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/npm-provision.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/npm-provision.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Install canonical frozen source profile",
+          "id": "install",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(npm --version)\" = 11.19.0\nnpm --version > \"$PREFLIGHT_EVIDENCE/npm-version.txt\"\nset +e\ntimeout --signal=TERM --kill-after=15s 600s bun tools/dev.mts install > \"$PREFLIGHT_EVIDENCE/install.stdout\" 2> \"$PREFLIGHT_EVIDENCE/install.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/install.exit-code\"\nprintf \"%s\\n\" \"install: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/install.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/install.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Read official installed Changesets release plan",
+          "id": "plan",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nrealpath node_modules/@changesets/cli/bin.js > \"$PREFLIGHT_EVIDENCE/changesets-cli-path.txt\"\nsha256sum node_modules/@changesets/cli/bin.js node_modules/@changesets/cli/package.json > \"$PREFLIGHT_EVIDENCE/changesets-cli-identities.txt\"\njq '{name,version,bin}' node_modules/@changesets/cli/package.json > \"$PREFLIGHT_EVIDENCE/changesets-cli-package.json\"\nset +e\ntimeout --signal=TERM --kill-after=15s 120s node node_modules/@changesets/cli/bin.js status --output \"$PREFLIGHT_EVIDENCE/changesets-release-plan.json\" > \"$PREFLIGHT_EVIDENCE/changesets-plan.stdout\" 2> \"$PREFLIGHT_EVIDENCE/changesets-plan.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/changesets-plan.exit-code\"\nprintf \"%s\\n\" \"changesets-plan: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/changesets-plan.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/changesets-plan.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Check actual release-plan scope",
+          "if": "${{ !cancelled() && steps.plan.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ncat \"$PREFLIGHT_EVIDENCE/changesets-release-plan.json\"\njq -e '([.releases[] | select(.type != \"none\")] | length == 2) and ([.releases[] | select(.type != \"none\") | {name,type}] | sort_by(.name) == [{name:\"@agent-teams/engineering-foundation\",type:\"patch\"},{name:\"@agent-teams/feature-module-standard\",type:\"patch\"}])' \"$PREFLIGHT_EVIDENCE/changesets-release-plan.json\"\n"
+        },
+        {
+          "name": "Check Changeset coverage against exact base",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 120s bun scripts/check-changeset-coverage.mjs --base f8ad507ab96e580c441dac9821374864431bc3f4 > \"$PREFLIGHT_EVIDENCE/changeset-coverage.stdout\" 2> \"$PREFLIGHT_EVIDENCE/changeset-coverage.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/changeset-coverage.exit-code\"\nprintf \"%s\\n\" \"changeset-coverage: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/changeset-coverage.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/changeset-coverage.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Provision existing historical managed fixtures",
+          "id": "historical",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 300s node scripts/provision-managed-test-tools.mjs > \"$PREFLIGHT_EVIDENCE/historical-managed-fixtures.stdout\" 2> \"$PREFLIGHT_EVIDENCE/historical-managed-fixtures.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/historical-managed-fixtures.exit-code\"\nprintf \"%s\\n\" \"historical-managed-fixtures: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/historical-managed-fixtures.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/historical-managed-fixtures.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Provision existing retained managed pnpm",
+          "id": "retained-pnpm",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 300s node scripts/provision-current-managed-pnpm.ts --retained-manager > \"$PREFLIGHT_EVIDENCE/retained-managed-pnpm.stdout\" 2> \"$PREFLIGHT_EVIDENCE/retained-managed-pnpm.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/retained-managed-pnpm.exit-code\"\nprintf \"%s\\n\" \"retained-managed-pnpm: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/retained-managed-pnpm.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/retained-managed-pnpm.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Provision existing current managed pnpm",
+          "id": "current-pnpm",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 300s node scripts/provision-current-managed-pnpm.ts > \"$PREFLIGHT_EVIDENCE/current-managed-pnpm.stdout\" 2> \"$PREFLIGHT_EVIDENCE/current-managed-pnpm.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/current-managed-pnpm.exit-code\"\nprintf \"%s\\n\" \"current-managed-pnpm: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/current-managed-pnpm.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/current-managed-pnpm.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Run unchanged check-changed route",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' && steps.historical.outcome == 'success' && steps.retained-pnpm.outcome == 'success' && steps.current-pnpm.outcome == 'success' }}",
+          "shell": "bash",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          },
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 2400s bun tools/dev.mts check:changed > \"$PREFLIGHT_EVIDENCE/check-changed.stdout\" 2> \"$PREFLIGHT_EVIDENCE/check-changed.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/check-changed.exit-code\"\nprintf \"%s\\n\" \"check-changed: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/check-changed.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/check-changed.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Run unchanged fast checks",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 600s bun tools/dev.mts check:fast > \"$PREFLIGHT_EVIDENCE/check-fast.stdout\" 2> \"$PREFLIGHT_EVIDENCE/check-fast.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/check-fast.exit-code\"\nprintf \"%s\\n\" \"check-fast: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/check-fast.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/check-fast.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Run unchanged workflow security checks",
+          "if": "${{ !cancelled() && steps.install.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nset +e\ntimeout --signal=TERM --kill-after=15s 600s bun tools/dev.mts security:workflows > \"$PREFLIGHT_EVIDENCE/security-workflows.stdout\" 2> \"$PREFLIGHT_EVIDENCE/security-workflows.stderr\"\npreflight_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$preflight_status\" > \"$PREFLIGHT_EVIDENCE/security-workflows.exit-code\"\nprintf \"%s\\n\" \"security-workflows: command/timeout exit status $preflight_status\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/security-workflows.stdout\"\ntail -n 60 \"$PREFLIGHT_EVIDENCE/security-workflows.stderr\" >&2\nexit \"$preflight_status\"\n"
+        },
+        {
+          "name": "Require unchanged source after preflight",
+          "if": "${{ !cancelled() && steps.source.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(git rev-parse HEAD)\" = \"$PREFLIGHT_SOURCE_SHA\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"58ebbe5ee3af88136a179c4db61dff17ea374076\"\ngit status --porcelain=v1 > \"$PREFLIGHT_EVIDENCE/source-status-after.txt\"\ngit diff --exit-code HEAD\ngit diff --cached --exit-code\ntest ! -s \"$PREFLIGHT_EVIDENCE/source-status-after.txt\"\nsha256sum --check \"$PREFLIGHT_EVIDENCE/source-lock-identities.txt\"\nprintf \"%s\\n\" \"Reviewed source and lockfiles remain unchanged.\"\n"
+        },
+        {
+          "name": "Hash retained original command evidence",
+          "if": "${{ always() && steps.source.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nfor evidence_file in \"$PREFLIGHT_EVIDENCE\"/*; do\n  if test -f \"$evidence_file\" && test \"$(basename \"$evidence_file\")\" != SHA256SUMS; then\n    sha256sum \"$evidence_file\"\n  fi\ndone > \"$PREFLIGHT_EVIDENCE/SHA256SUMS\"\ncat \"$PREFLIGHT_EVIDENCE/SHA256SUMS\"\n"
+        },
+        {
+          "name": "Retain complete source-preflight evidence",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+          "with": {
+            "name": "foundation-forward-preflight-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/foundation-forward-preflight",
+            "if-no-files-found": "error",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}

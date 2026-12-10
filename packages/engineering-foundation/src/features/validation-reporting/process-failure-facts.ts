@@ -22,6 +22,15 @@ type WindowsLaunchPhase =
   | "managed-run"
   | "managed-command";
 
+type WindowsLaunchStatus =
+  | "invalid-input"
+  | "native-acquisition-failed"
+  | "command-rejected"
+  | "marker-invalid"
+  | "marker-read-failed"
+  | "wrapper-exited-unconfirmed"
+  | "confirmation-timed-out";
+
 type ProcessSignal =
   | "SIGABRT"
   | "SIGALRM"
@@ -65,6 +74,7 @@ export interface ProcessFailureFacts {
   /** Finite Windows launch observations; never retain the raw provider message. */
   readonly launchCode?: WindowsLaunchCode;
   readonly launchPhase?: WindowsLaunchPhase;
+  readonly launchStatus?: WindowsLaunchStatus;
 }
 
 const launchCodes = new Set<WindowsLaunchCode>([
@@ -90,6 +100,16 @@ const launchPhases = new Set<WindowsLaunchPhase>([
   "bootstrap-request",
   "managed-run",
   "managed-command",
+]);
+
+const launchStatuses = new Set<WindowsLaunchStatus>([
+  "invalid-input",
+  "native-acquisition-failed",
+  "command-rejected",
+  "marker-invalid",
+  "marker-read-failed",
+  "wrapper-exited-unconfirmed",
+  "confirmation-timed-out",
 ]);
 
 const signals = new Set<ProcessSignal>([
@@ -139,6 +159,7 @@ interface ProcessFailureFactsInput {
   readonly timeoutMs: unknown;
   readonly launchCode: unknown;
   readonly launchPhase: unknown;
+  readonly launchStatus: unknown;
 }
 
 const observations = new WeakMap<object, Readonly<ProcessFailureFacts>>();
@@ -149,6 +170,7 @@ const allowedFactKeys = new Set([
   "timeoutMs",
   "launchCode",
   "launchPhase",
+  "launchStatus",
 ]);
 const reasons = new Set<string>([
   "launch",
@@ -201,7 +223,11 @@ function validLaunchMetadata(facts: ProcessFailureFactsInput): boolean {
     (facts.launchCode === undefined ||
       (facts.reason === "launch" && isWindowsLaunchCode(facts.launchCode))) &&
     (facts.launchPhase === undefined ||
-      (facts.reason === "launch" && isWindowsLaunchPhase(facts.launchPhase)))
+      (facts.reason === "launch" && isWindowsLaunchPhase(facts.launchPhase))) &&
+    (facts.launchStatus === undefined ||
+      (facts.reason === "launch" &&
+        typeof facts.launchStatus === "string" &&
+        launchStatuses.has(facts.launchStatus as WindowsLaunchStatus)))
   );
 }
 
@@ -224,6 +250,7 @@ function snapshotProcessFailureFacts(input: unknown): Readonly<ProcessFailureFac
     timeoutMs: descriptorValue(descriptors, "timeoutMs"),
     launchCode: descriptorValue(descriptors, "launchCode"),
     launchPhase: descriptorValue(descriptors, "launchPhase"),
+    launchStatus: descriptorValue(descriptors, "launchStatus"),
   };
   if (typeof facts.reason !== "string" || !reasons.has(facts.reason) || !validMetadata(facts)) {
     return undefined;
@@ -239,6 +266,9 @@ function snapshotProcessFailureFacts(input: unknown): Readonly<ProcessFailureFac
       : {}),
     ...(typeof facts.launchPhase === "string"
       ? { launchPhase: facts.launchPhase as WindowsLaunchPhase }
+      : {}),
+    ...(typeof facts.launchStatus === "string"
+      ? { launchStatus: facts.launchStatus as WindowsLaunchStatus }
       : {}),
   });
 }
@@ -283,9 +313,13 @@ export function processFailureMessage(error: unknown): string {
     (facts.exitCode === undefined ? "" : ` Observed exit code: ${String(facts.exitCode)}.`) +
     (facts.signal === undefined ? "" : ` Observed signal: ${facts.signal}.`) +
     (facts.timeoutMs === undefined ? "" : ` Timeout: ${String(facts.timeoutMs)}ms.`) +
-    (facts.launchCode === undefined && facts.launchPhase === undefined
+    (facts.launchCode === undefined &&
+    facts.launchPhase === undefined &&
+    facts.launchStatus === undefined
       ? ""
       : ` [windows-launch=${facts.launchCode ?? "unknown"};` +
-        `wrapper-phase=${facts.launchPhase ?? "unreported"}]`)
+        `wrapper-phase=${facts.launchPhase ?? "unreported"}` +
+        (facts.launchStatus === undefined ? "" : `;launch-status=${facts.launchStatus}`) +
+        "]")
   );
 }

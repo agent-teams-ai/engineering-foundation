@@ -1,0 +1,101 @@
+{
+  "name": "Foundation forward recovery plan diagnostic",
+  "on": {
+    "push": {
+      "branches": [
+        "diagnostic/ef430-forward-plan"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "concurrency": {
+    "group": "foundation-forward-recovery-plan",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "plan": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 20,
+      "env": {
+        "PLAN_SOURCE_SHA": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+        "PLAN_BASE_SHA": "f8ad507ab96e580c441dac9821374864431bc3f4",
+        "AGENT_TEAMS_FOUNDATION_SOURCE_SHA": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+        "AGENT_TEAMS_FOUNDATION_SOURCE_ROOT": "${{ github.workspace }}",
+        "NX_DAEMON": "false"
+      },
+      "steps": [
+        {
+          "name": "Checkout exact reviewed source",
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "ref": "cd94d25c73af7938f05d428397041c8d57a3d9b7",
+            "fetch-depth": 0,
+            "persist-credentials": false
+          }
+        },
+        {
+          "name": "Bind source and live base; prepare only local main",
+          "id": "source",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\numask 077\nPLAN_EVIDENCE=\"$RUNNER_TEMP/foundation-forward-plan\"\nmkdir \"$PLAN_EVIDENCE\"\nprintf 'PLAN_EVIDENCE=%s\\n' \"$PLAN_EVIDENCE\" >> \"$GITHUB_ENV\"\ntest \"$GITHUB_REPOSITORY\" = agent-teams-ai/engineering-foundation\ntest \"$(git rev-parse HEAD)\" = \"$PLAN_SOURCE_SHA\"\ntest \"$(git rev-parse HEAD^)\" = \"$PLAN_BASE_SHA\"\ntest \"$(git rev-parse HEAD^{tree})\" = 58ebbe5ee3af88136a179c4db61dff17ea374076\ntest \"$(git rev-parse refs/remotes/origin/main)\" = \"$PLAN_BASE_SHA\"\ntimeout --signal=TERM --kill-after=15s 30s git ls-remote --exit-code origin refs/heads/main > \"$PLAN_EVIDENCE/live-main-before.txt\"\nprintf '%s\\trefs/heads/main\\n' \"$PLAN_BASE_SHA\" > \"$PLAN_EVIDENCE/expected-main.txt\"\ncmp \"$PLAN_EVIDENCE/expected-main.txt\" \"$PLAN_EVIDENCE/live-main-before.txt\"\ngit status --porcelain=v1 --untracked-files=all > \"$PLAN_EVIDENCE/source-before.txt\"\ntest ! -s \"$PLAN_EVIDENCE/source-before.txt\"\nif git show-ref --verify --quiet refs/heads/main; then\n  test \"$(git rev-parse refs/heads/main)\" = \"$PLAN_BASE_SHA\"\nelse\n  git branch --no-track main refs/remotes/origin/main\nfi\ntest \"$(git rev-parse refs/heads/main)\" = \"$PLAN_BASE_SHA\"\ntest \"$(git merge-base HEAD main)\" = \"$PLAN_BASE_SHA\"\n! git symbolic-ref --quiet HEAD\ngit rev-parse HEAD HEAD^ HEAD^{tree} refs/remotes/origin/main refs/heads/main > \"$PLAN_EVIDENCE/git-identities.txt\"\ngit diff --name-status \"$PLAN_BASE_SHA\" HEAD > \"$PLAN_EVIDENCE/source-files.txt\"\nsha256sum package.json bun.lock pnpm-lock.yaml .changeset/config.json > \"$PLAN_EVIDENCE/source-inputs.sha256\"\njq -n --arg workflowHead \"$GITHUB_SHA\" --arg workflowRef \"$GITHUB_WORKFLOW_REF\" --arg run \"$GITHUB_RUN_ID\" --arg attempt \"$GITHUB_RUN_ATTEMPT\" --arg source \"$PLAN_SOURCE_SHA\" --arg base \"$PLAN_BASE_SHA\" '{scope:\"official Changesets plan diagnostic; not full CI or publication\",workflowHead:$workflowHead,workflowRef:$workflowRef,run:$run,attempt:$attempt,checkedSource:$source,base:$base}' > \"$PLAN_EVIDENCE/source.json\"\ncat \"$PLAN_EVIDENCE/source.json\"\n"
+        },
+        {
+          "name": "Set up exact Node",
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "26.12.1",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Set up exact Bun",
+          "uses": "oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+          "with": {
+            "bun-version": "1.4.3"
+          }
+        },
+        {
+          "name": "Install canonical frozen source profile",
+          "id": "install",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(node --version)\" = v26.12.1\ntest \"$(bun --version)\" = 1.4.3\nexport AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=\"$(command -v node)\"\nexport AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE=\"$(command -v bun)\"\nprintf 'AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE=%s\\n' \"$AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE\" >> \"$GITHUB_ENV\"\nprintf 'AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE=%s\\n' \"$AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE\" >> \"$GITHUB_ENV\"\nsha256sum \"$(realpath \"$AGENT_TEAMS_FOUNDATION_NODE_EXECUTABLE\")\" \"$(realpath \"$AGENT_TEAMS_FOUNDATION_BUN_EXECUTABLE\")\" > \"$PLAN_EVIDENCE/runtime-identities.sha256\"\nset +e\ntimeout --signal=TERM --kill-after=15s 600s bun tools/dev.mts install > \"$PLAN_EVIDENCE/install.stdout\" 2> \"$PLAN_EVIDENCE/install.stderr\"\nplan_status=\"$?\"\nset -e\nprintf '%s\\n' \"$plan_status\" > \"$PLAN_EVIDENCE/install.exit-code\"\ntail -c 8192 \"$PLAN_EVIDENCE/install.stdout\"\ntail -c 8192 \"$PLAN_EVIDENCE/install.stderr\" >&2\nexit \"$plan_status\"\n"
+        },
+        {
+          "name": "Read official Changesets plan and require exactly two patches",
+          "id": "plan",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\njq -e '.baseBranch == \"main\"' .changeset/config.json\njq -e '.name == \"@changesets/cli\" and .version == \"2.31.1\"' node_modules/@changesets/cli/package.json\nrealpath node_modules/@changesets/cli/bin.js > \"$PLAN_EVIDENCE/changesets-cli-path.txt\"\nsha256sum node_modules/@changesets/cli/bin.js node_modules/@changesets/cli/package.json > \"$PLAN_EVIDENCE/changesets-cli.sha256\"\nset +e\ntimeout --signal=TERM --kill-after=15s 120s node node_modules/@changesets/cli/bin.js status --output \"$PLAN_EVIDENCE/changesets-release-plan.json\" > \"$PLAN_EVIDENCE/changesets-plan.stdout\" 2> \"$PLAN_EVIDENCE/changesets-plan.stderr\"\nplan_status=\"$?\"\nset -e\nprintf '%s\\n' \"$plan_status\" > \"$PLAN_EVIDENCE/changesets-plan.exit-code\"\ntail -c 8192 \"$PLAN_EVIDENCE/changesets-plan.stdout\"\ntail -c 8192 \"$PLAN_EVIDENCE/changesets-plan.stderr\" >&2\ntest \"$plan_status\" -eq 0\njq -e '([.releases[] | select(.type != \"none\")] | length == 2) and ([.releases[] | select(.type != \"none\") | {name,type}] | sort_by(.name) == [{name:\"@agent-teams/engineering-foundation\",type:\"patch\"},{name:\"@agent-teams/feature-module-standard\",type:\"patch\"}])' \"$PLAN_EVIDENCE/changesets-release-plan.json\"\nsha256sum \"$PLAN_EVIDENCE/changesets-release-plan.json\"\ncat \"$PLAN_EVIDENCE/changesets-release-plan.json\"\n"
+        },
+        {
+          "name": "Require unchanged source and unchanged live base",
+          "if": "${{ always() && steps.source.outcome == 'success' }}",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\ntest \"$(git rev-parse HEAD)\" = \"$PLAN_SOURCE_SHA\"\ntest \"$(git rev-parse HEAD^{tree})\" = 58ebbe5ee3af88136a179c4db61dff17ea374076\ntest \"$(git rev-parse refs/heads/main)\" = \"$PLAN_BASE_SHA\"\ntest \"$(git rev-parse refs/remotes/origin/main)\" = \"$PLAN_BASE_SHA\"\n! git symbolic-ref --quiet HEAD\ngit status --porcelain=v1 --untracked-files=all > \"$PLAN_EVIDENCE/source-after.txt\"\ntest ! -s \"$PLAN_EVIDENCE/source-after.txt\"\nsha256sum --check \"$PLAN_EVIDENCE/source-inputs.sha256\"\ntimeout --signal=TERM --kill-after=15s 30s git ls-remote --exit-code origin refs/heads/main > \"$PLAN_EVIDENCE/live-main-after.txt\"\ncmp \"$PLAN_EVIDENCE/expected-main.txt\" \"$PLAN_EVIDENCE/live-main-after.txt\"\n"
+        },
+        {
+          "name": "Read original failure artifact without extracting or executing",
+          "if": "${{ always() }}",
+          "shell": "bash",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}"
+          },
+          "run": "set -Eeuo pipefail\numask 077\nexport PLAN_EVIDENCE=\"$RUNNER_TEMP/foundation-forward-plan\"\nmkdir -p \"$PLAN_EVIDENCE\"\ncurl --disable --fail --silent --show-error --max-time 30 --max-filesize 131072 --proto '=https' --header \"Authorization: Bearer $GH_TOKEN\" https://api.github.com/repos/agent-teams-ai/engineering-foundation/actions/artifacts/16375518870 --output \"$PLAN_EVIDENCE/original-artifact.json\"\ncurl --disable --fail --silent --show-error --max-time 30 --max-filesize 131072 --proto '=https' --header \"Authorization: Bearer $GH_TOKEN\" https://api.github.com/repos/agent-teams-ai/engineering-foundation/actions/runs/48488943264/attempts/1 --output \"$PLAN_EVIDENCE/original-run.json\"\ncurl --disable --fail --silent --show-error --location --max-redirs 3 --max-time 60 --max-filesize 11349 --proto '=https' --proto-redir '=https' --header \"Authorization: Bearer $GH_TOKEN\" https://api.github.com/repos/agent-teams-ai/engineering-foundation/actions/artifacts/16375518870/zip --output \"$PLAN_EVIDENCE/original.zip\"\npython3 - <<'PY'\nimport hashlib, io, json, os, pathlib, stat, zipfile\nroot = pathlib.Path(os.environ[\"PLAN_EVIDENCE\"])\ndigest = \"0f8e764d85ce2106a6648d195f1688484bfe7eff92ea26f746db175409d871e4\"\nhead = \"652b92ac3be06525001f2e784b63b57424029560\"\nartifact = json.loads((root / \"original-artifact.json\").read_text())\nrun = json.loads((root / \"original-run.json\").read_text())\nassert (artifact[\"id\"], artifact[\"size_in_bytes\"], artifact[\"digest\"], artifact[\"expired\"]) == (16375518870, 11349, \"sha256:\" + digest, False)\nassert (artifact[\"workflow_run\"][\"id\"], artifact[\"workflow_run\"][\"head_sha\"]) == (48488943264, head)\nassert (run[\"id\"], run[\"run_attempt\"], run[\"head_sha\"], run[\"status\"], run[\"conclusion\"]) == (48488943264, 1, head, \"completed\", \"failure\")\nassert run[\"repository\"][\"full_name\"] == \"agent-teams-ai/engineering-foundation\"\nassert run[\"path\"] == \".github/workflows/forward-recovery-preflight.yml\"\nraw = (root / \"original.zip\").read_bytes()\nassert len(raw) == 11349 and hashlib.sha256(raw).hexdigest() == digest\nwith zipfile.ZipFile(io.BytesIO(raw)) as archive:\n    entries = archive.infolist()\n    files = [entry for entry in entries if not entry.is_dir()]\n    assert len(files) == 45 and len(entries) <= 64\n    assert len({entry.filename for entry in entries}) == len(entries)\n    assert sum(entry.file_size for entry in files) <= 8 * 1024 * 1024\n    for entry in entries:\n        name = entry.filename.rstrip(\"/\") if entry.is_dir() else entry.filename\n        assert name and \"\\\\\" not in name and \"\\0\" not in name\n        assert all(part not in (\"\", \".\", \"..\") for part in name.split(\"/\"))\n        assert not entry.flag_bits & 1 and entry.file_size <= 2 * 1024 * 1024\n        assert stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG, stat.S_IFDIR)\n    assert archive.testzip() is None\n    source = json.loads(archive.read(\"source.json\"))\n    assert (source[\"workflowHead\"], source[\"run\"], source[\"attempt\"]) == (head, \"48488943264\", \"1\")\n    assert (source[\"checkedSource\"], source[\"base\"]) == (os.environ[\"PLAN_SOURCE_SHA\"], os.environ[\"PLAN_BASE_SHA\"])\n    assert archive.read(\"check-changed.exit-code\").strip() == b\"124\"\n    assert archive.read(\"check-changed.stderr\") == b\"\"\n    assert hashlib.sha256(archive.read(\"check-changed.stdout\")).hexdigest() == \"ba1349faf09301713e5a60596e5f1359f2367fa1976c179cdccc947363224136\"\n    observed = {}\n    for name in (\"check-changed.stdout\", \"check-changed.stderr\", \"check-changed.exit-code\", \"changesets-plan.stdout\", \"changesets-plan.stderr\", \"changesets-plan.exit-code\"):\n        data = archive.read(name)\n        observed[name] = {\"bytes\": len(data), \"sha256\": hashlib.sha256(data).hexdigest(), \"tailStartByte\": max(0, len(data) - 8192), \"tail\": data[-8192:].decode(\"utf-8\", errors=\"replace\")}\n    result = {\"scope\": \"read-only original failure evidence; no artifact execution\", \"artifactId\": artifact[\"id\"], \"run\": run[\"id\"], \"attempt\": 1, \"head\": head, \"zipBytes\": len(raw), \"zipSha256\": digest, \"crcPassedPayloads\": len(files), \"source\": source, \"files\": observed}\n(root / \"original-failure-review.json\").write_text(json.dumps(result, indent=2) + \"\\n\")\nprint(json.dumps(result))\nPY\n"
+        },
+        {
+          "name": "Retain complete plan and original-failure evidence",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+          "with": {
+            "name": "foundation-forward-plan-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/foundation-forward-plan",
+            "if-no-files-found": "error",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}

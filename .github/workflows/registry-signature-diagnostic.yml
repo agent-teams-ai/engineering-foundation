@@ -1,0 +1,56 @@
+{
+  "name": "Read-only EF 4.3.0 signature diagnostic",
+  "on": {
+    "push": {
+      "branches": [
+        "diagnostic/ef430-signatures"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "diagnostic-ef430-signatures",
+    "cancel-in-progress": false
+  },
+  "jobs": {
+    "verify": {
+      "name": "verify-original-public-npm-evidence",
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 10,
+      "steps": [
+        {
+          "uses": "actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+          "with": {
+            "node-version": "26.12.1",
+            "package-manager-cache": false
+          }
+        },
+        {
+          "name": "Observe exact published artifact and retain original npm proof",
+          "shell": "bash",
+          "run": "set -Eeuo pipefail\nmkdir -p \"$EVIDENCE_ROOT\" \"$INSTALL_ROOT\" \"$NPM_CONFIG_CACHE\"\n: > \"$NPM_CONFIG_USERCONFIG\"\n: > \"$NPM_CONFIG_GLOBALCONFIG\"\ntest \"$(node --version)\" = v26.12.1\ntimeout --signal=KILL 120s npm install --global npm@11.19.0 --ignore-scripts --no-audit --fund=false --registry=https://registry.npmjs.org/ > \"$EVIDENCE_ROOT/npm-bootstrap.stdout\" 2> \"$EVIDENCE_ROOT/npm-bootstrap.stderr\"\ntest \"$(npm --version)\" = 11.19.0\nnode --version > \"$EVIDENCE_ROOT/node-version.txt\"\nnpm --version > \"$EVIDENCE_ROOT/npm-version.txt\"\njq -n --arg head \"$GITHUB_SHA\" --arg ref \"$GITHUB_REF\" --arg workflow \"$GITHUB_WORKFLOW_REF\" --arg run \"$GITHUB_RUN_ID\" --arg attempt \"$GITHUB_RUN_ATTEMPT\" '{diagnosticHead:$head,ref:$ref,workflow:$workflow,run:$run,attempt:$attempt,publicationCommit:\"f8ad507ab96e580c441dac9821374864431bc3f4\",publicationRun:48479323666,publicationAttempt:1}' > \"$EVIDENCE_ROOT/source.json\"\ncurl --fail --silent --show-error --location --proto \"=https\" --tlsv1.2 --max-time 30 --max-filesize 33554432 \"https://registry.npmjs.org/@agent-teams%2fengineering-foundation/4.3.0\" --output \"$EVIDENCE_ROOT/metadata.json\"\ncurl --fail --silent --show-error --location --proto \"=https\" --tlsv1.2 --max-time 30 --max-filesize 33554432 \"https://registry.npmjs.org/@agent-teams/engineering-foundation/-/engineering-foundation-4.3.0.tgz\" --output \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\"\nprintf \"%s  %s\\n\" \"2533c62b8e8f958d2f989f5d97cc7dc9bc3fb063ef9c0e3721f25a0477b35bfe\" \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\" | sha256sum --check\nsri=\"sha512-$(openssl dgst -sha512 -binary \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\" | openssl base64 -A)\"\ntest \"$sri\" = \"sha512-gr/UWx98U/m2Yyaw6KvTdM7ae6o9k9DqR2NZhRNvZasoRSx/02fUMqmoqXNHirzvXtW5lHTxHp4pM51GK+442A==\"\njq -e --arg sri \"$sri\" '.name == \"@agent-teams/engineering-foundation\" and .version == \"4.3.0\" and .dist.integrity == $sri and .dist.tarball == \"https://registry.npmjs.org/@agent-teams/engineering-foundation/-/engineering-foundation-4.3.0.tgz\"' \"$EVIDENCE_ROOT/metadata.json\"\nsha256sum \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\"\nwc -c \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\"\nprintf '{\"private\":true}\\n' > \"$INSTALL_ROOT/package.json\"\ncd \"$INSTALL_ROOT\"\ntimeout --signal=KILL 120s npm install --ignore-scripts --no-audit --fund=false --save-exact --registry=https://registry.npmjs.org/ @agent-teams/engineering-foundation@4.3.0 > \"$EVIDENCE_ROOT/install.stdout\" 2> \"$EVIDENCE_ROOT/install.stderr\"\ncp package.json package-lock.json \"$EVIDENCE_ROOT/\"\nset +e\nprlimit --fsize=33554432:33554432 -- timeout --signal=KILL 120s npm audit signatures --json --include-attestations --prefer-online --registry=https://registry.npmjs.org/ > \"$EVIDENCE_ROOT/audit.json\" 2> \"$EVIDENCE_ROOT/audit.stderr\"\naudit_status=\"$?\"\nset -e\nprintf \"%s\\n\" \"$audit_status\" > \"$EVIDENCE_ROOT/audit-exit-code.txt\"\nsha256sum \"$EVIDENCE_ROOT/audit.json\" \"$EVIDENCE_ROOT/audit.stderr\"\ntest \"$(( $(wc -c < \"$EVIDENCE_ROOT/audit.json\") + $(wc -c < \"$EVIDENCE_ROOT/audit.stderr\") ))\" -le 33554432\njq '{invalid:.invalid,missing:.missing,verifiedSummary:[.verified[]? | {name,version,provenance:.attestations.provenance.predicateType,bundleTypes:[.attestationBundles[]? | .predicateType]}],target:[.verified[]? | select(.name==\"@agent-teams/engineering-foundation\" and .version==\"4.3.0\")]}' \"$EVIDENCE_ROOT/audit.json\" > \"$EVIDENCE_ROOT/target-evidence.json\"\ncat \"$EVIDENCE_ROOT/target-evidence.json\"\ntest \"$audit_status\" -eq 0\njq -e '.invalid == [] and .missing == [] and ([.verified[] | select(.name==\"@agent-teams/engineering-foundation\" and .version==\"4.3.0\")] | length == 1 and (.[0] | .attestations.provenance.predicateType == \"https://slsa.dev/provenance/v1\" and ([.attestationBundles[] | select(.predicateType==\"https://slsa.dev/provenance/v1\")] | length == 1) and ([.attestationBundles[] | select(.predicateType==\"https://github.com/npm/attestation/tree/main/specs/publish/v0.1\")] | length == 1)))' \"$EVIDENCE_ROOT/audit.json\"\njq -r '.target[0].attestationBundles[] | select(.predicateType==\"https://slsa.dev/provenance/v1\") | .bundle.dsseEnvelope.payload' \"$EVIDENCE_ROOT/target-evidence.json\" | base64 --decode > \"$EVIDENCE_ROOT/verified-slsa.json\"\ncat \"$EVIDENCE_ROOT/verified-slsa.json\"\nsha512=\"$(sha512sum \"$EVIDENCE_ROOT/engineering-foundation-4.3.0.tgz\" | cut -d \" \" -f 1)\"\njq -e --arg sha512 \"$sha512\" '.[\"_type\"] == \"https://in-toto.io/Statement/v1\" and .predicateType == \"https://slsa.dev/provenance/v1\" and (.subject | length) == 1 and .subject[0].name == \"pkg:npm/%40agent-teams/engineering-foundation@4.3.0\" and .subject[0].digest == {sha512:$sha512} and .predicate.buildDefinition.externalParameters.workflow == {ref:\"refs/heads/main\",repository:\"https://github.com/agent-teams-ai/engineering-foundation\",path:\".github/workflows/release.yml\"} and .predicate.buildDefinition.resolvedDependencies == [{uri:\"git+https://github.com/agent-teams-ai/engineering-foundation@refs/heads/main\",digest:{gitCommit:\"f8ad507ab96e580c441dac9821374864431bc3f4\"}}] and .predicate.runDetails.metadata.invocationId == \"https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48479323666/attempts/1\"' \"$EVIDENCE_ROOT/verified-slsa.json\"\njq -er '.target[0].attestationBundles[] | select(.predicateType==\"https://slsa.dev/provenance/v1\") | (.bundle.verificationMaterial.certificate.rawBytes // .bundle.verificationMaterial.x509CertificateChain.certificates[0].rawBytes)' \"$EVIDENCE_ROOT/target-evidence.json\" | base64 --decode > \"$EVIDENCE_ROOT/verified-certificate.der\"\nopenssl x509 -inform DER -in \"$EVIDENCE_ROOT/verified-certificate.der\" -noout -text > \"$EVIDENCE_ROOT/verified-certificate.txt\"\nopenssl x509 -inform DER -in \"$EVIDENCE_ROOT/verified-certificate.der\" -noout -ext subjectAltName\nprintf \"%s\\n\" \"Exact public archive and original npm target proof verified; no publication mutation performed.\"",
+          "env": {
+            "EVIDENCE_ROOT": "${{ runner.temp }}/ef430-signature-evidence",
+            "INSTALL_ROOT": "${{ runner.temp }}/ef430-signature-install",
+            "NPM_CONFIG_CACHE": "${{ runner.temp }}/ef430-signature-cache",
+            "NPM_CONFIG_USERCONFIG": "${{ runner.temp }}/ef430-signature-evidence/empty-user.npmrc",
+            "NPM_CONFIG_GLOBALCONFIG": "${{ runner.temp }}/ef430-signature-evidence/empty-global.npmrc"
+          }
+        },
+        {
+          "name": "Retain original diagnostic evidence",
+          "if": "${{ always() }}",
+          "uses": "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+          "with": {
+            "name": "ef430-signature-evidence-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "${{ runner.temp }}/ef430-signature-evidence",
+            "if-no-files-found": "error",
+            "retention-days": 30
+          }
+        }
+      ]
+    }
+  }
+}

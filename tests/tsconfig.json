@@ -20,6 +20,7 @@
     "public-docs-documented.test.ts",
     "docs-search-benchmark.test.ts",
     "sdk-json-record.test.ts",
+    "scaffolding-journal-store-epochs.test.ts",
     "architecture-baseline-replacement.test.ts",
     "findings-baseline-write-safety.test.ts",
     "support/findings-baseline-writer.ts",

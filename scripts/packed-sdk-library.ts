@@ -27,6 +27,8 @@ export async function assertDocumentedLibrarySdk(): Promise<void> {
     await writeFile(join(consumer, "consumer.ts"), await sdkDocumentedExample("library-consumer"));
     await runPnpm(["install", "--ignore-scripts", "--no-frozen-lockfile"], author);
     const authorLock = await readFile(join(author, "pnpm-lock.yaml"));
+    // Qualify each generated lock with pnpm's policy verifier before offline replay.
+    await runPnpm(["install", "--ignore-scripts", "--frozen-lockfile"], author);
     await runPnpm(["install", "--ignore-scripts", "--frozen-lockfile", "--offline"], author);
     assert.deepEqual(await readFile(join(author, "pnpm-lock.yaml")), authorLock);
     await runPnpm(["sdk:check"], author);
@@ -44,6 +46,7 @@ export async function assertDocumentedLibrarySdk(): Promise<void> {
     const consumerLock = await readFile(join(consumer, "pnpm-lock.yaml"));
     await rm(join(author, "src"), { recursive: true });
     await rm(join(author, "dist"), { recursive: true });
+    await runPnpm(["install", "--ignore-scripts", "--frozen-lockfile"], consumer);
     await runPnpm(["install", "--ignore-scripts", "--frozen-lockfile", "--offline"], consumer);
     assert.deepEqual(await readFile(join(consumer, "pnpm-lock.yaml")), consumerLock);
     await runPnpm(["check"], consumer);

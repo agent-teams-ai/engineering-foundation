@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.15
+
+### Patch Changes
+
+- [#541](https://github.com/agent-teams-ai/engineering-foundation/pull/541) [`61e1dba`](https://github.com/agent-teams-ai/engineering-foundation/commit/61e1dba5fa9ac80f253cd59c6443c834e1b16baa) Thanks [@777genius](https://github.com/777genius)! - Recognize a single direct, package-contained `file:...tgz` development dependency
+  as a declared external package in the strict source-dependency inventory.
+  Preserve runtime, package-allow, workspace, alias and mixed-declaration guards.
+  This declaration classification does not validate or execute an archive; its
+  immutable installation and native qualification remain the artifact owner's work.
+
+  Advance Feature Module Standard with the same release because its canonical
+  packed manifest records the exact Foundation development dependency. Its
+  implementation and optional peer compatibility window remain unchanged.
+
 ## 0.4.14
 
 ### Patch Changes

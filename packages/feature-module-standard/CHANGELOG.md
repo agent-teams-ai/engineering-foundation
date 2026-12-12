@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.16
+
+### Patch Changes
+
+- [#544](https://github.com/agent-teams-ai/engineering-foundation/pull/544) [`ff24f5d`](https://github.com/agent-teams-ai/engineering-foundation/commit/ff24f5dfc9f49e27117a4b3a6368a1c8e6fec972) Thanks [@777genius](https://github.com/777genius)! - Prevent repeated scaffolding operations from colliding with retained terminal journal evidence when a process ID is reused. Private evidence names now include a random UUID; published prefixes, completed-evidence paths, and recovery classification remain unchanged.
+
+  Release Feature Module Standard alongside Foundation because its canonical packed development dependency records the new exact Foundation version. Its compatible peer window and runtime behavior remain unchanged.
+
 ## 0.4.15
 
 ### Patch Changes

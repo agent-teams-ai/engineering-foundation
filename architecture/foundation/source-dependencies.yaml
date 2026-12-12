@@ -2197,6 +2197,7 @@ boundaries:
         - "@agent-teams/repository-mutation"
         - ajv
       builtins:
+        - node:crypto
         - node:fs/promises
         - node:path
         - node:url

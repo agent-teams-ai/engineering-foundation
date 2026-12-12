@@ -139,28 +139,53 @@ has made the installed CLI available. Static `foundation check` validates the
 configuration but never runs the scripts. See the
 [quality gate runner reference](../reference/quality-gate-runner.md).
 
-For root-owned source, schema v3 adoption is pending combined producer and
-package qualification. Its explicit `rootPackage: true` selects the root's real
-package identity only for root-owned declared governed scopes; root-only policies
-use `packageRoots: []`. Overlapping selectors such as `packages` and
+### Published source-dependency v3 and consumer activation
+
+Published Foundation `4.3.2` supports the additive source-dependency schema v3.
+Its explicit `rootPackage: true` selects the root's real package identity only
+for root-owned declared governed scopes; root-only policies use
+`packageRoots: []`. Overlapping selectors such as `packages` and
 `packages/contexts` retain direct-child selection and deduplicate observations.
 They do not permit overlapping source ownership or recursive package selection.
 
 Preserve the consumer's existing governed paths, boundaries, entrypoints and
-allowed-edge witness when preparing that migration. Test excluded new packages,
-nested package fences and each root-owned source group through the installed
-public CLI. Pure single-field module-type markers retain enclosing ownership;
-adding any field creates package authority and must not bypass selection.
-A passing synthetic producer fixture does not qualify the consumer's real source
-graph. Keep the existing policy active until the exact supporting package,
-registry lock, full consumer gates and rejecting mutations pass. No supporting
-published version is designated here; v1/v2 consumers need no mandatory migration.
+allowed-edge witness when preparing that migration. Retain the full census of
+the intended source universe: the root owner is explicit, every selected package
+and root-owned source group remains classified, and ordinary workspace globs do
+not replace `packageRoots`. Test excluded new packages, nested package fences,
+unknown source and each root-owned source group through the installed public CLI.
+Pure single-field module-type markers retain enclosing ownership; adding any
+field creates package authority and must not bypass selection. Do not narrow the
+policy to a passing fixture or omit a failing source group during activation.
+
+The 11 December 2026 evidence is specific to its recorded artifacts and consumers:
+
+- Producer source
+  [`28b149fd6bc763b2ca83407328e69075704ecefb`](https://github.com/agent-teams-ai/engineering-foundation/tree/28b149fd6bc763b2ca83407328e69075704ecefb)
+  passed all **35 jobs** in
+  [native CI run 48833165076](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48833165076).
+  [Release 48833164725, attempt 1](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48833164725/attempts/1)
+  verified the public Foundation `4.3.2` archive, registry visibility, signatures
+  and provenance.
+- Orchestrator source
+  [`801f2646b137fac9467ac40a012b947d4cd90332`](https://github.com/agent-teams-ai/agent-teams-orchestrator/tree/801f2646b137fac9467ac40a012b947d4cd90332)
+  retains an actual schema-v3 policy and passed its five-job
+  [Architecture run 48850093577](https://github.com/agent-teams-ai/agent-teams-orchestrator/actions/runs/48850093577).
+  That is evidence for this consumer and source, not adoption by every repository.
+
+Each consumer still activates v3 deliberately with its own exact package,
+registry lock, complete source census, full required gates and rejecting
+mutations. A producer fixture or another consumer's result cannot qualify its
+real graph. Keep the existing policy active until those checks pass; v1/v2
+consumers need no mandatory migration. The
+[maintained starter](../release.md#maintained-starter-and-documentation-consumers)
+follows the same consumer route.
 
 ## Current contract version policy
 
 Contract versions are governed per contract, not by a package-wide `v1` rule.
-Source-dependencies configuration has explicit `v1` and `v2` contracts and an
-additive `v3` contract pending package qualification; consumers select a version
+Source-dependencies configuration has explicit `v1` and `v2` contracts and the
+published additive `v3` contract; consumers select a version
 supported by their exact installed package deliberately. A configuration upgrade
 does not authorize rewriting persisted Plans, Receipts, journals or Cohorts.
 
@@ -188,10 +213,11 @@ versions retain their upstream identities and must be labelled as external.
 
 ## Shared presets
 
-For the planned Foundation 3 breaking release, follow the
+Consumers migrating from Foundation before 3.x follow the
 [coordinated preset and dependency migration](toolchain-adoption.md#consumer-migration-for-the-planned-foundation-3-release).
 It applies to quality coverage profiles v1–v3 too; upgrading to v4 is optional.
-The release and its compatible companion train are not yet published.
+That section records the breaking migration; select the current verified
+Foundation/Stack pair and exact native lock through the registry baseline above.
 
 Node TypeScript projects extend:
 
@@ -241,7 +267,7 @@ manifest declaration and the boundary package allowlist even when the target
 package also contains development-only source. Version 1 keeps the conservative
 mixed-package rule described below.
 
-Package permissions are package-granular in both source policy generations.
+Package permissions are package-granular in all three source policy generations.
 `allow.packages: ["@customer/library"]` does not independently allow
 `@customer/library/contracts` while denying an exported
 `@customer/library/admin`. Export availability and dependency declarations remain

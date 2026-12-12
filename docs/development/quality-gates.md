@@ -430,11 +430,24 @@ dispatches CI, and now attests `full-ci` alongside
 `check`, `windows-check`, `macos-qualification` and separate CodeQL `analyze`.
 Every pending, terminal and recovery pass includes the new context. Five status
 contexts reserve 570 seconds, up from 456, requiring a 92-minute attester bound
-(up from 90); the 75-minute CI deadline and raw/native budgets are unchanged.
-The original native and aggregate timeouts remain intact. The new parallel
+(up from 90); that delivery retained the 75-minute CI deadline and native budgets.
+The parallel
 metadata gate takes one minute, preserving the 72-minute configured critical
 path plus three-minute attestation margin. Queue time remains outside job timeout
 arithmetic. Strict up-to-date branch protection remains required.
+
+The Linux package job has a finite 30-minute limit after the observed 20-minute
+timeout in [full run 48892237282](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48892237282),
+job `150363887983`. On the same source, its nine recorded pack phases took
+837.1 seconds versus 532.0 in the
+[earlier successful Linux job](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48883169165/job/150335237790).
+The timeout interrupted
+the pack-test command before its final completion and left the following
+bootstrap-writer and Buf witnesses unexecuted; printed phase successes did not
+qualify the job. The additional time retains every command, lane and strict
+aggregate, and the overall configured 72-minute critical path and 75-minute CI
+deadline remain unchanged. Every changed source still needs its own complete
+successful full matrix; the cancelled attempt is retained as failure evidence.
 
 The label/gate delivery contract can be shared through the organization `.github`
 standard; concrete GitHub orchestration and this product's native matrix belong

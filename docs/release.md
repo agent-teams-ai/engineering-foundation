@@ -71,6 +71,55 @@ mutable "current version" copy. Normal package changes enter the ordinary
 Changesets flow described below; the completed namespace bootstrap and D'/RC
 rollout are not prerequisites to rerun.
 
+## Maintained starter and documentation consumers
+
+The maintained TypeScript starter is a consumer of Foundation, FMS, Stack,
+Docs Protocol and the other selected shared tools. Foundation continues to own
+the reusable mechanisms; the starter owns its package identities, composition,
+example behavior and consumer qualification. The organization seed remains
+language-neutral.
+
+The [Central repository](https://github.com/agent-teams-ai/.github) owns the
+cross-repository maintenance guide at
+`docs/development/maintained-typescript-starter.md`. At the 11 December 2026
+checkpoint that guide and `agent-teams-ai/typescript-foundation-template` are
+prepared; guide publication, template repository creation, template settings and
+final published-package qualification remain pending. A prepared source example
+does not establish any of those states.
+
+For a release or accepted contract change that affects a maintained consumer:
+
+1. The producing capability owner records the impact on the starter, scaffolding
+   recipes and active documentation examples in the existing release or change
+   record. Check public exports, configuration, runtime and compiler requirements,
+   process execution, CI calls and adopted standards. Record either a bounded
+   consumer update or why the change has no effect; link the owning follow-up.
+2. The starter maintainer updates the actual manifest, catalog and native lock
+   together after the exact published artifacts and provenance are verified.
+   Qualify a clean frozen install, physical peer resolution, native payloads and
+   embedded compiler closure. Every executed TypeScript compiler or parser must
+   satisfy the adopted version floor. Source-built candidates keep their own
+   identities and still need the published-artifact recheck.
+3. Reuse the starter's required checks, independent packed consumers and renamed
+   copy journey. Its contract-only, portable-feature and optional Host profiles
+   retain their separate claims. Copying the starter does not qualify a product,
+   deployment target or required branch protection.
+4. The release owner refreshes active install commands and embedded manifests
+   after the actual release is verified. Update their existing documentation-origin
+   E2E inputs in the same change and record the new run. The
+   [Universal SDK example](reference/universal-sdk.md) and
+   [portable Docs quickstart](reference/open-source-docs-protocol.md) already have
+   that route; do not copy their commands into another checker. Preserve dated
+   introduction notes and all historical recovery bytes.
+
+Apply the same impact review when Foundation adopts a changed Get Modular,
+node-or-bun, CI or organization-standard contract. The Central guide coordinates
+those owners; this release record does not create another version catalog,
+update engine or automated review authority. Do not invent the version of a
+pending Foundation patch. Once Changesets and the ordinary release establish its
+actual public identity, update the starter and active examples through the route
+above, with links to their new consumer evidence.
+
 ## First CI Input Proof RC artifact
 
 `ci-input-proof-rc.yml` prepares the first `@agent-teams/ci-input-proof`

@@ -1,10 +1,17 @@
 # Open-Source Docs Protocol
 
 Status: Community workflow accepted by ADR-0039 and implemented for the
-artifact-qualified coordinates `@agent-teams/docs-protocol@0.6.2` and optional
-`@agent-teams/docs-protocol-mcp@0.2.5`. Source or release-branch state never
+artifact-qualified coordinates `@agent-teams/docs-protocol@0.7.3` and optional
+`@agent-teams/docs-protocol-mcp@0.2.16`. Source or release-branch state never
 proves availability: proceed only when the exact registry checks below resolve
 both requested versions from public npm.
+
+These published coordinates bind source
+[`839ac1be3839717a6068de5cdda58fdad91ca0a9`](https://github.com/agent-teams-ai/engineering-foundation/tree/839ac1be3839717a6068de5cdda58fdad91ca0a9)
+through [Release 48425884095](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48425884095).
+Keep the [release maintenance obligation](../release.md#maintained-starter-and-documentation-consumers)
+with this documentation-origin quickstart when selecting a later verified pair;
+historical recovery instructions retain their originating artifact identities.
 
 This workflow keeps documentation as ordinary repository-owned Markdown and
 YAML. Generated search and context output is disposable and non-authoritative.
@@ -35,32 +42,32 @@ CLI coordinate exists. Override both the default and scoped registry so user or
 repository configuration cannot silently redirect one request:
 
 ```bash
-npm view @agent-teams/docs-protocol@0.6.2 version --json \
+npm view @agent-teams/docs-protocol@0.7.3 version --json \
   --registry=https://registry.npmjs.org/ \
   --@agent-teams:registry=https://registry.npmjs.org/
 ```
 
 ```bash
-pnpm view @agent-teams/docs-protocol@0.6.2 version --json \
+pnpm view @agent-teams/docs-protocol@0.7.3 version --json \
   --config.registry=https://registry.npmjs.org/ \
   --config.@agent-teams:registry=https://registry.npmjs.org/
 ```
 
-The command must return exactly `0.6.2`. Then use the package manager already
+The command must return exactly `0.7.3`. Then use the package manager already
 authoritative for the repository:
 
 ```bash
 npm install --save-dev --save-exact \
   --registry=https://registry.npmjs.org/ \
   --@agent-teams:registry=https://registry.npmjs.org/ \
-  @agent-teams/docs-protocol@0.6.2
+  @agent-teams/docs-protocol@0.7.3
 ```
 
 ```bash
 pnpm add --save-dev --save-exact \
   --config.registry=https://registry.npmjs.org/ \
   --config.@agent-teams:registry=https://registry.npmjs.org/ \
-  @agent-teams/docs-protocol@0.6.2
+  @agent-teams/docs-protocol@0.7.3
 ```
 
 Commit the resulting manifest and native lockfile. Do not create a second
@@ -213,13 +220,13 @@ proof above, then prove the compatible MCP coordinate with the same authoritativ
 package manager:
 
 ```bash
-npm view @agent-teams/docs-protocol-mcp@0.2.5 version --json \
+npm view @agent-teams/docs-protocol-mcp@0.2.16 version --json \
   --registry=https://registry.npmjs.org/ \
   --@agent-teams:registry=https://registry.npmjs.org/
 ```
 
 ```bash
-pnpm view @agent-teams/docs-protocol-mcp@0.2.5 version --json \
+pnpm view @agent-teams/docs-protocol-mcp@0.2.16 version --json \
   --config.registry=https://registry.npmjs.org/ \
   --config.@agent-teams:registry=https://registry.npmjs.org/
 ```
@@ -232,16 +239,16 @@ record a half-configured transport:
 npm install --save-dev --save-exact \
   --registry=https://registry.npmjs.org/ \
   --@agent-teams:registry=https://registry.npmjs.org/ \
-  @agent-teams/docs-protocol@0.6.2 \
-  @agent-teams/docs-protocol-mcp@0.2.5
+  @agent-teams/docs-protocol@0.7.3 \
+  @agent-teams/docs-protocol-mcp@0.2.16
 ```
 
 ```bash
 pnpm add --save-dev --save-exact \
   --config.registry=https://registry.npmjs.org/ \
   --config.@agent-teams:registry=https://registry.npmjs.org/ \
-  @agent-teams/docs-protocol@0.6.2 \
-  @agent-teams/docs-protocol-mcp@0.2.5
+  @agent-teams/docs-protocol@0.7.3 \
+  @agent-teams/docs-protocol-mcp@0.2.16
 ```
 
 Configure the installed MCP binary directly in the client; do not invoke it

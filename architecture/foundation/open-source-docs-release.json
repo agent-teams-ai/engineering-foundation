@@ -13,11 +13,11 @@
   "packages": {
     "cli": {
       "name": "@agent-teams/docs-protocol",
-      "version": "0.6.2"
+      "version": "0.7.3"
     },
     "mcp": {
       "name": "@agent-teams/docs-protocol-mcp",
-      "version": "0.2.5"
+      "version": "0.2.16"
     }
   }
 }

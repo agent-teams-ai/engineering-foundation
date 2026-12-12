@@ -72,6 +72,12 @@ not repeat their rules.
 
 See the [Feature Module Standard adoption](architecture/feature-module-standard.md) for the local profile, commands and remaining layout migrations.
 
+For the maintained TypeScript starter, follow the
+[producer and example maintenance obligations](release.md#maintained-starter-and-documentation-consumers)
+and [consumer adoption requirements](development/consumer-adoption.md).
+The release guide records the Central guide and template's prepared/pending
+publication state; the language-neutral organization seed remains separate.
+
 ## Optional documentation tools
 
 - [Stable documentation references](reference/stable-documentation-references.md#reference-contract): stable section anchors and explicit snapshot checks; source qualification in progress.

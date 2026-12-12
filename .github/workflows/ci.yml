@@ -399,7 +399,7 @@ jobs:
     needs: [dependency-review, linux-static]
     if: ${{ github.event_name != 'pull_request' || (github.event.label.name == 'ci:full' || startsWith(github.event.label.name, 'ci:full:')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       AGENT_TEAMS_FOUNDATION_RUNTIME_PROFILE: node
     steps:

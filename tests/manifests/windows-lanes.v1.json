@@ -40,6 +40,7 @@
       "tests/release-workflow.test.mjs",
       "tests/ci-input-proof-rc.test.mts",
       "tests/scaffolding-journal-store.test.mjs",
+      "tests/scaffolding-journal-store-epochs.test.ts",
       "tests/features/quality-coverage/source-targets.test.ts",
       "tests/scaffolding-owner-composition.test.mjs",
       "tests/document-authoring-application-use-cases.test.mjs",

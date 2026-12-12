@@ -33,14 +33,20 @@ Foundation/Stack versions. For an external project using the published
 Foundation API, the installation is:
 
 ```sh
-pnpm add --save-dev --save-exact @agent-teams/engineering-foundation@4.2.2
+pnpm add --save-dev --save-exact @agent-teams/engineering-foundation@4.3.2
 ```
 
 This installs tooling, not product behavior. Keep the compiler at 7.0.2 or newer
 and pin its tested version. Existing organization consumers must use their
 accepted dependency profile; the example is not a silent cohort upgrade.
 
-Foundation `4.2.2` includes the shared packaged-schema namespace correction from
+This example selects the published `4.3.2` artifact verified by
+[Release 48833164725](https://github.com/agent-teams-ai/engineering-foundation/actions/runs/48833164725/attempts/1).
+The [release maintenance obligation](../release.md#maintained-starter-and-documentation-consumers)
+keeps the install command and runnable manifest below aligned with subsequent
+verified releases and their documentation-origin consumer checks.
+
+Foundation `4.2.2` introduced the shared packaged-schema namespace correction from
 [Foundation PR #512](https://github.com/agent-teams-ai/engineering-foundation/pull/512),
 published through [release PR #514](https://github.com/agent-teams-ai/engineering-foundation/pull/514).
 Ordinary Windows pnpm hardlink installations use that released reader. See the
@@ -114,7 +120,7 @@ Save this as `sdk/package.json`:
     "sdk:check": "pnpm sdk:pack && pnpm --dir ../consumer install --ignore-scripts --no-frozen-lockfile && pnpm --dir ../consumer check"
   },
   "devDependencies": {
-    "@agent-teams/engineering-foundation": "4.2.2",
+    "@agent-teams/engineering-foundation": "4.3.2",
     "typescript": "7.0.2"
   }
 }

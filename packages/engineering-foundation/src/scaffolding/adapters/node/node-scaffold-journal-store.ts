@@ -1,6 +1,7 @@
 import type { ScaffoldTransactionArtifacts } from "../../application/ports/transaction-observation.js";
 import type { ScaffoldJournalStore } from "./scaffold-journal-store.js";
 import type { ScaffoldSchemaValidator } from "../schema-validation.js";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import {
@@ -47,7 +48,8 @@ let privateSequence = 0;
 
 function privateEvidenceName(prefix: string): string {
   privateSequence += 1;
-  return `${prefix}${process.pid}.${privateSequence}`;
+  // Completed evidence outlives both process IDs and this module's sequence.
+  return `${prefix}${process.pid}.${privateSequence}.${randomUUID()}`;
 }
 
 function subjectDescription(context: JournalSlotFailureContext): string {

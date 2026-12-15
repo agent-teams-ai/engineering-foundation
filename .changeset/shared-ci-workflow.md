@@ -1,5 +1,6 @@
 ---
 "@agent-teams/engineering-foundation": minor
+"@agent-teams/feature-module-standard": patch
 ---
 
 Add opt-in declarative GitHub CI workflows with one shared cadence generator,
@@ -15,3 +16,6 @@ maintained starter, do not enable this capability on upgrade. The starter has no
 implicit migration: it retains its current CI until an explicit declaration and
 consumer qualification are reviewed. No change to CMS, product runtime or the
 existing Quality Gate Runner execution contract.
+
+Refresh FMS's exact development dependency on Foundation in its published
+manifest; the compatible optional peer range and FMS contract stay unchanged.

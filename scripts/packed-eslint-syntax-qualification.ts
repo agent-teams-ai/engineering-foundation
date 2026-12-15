@@ -109,9 +109,11 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     );
     // Admit only reviewed patch releases, never an unbounded fresh semver selection.
     // 11.0.12 is the signed upstream release containing the
-    // GHSA-49wm-jrhm-7jr8 cache-key fix.
+    // GHSA-49wm-jrhm-7jr8 cache-key fix. 11.0.13 retains the same
+    // dependency/engine contract and fixes literal brackets across brace
+    // alternatives (upstream signed tag 7bfca998227b6ccbc696d89b551777978741b72b).
     assert.ok(
-      ["11.0.10", "11.0.11", "11.0.12"].includes(version),
+      ["11.0.10", "11.0.11", "11.0.12", "11.0.13"].includes(version),
       "Unadmitted minimatch: " + version,
     );
   }

@@ -21,7 +21,12 @@ import { packAndInspectArtifact, snapshotVerifiedArtifact } from "../scripts/pac
 import { createPackFixture, qualifiedArchive } from "./pack-publishable-artifacts-support.mjs";
 import { manifestFixtureRecord } from "./pack-manifest-authority-cases.ts";
 
-type InstalledSyntaxCase = "hardlinked" | "split-scope" | "source-link";
+type InstalledSyntaxCase =
+  | "hardlinked"
+  | "split-scope"
+  | "source-link"
+  | "reviewed-minimatch"
+  | "unreviewed-minimatch";
 
 async function installedSyntaxFixture(
   t: TestContext,
@@ -89,7 +94,14 @@ async function installedSyntaxFixture(
   }
   await packageRoot("eslint", "10.16.0");
   await packageRoot("@eslint/config-array", "1.0.0");
-  await packageRoot("minimatch", "11.0.10");
+  await packageRoot(
+    "minimatch",
+    scenario === "reviewed-minimatch"
+      ? "11.0.13"
+      : scenario === "unreviewed-minimatch"
+        ? "11.0.14"
+        : "11.0.10",
+  );
   await packageRoot("cross-spawn", "7.1.2");
   const parser = await packageRoot("eslint-parser-oxc", "0.1.1");
   const scope = await packageRoot("@typescript-eslint/scope-manager", "8.73.0");
@@ -147,6 +159,8 @@ const target = join(consumer, "copied-presets");
 if (scenario === "source-link") {
   await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /Candidate must resolve from this installation/);
   await assert.rejects(copyInstalledToolchainPresets(target), /Fixture dependency escapes installed graph/);
+} else if (scenario === "unreviewed-minimatch") {
+  await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /Unadmitted minimatch: 11\\.0\\.14/);
 } else if (scenario === "split-scope") {
   await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /same installed scope package/);
 } else {
@@ -332,7 +346,13 @@ async function assertWildcardArtifact(t: TestContext, scenario: string): Promise
 }
 
 export function registerManifestQualificationTests(): void {
-  for (const scenario of ["hardlinked", "split-scope", "source-link"] as const) {
+  for (const scenario of [
+    "hardlinked",
+    "split-scope",
+    "source-link",
+    "reviewed-minimatch",
+    "unreviewed-minimatch",
+  ] as const) {
     void test(`installed ESLint metadata retains its package graph: ${scenario}`, async (t) => {
       await qualifyInstalledSyntaxFixture(await installedSyntaxFixture(t, scenario));
     });

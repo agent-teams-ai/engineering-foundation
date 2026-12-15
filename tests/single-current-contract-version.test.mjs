@@ -28,6 +28,7 @@ const enumeratedNonV1SchemaPathsByRoot = new Map([
       "schemas/documentation-local-references/v2.schema.json",
       "schemas/foundation-config/v2.schema.json",
       "schemas/foundation-config/v3.schema.json",
+      "schemas/foundation-config/v4.schema.json",
       transactionEnvelopeV2Path,
       "schemas/package-public-api-compatibility/v2.schema.json",
       "schemas/quality-gate-runner/v2.schema.json",

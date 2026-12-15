@@ -1011,7 +1011,8 @@
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
         "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
-        "packages/engineering-foundation/src/source-graph.ts"
+        "packages/engineering-foundation/src/source-graph.ts",
+        "packages/engineering-foundation/src/ci-workflow.ts"
       ],
       "moduleAssembly": [
         "packages/engineering-foundation/src/index.ts",
@@ -1028,7 +1029,8 @@
         "packages/engineering-foundation/src/sdk-growth-authority.ts",
         "packages/engineering-foundation/src/sdk-generation.ts",
         "packages/engineering-foundation/src/ratchet.ts",
-        "packages/engineering-foundation/src/source-graph.ts"
+        "packages/engineering-foundation/src/source-graph.ts",
+        "packages/engineering-foundation/src/ci-workflow.ts"
       ],
       "generatedRoots": [],
       "exceptions": [
@@ -2017,6 +2019,33 @@
             }
           ],
           "testRoots": ["tests/features/quality-coverage"]
+        },
+        {
+          "id": "repository-ci-workflow",
+          "role": "platform",
+          "layers": [
+            {
+              "role": "application",
+              "roots": [
+                "packages/engineering-foundation/src/capabilities/repository-ci-workflow/application",
+                "packages/engineering-foundation/src/capabilities/repository-ci-workflow/schemas.ts"
+              ]
+            },
+            {
+              "role": "adapters",
+              "roots": [
+                "packages/engineering-foundation/src/capabilities/repository-ci-workflow/adapters"
+              ]
+            },
+            {
+              "role": "composition",
+              "roots": [
+                "packages/engineering-foundation/src/capabilities/repository-ci-workflow/api.ts",
+                "packages/engineering-foundation/src/capabilities/repository-ci-workflow/module.ts"
+              ]
+            }
+          ],
+          "testRoots": ["packages/engineering-foundation/tests/ci-workflow.test.ts"]
         }
       ],
       "testRoots": ["tests", "packages/engineering-foundation/tests"]
@@ -2242,9 +2271,7 @@
           "layers": [
             {
               "role": "adapters",
-              "roots": [
-                "packages/stack-toolchain/src/features/eslint-syntax/adapters"
-              ]
+              "roots": ["packages/stack-toolchain/src/features/eslint-syntax/adapters"]
             }
           ],
           "testRoots": [

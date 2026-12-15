@@ -147,6 +147,7 @@ function createFixtureServices(
       };
     },
     localMode: createLocalMode(events),
+    ciWorkflowRender: async () => "name: CI\n",
     qualityGate: async (input) => {
       if (input.command !== "gate.run") {
         return false;

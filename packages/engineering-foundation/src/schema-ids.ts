@@ -20,8 +20,11 @@ import { REPOSITORY_SECURITY_BASELINE_SCHEMA_IDS } from "./capabilities/reposito
 import { SCAFFOLDING_SCHEMA_IDS } from "./scaffolding/schemas.js";
 import { WORKSPACE_DEPENDENCY_DECLARATIONS_SCHEMA_IDS } from "./capabilities/workspace-dependency-declarations/schemas.js";
 
+import { CI_WORKFLOW_SCHEMA_IDS } from "./capabilities/repository-ci-workflow/schemas.js";
+
 const { schemaIds: FOUNDATION_SCHEMA_IDS, firstSchemaId } = createSchemaList([
   SOURCE_DEPENDENCIES_SCHEMA_IDS,
+  CI_WORKFLOW_SCHEMA_IDS,
   CONTRACT_JSON_SCHEMA_RELEASES_SCHEMA_IDS,
   CONTRACT_PROTOBUF_EVOLUTION_SCHEMA_IDS,
   DOCUMENTATION_LOCAL_REFERENCES_SCHEMA_IDS,

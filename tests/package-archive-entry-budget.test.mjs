@@ -13,6 +13,21 @@ import { preparePackages } from "../scripts/prepare-package.mjs";
 import { tarArchive } from "./pack-publishable-artifacts-support.mjs";
 
 const FOUNDATION_PACKAGE = "@agent-teams/engineering-foundation";
+const EXPECTED_CI_WORKFLOW_ARTIFACTS = Object.freeze([
+  ...[
+    "dist/ci-workflow",
+    "dist/capabilities/repository-ci-workflow/api",
+    "dist/capabilities/repository-ci-workflow/module",
+    "dist/capabilities/repository-ci-workflow/schemas",
+    "dist/capabilities/repository-ci-workflow/adapters/workflow-yaml",
+    "dist/capabilities/repository-ci-workflow/application/model",
+    "dist/capabilities/repository-ci-workflow/application/derive-fields",
+    "dist/capabilities/repository-ci-workflow/application/parse-policy",
+    "dist/capabilities/repository-ci-workflow/application/validate-workflow",
+  ].flatMap((stem) => [".d.ts", ".d.ts.map", ".js", ".js.map"].map((suffix) => `${stem}${suffix}`)),
+  "schemas/repository-ci-workflow/v1.schema.json",
+  "schemas/foundation-config/v4.schema.json",
+]);
 const EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS = Object.freeze([
   "dist/process-execution/windows-control-retirement.d.ts",
   "dist/process-execution/windows-control-retirement.d.ts.map",
@@ -177,15 +192,15 @@ test("keeps the Foundation archive exception package-specific and bounded", () =
     () => inspectCompressedTarArchive(archiveWithEntries(2_501)),
     /too many entries: 2501/u,
   );
-  const atFoundationLimit = archiveWithEntries(2_992);
+  const atFoundationLimit = archiveWithEntries(3_030);
   assert.throws(() => inspectCompressedTarArchive(atFoundationLimit), /too many entries/u);
   assert.equal(
     inspectCompressedTarArchive(atFoundationLimit, FOUNDATION_PACKAGE).entryCount,
-    2_992,
+    3_030,
   );
   assert.throws(
-    () => inspectCompressedTarArchive(archiveWithEntries(2_993), FOUNDATION_PACKAGE),
-    /too many entries: 2993/u,
+    () => inspectCompressedTarArchive(archiveWithEntries(3_031), FOUNDATION_PACKAGE),
+    /too many entries: 3031/u,
   );
 });
 
@@ -221,7 +236,7 @@ test("applies the same Foundation budget to archive listings", () => {
     "package/package.json",
     "package/LICENSE",
     "package/README.md",
-    ...Array.from({ length: 2_989 }, (_, index) => `package/dist/${index}.js`),
+    ...Array.from({ length: 3_027 }, (_, index) => `package/dist/${index}.js`),
   ];
   const input = {
     archiveBytes: Buffer.from("fixture"),
@@ -239,7 +254,7 @@ test("applies the same Foundation budget to archive listings", () => {
           ...Array.from({ length: 1 }, (_, index) => `package/dist/extra-${index}.js`),
         ].join("\n"),
       }),
-    /too many entries: 2993/u,
+    /too many entries: 3031/u,
   );
 });
 
@@ -265,22 +280,38 @@ test("admits the complete built Foundation package inventory and rejects one add
   }
   assert.equal(
     paths.size,
-    2_992,
+    3_030,
     "Requalify the complete package inventory when its membership changes",
   );
   assert.equal(
     createHash("sha256")
       .update([...paths].toSorted().join("\n") + "\n")
       .digest("hex"),
-    "ea8f676f631419b72f69209daed1863b44eaa67ee937b4048a91d0e07748617c",
+    "2e16bc544d2142781257946692c032930f31652e9a7b1157a89d897c68b2e42f",
     "The complete qualified package membership must remain exact",
+  );
+  assert.equal(EXPECTED_CI_WORKFLOW_ARTIFACTS.length, 38);
+  assert.equal(new Set(EXPECTED_CI_WORKFLOW_ARTIFACTS).size, 38);
+  for (const path of EXPECTED_CI_WORKFLOW_ARTIFACTS) {
+    assert.ok(paths.has(path), path);
+  }
+  const beforeSharedCiPaths = [...paths].filter(
+    (path) => !EXPECTED_CI_WORKFLOW_ARTIFACTS.includes(path),
+  );
+  assert.equal(beforeSharedCiPaths.length, 2_992);
+  assert.equal(
+    createHash("sha256")
+      .update(beforeSharedCiPaths.toSorted().join("\n") + "\n")
+      .digest("hex"),
+    "ea8f676f631419b72f69209daed1863b44eaa67ee937b4048a91d0e07748617c",
+    "Shared CI workflow artifacts must retain every previously qualified artifact",
   );
   assert.equal(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.length, 4);
   assert.equal(new Set(EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS).size, 4);
   for (const path of EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
-  const beforeWindowsControlRetirementPaths = [...paths].filter(
+  const beforeWindowsControlRetirementPaths = beforeSharedCiPaths.filter(
     (path) => !EXPECTED_WINDOWS_CONTROL_RETIREMENT_ARTIFACTS.includes(path),
   );
   assert.equal(beforeWindowsControlRetirementPaths.length, 2_988);
@@ -394,7 +425,7 @@ test("admits the complete built Foundation package inventory and rejects one add
         ...input,
         listing: [...listing, "package/dist/over-limit.js"].join("\n"),
       }),
-    /too many entries: 2993/u,
+    /too many entries: 3031/u,
   );
 });
 

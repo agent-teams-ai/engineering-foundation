@@ -35,6 +35,9 @@ export interface FoundationCommandServices<SchemaId extends string = string> {
     detach(consumerRoot: string): Promise<FoundationStatus>;
     status(consumerRoot: string): Promise<FoundationStatus>;
   };
+  readonly ciWorkflowRender: (
+    input: CapabilityInvocation & { readonly workflowId: string },
+  ) => Promise<string>;
   readonly qualityGate: (input: CommandInvocation) => Promise<boolean>;
   readonly qualityFormat: (
     input: CapabilityInvocation & { readonly scopeOnly: boolean },

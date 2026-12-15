@@ -7,7 +7,11 @@ export interface FoundationConfigInput {
     signal?: AbortSignal,
   ) => Promise<unknown>;
   readonly assertSchema: (
-    schemaId: "foundation-config/v1" | "foundation-config/v2" | "foundation-config/v3",
+    schemaId:
+      | "foundation-config/v1"
+      | "foundation-config/v2"
+      | "foundation-config/v3"
+      | "foundation-config/v4",
     input: unknown,
     phase: string,
   ) => Promise<void>;

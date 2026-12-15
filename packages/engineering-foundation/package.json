@@ -22,6 +22,7 @@
     "schemas/architecture-source-dependencies/v1.schema.json",
     "schemas/architecture-source-dependencies/v2.schema.json",
     "schemas/architecture-source-dependencies/v3.schema.json",
+    "schemas/repository-ci-workflow/v1.schema.json",
     "schemas/contract-json-schema-release-baseline/v1.schema.json",
     "schemas/contract-json-schema-releases/v1.schema.json",
     "schemas/contract-protobuf-breaking-qualification/v1.schema.json",
@@ -33,6 +34,7 @@
     "schemas/foundation-config/v1.schema.json",
     "schemas/foundation-config/v2.schema.json",
     "schemas/foundation-config/v3.schema.json",
+    "schemas/foundation-config/v4.schema.json",
     "schemas/foundation-check-report/v1.schema.json",
     "schemas/foundation-transaction-envelope/v2.schema.json",
     "schemas/governance-architecture-decision-baseline/v1.schema.json",
@@ -110,7 +112,11 @@
       "import": "./dist/sdk-growth-authority.js"
     },
     "./schemas/*": "./schemas/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ci-workflow": {
+      "types": "./dist/ci-workflow.d.ts",
+      "import": "./dist/ci-workflow.js"
+    }
   },
   "publishConfig": {
     "access": "public",

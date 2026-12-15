@@ -66,6 +66,11 @@ import {
   RULES_BY_ID as WORKSPACE_RULES_BY_ID,
 } from "../capabilities/workspace-dependency-declarations/module.js";
 
+import {
+  createCiWorkflowCapability,
+  CI_WORKFLOW_RULES_BY_ID,
+} from "../capabilities/repository-ci-workflow/module.js";
+
 export type {
   CapabilityModuleDescriptor,
   RuleExplanation,
@@ -76,6 +81,7 @@ const readAcceptedArchitectureDecisionEvidence = (
 ) => readAcceptedEvidence(input, assertSchema);
 
 export const CAPABILITY_MODULES: readonly CapabilityModuleDescriptor[] = createCapabilityModules([
+  createCapabilityModule(createCiWorkflowCapability({ assertSchema }), CI_WORKFLOW_RULES_BY_ID),
   createCapabilityModule(qualityCoverageCapability, QUALITY_COVERAGE_RULES_BY_ID),
   createCapabilityModule(formatCoverageCapability, FORMAT_COVERAGE_RULES_BY_ID),
   createCapabilityModule(

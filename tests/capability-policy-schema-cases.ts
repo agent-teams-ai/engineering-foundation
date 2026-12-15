@@ -43,15 +43,17 @@ async function assertReleasedSchemaInventory(): Promise<void> {
   const additionalSchemaIds = [
     "documentation-local-references/v2",
     "foundation-config/v3",
+    "foundation-config/v4",
     "quality-format-coverage/v1",
     "quality-source-coverage/v4",
     "quality-source-coverage/v5",
     "quality-source-topology/v1",
+    "repository-ci-workflow/v1",
   ];
   assert.equal(new Set(releasedIds).size, releasedIds.length);
   assert.equal(releasedIds.filter((id) => !additionalSchemaIds.includes(id)).length, 44);
   const expectedIds = new Set([...releasedIds, ...additionalSchemaIds]);
-  assert.equal(expectedIds.size, 50);
+  assert.equal(expectedIds.size, 52);
   assert.deepEqual(FOUNDATION_SCHEMA_IDS.toSorted(), [...expectedIds].toSorted());
   for (const schema of schemas) {
     const bytes = await readFile(`packages/engineering-foundation/${schema.path}`);
@@ -65,7 +67,7 @@ async function assertReleasedSchemaInventory(): Promise<void> {
 
 function registerSchemaCatalogCases(): void {
   void test("schema contribution assembly preserves every published source byte and dependency registration", async () => {
-    assert.equal(FOUNDATION_SCHEMA_IDS.length, 50);
+    assert.equal(FOUNDATION_SCHEMA_IDS.length, 52);
     await assertReleasedSchemaInventory();
 
     assert.ok(FOUNDATION_SCHEMA_IDS.includes("workspace-dependency-declarations/v2"));

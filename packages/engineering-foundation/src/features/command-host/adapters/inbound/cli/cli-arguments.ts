@@ -23,6 +23,7 @@ const MAX_POSITIONAL_ARGUMENTS: Readonly<Record<string, number>> = Object.freeze
   baseline: 1,
   attach: 1,
   check: 1,
+  ci: 2,
   quality: 1,
   detach: 0,
   explain: 1,

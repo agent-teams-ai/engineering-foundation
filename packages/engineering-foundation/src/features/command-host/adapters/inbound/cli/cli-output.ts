@@ -76,6 +76,7 @@ export function printHelp(): void {
   agent-teams-foundation agent-workflow check-changed [--base <ref>] [--consumer <path>] [--format text|json]
   agent-teams-foundation agent-workflow instructions <repository-file> [--consumer <path>] [--format text|json]
   agent-teams-foundation gate run <profile> [--consumer <path>] [--format text|json]
+  agent-teams-foundation ci render <workflow-id> [--consumer <path>]
   agent-teams-foundation quality check [--scope-only] [--consumer <path>] [--format text|json]
   agent-teams-foundation quality format [--scope-only] [--consumer <path>] [--format text|json]
   agent-teams-foundation baseline check|init|prune --config <findings-baseline.yaml> [--consumer <path>] [--format text|json]

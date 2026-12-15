@@ -126,7 +126,7 @@ test("shares bounded diagnostics through the released v1 report contract", async
   assert.equal(ajv.validate(v1.$id, report), true, JSON.stringify(ajv.errors));
 });
 
-test("keeps all 13 capability wrappers on the exact bounded phase inventory", async () => {
+test("keeps all 14 capability wrappers on the exact bounded phase inventory", async () => {
   const capabilitiesRoot = new URL(
     "../packages/engineering-foundation/src/capabilities/",
     import.meta.url,
@@ -141,6 +141,7 @@ test("keeps all 13 capability wrappers on the exact bounded phase inventory", as
     ["public-api-compatibility", "public-api-compatibility-execution"],
     ["quality-gate-runner", "quality-gate-runner-execution"],
     ["repository-agent-workflow", "repository-agent-workflow-execution"],
+    ["repository-ci-workflow", "ci-workflow-execution"],
     ["repository-security-baseline", "repository-security-execution"],
     ["source-dependencies", "source-dependency-execution"],
     ["suppression-governance", "suppression-governance-execution"],

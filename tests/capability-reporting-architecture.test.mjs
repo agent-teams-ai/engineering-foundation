@@ -90,6 +90,7 @@ test("selected modules retain construction order and registry projection identit
     "features/validation-reporting/api",
   );
   const selections = [
+    ["capabilities/repository-ci-workflow/module", "CI_WORKFLOW_RULES_BY_ID"],
     ["features/quality-coverage/api", "QUALITY_COVERAGE_RULES_BY_ID"],
     ["features/quality-coverage/api", "FORMAT_COVERAGE_RULES_BY_ID"],
     ["capabilities/contract-json-schema-releases/module", "JSON_SCHEMA_RELEASE_RULES_BY_ID"],
@@ -115,6 +116,7 @@ test("selected modules retain construction order and registry projection identit
   assert.deepEqual(
     CAPABILITY_MODULES.map(({ definition }) => definition.id),
     [
+      "repository.ci-workflow",
       "quality.source-coverage",
       "quality.format-coverage",
       "contract.json-schema-releases",

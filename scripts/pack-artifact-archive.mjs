@@ -86,7 +86,12 @@ const PACKAGE_MAX_ARCHIVE_ENTRIES = Object.freeze({
   // Exact census is 2,992; subtracting only these four outputs restores the
   // complete 2,988-member digest. Full membership and rejection of entry 2,993
   // remain enforced without headroom or changes to default and byte limits.
-  "@agent-teams/engineering-foundation": 2_992,
+  // Declarative CI workflows: +38 = nine named production TS compiler tuples
+  // plus repository-ci-workflow/v1 and foundation-config/v4 schemas. Exact
+  // census is 3,030; subtracting only these additions restores all 2,992
+  // previously qualified members and their membership digest. The full-inventory
+  // regression rejects entry 3,031; default and byte limits remain unchanged.
+  "@agent-teams/engineering-foundation": 3_030,
 });
 
 export function maximumArchiveEntries(packageName) {

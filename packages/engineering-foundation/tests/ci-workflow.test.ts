@@ -14,49 +14,13 @@ import {
 } from "../dist/ci-workflow.js";
 import { createManagedProcessExecutor } from "../dist/process-execution/module.js";
 
-const declaration = (): CiWorkflowDeclaration =>
-  parseCiWorkflowPolicy({
-    schemaVersion: 1,
-    workflows: [
-      {
-        id: "ci",
-        path: ".github/workflows/ci.yml",
-        mode: "deferred",
-        runName: "CI",
-        request: { job: "impact" },
-        feedbackJobs: ["cadence-tests"],
-        releaseBranches: [{ head: "changeset-release/main" }],
-        jobs: [
-          {
-            id: "docs",
-            role: "selective",
-            needs: ["impact", "cadence-tests"],
-            selection: {
-              job: "impact",
-              output: "tier",
-              values: ["docs"],
-              includeNonPullRequest: true,
-            },
-          },
-          {
-            id: "client",
-            role: "native",
-            name: { matrixKey: "profile", prefix: "client-" },
-            deferredPrefix: "deferred-",
-            needs: ["impact", "cadence-tests"],
-            guard: { results: ["cadence-tests"] },
-          },
-          {
-            id: "required",
-            role: "aggregate",
-            name: "Required native",
-            needs: ["impact", "cadence-tests", "client"],
-            guard: { results: ["cadence-tests", "client"] },
-          },
-        ],
-      },
-    ],
-  }).workflows[0]!;
+const yamlValue = (source: string): unknown => parseDocument(source).toJS() as unknown;
+const policyWorkflow = (source: string): CiWorkflowDeclaration =>
+  parseCiWorkflowPolicy(yamlValue(source)).workflows[0]!;
+const deferredPolicy = `{schemaVersion: 1, workflows: [{id: ci, path: .github/workflows/ci.yml, mode: deferred, runName: CI, request: {job: impact}, feedbackJobs: [cadence-tests], releaseBranches: [{head: changeset-release/main}], jobs: [   {id: docs, role: selective, needs: [impact, cadence-tests], selection: {job: impact, output: tier, values: [docs], includeNonPullRequest: true}}, {id: client, role: native, name: {matrixKey: profile, prefix: client-}, deferredPrefix: deferred-, needs: [impact, cadence-tests], guard: {results: [cadence-tests]}},   {id: required, role: aggregate, name: Required native, needs: [impact, cadence-tests, client], guard: {results: [cadence-tests, client]}} ]}]}`;
+const declaration = (): CiWorkflowDeclaration => policyWorkflow(deferredPolicy);
+const nativePolicy = `{schemaVersion: 1, workflows: [{id: native, path: .github/workflows/ci.yml, mode: unconditional, jobs: [{id: selection, role: native, name: selection, needs: []}, {id: check, role: native, name: {matrixKey: name, prefix: ''}, needs: [selection]}, {id: qualification, role: aggregate, name: native-qualification, needs: [selection, check]}]}]}`;
+const nativeDeclaration = (): CiWorkflowDeclaration => policyWorkflow(nativePolicy);
 
 const source = `name: CI
 on:
@@ -234,6 +198,17 @@ test("render preserves shared aggregate step aliases and refuses conflicting gua
     .replace("outputs: {tier:", "outputs: &request-outputs {requested: stale, tier:")
     .replace("  cadence-tests: {", "  cadence-tests: {outputs: *request-outputs, ");
   assert.throws(() => renderCiWorkflow(workflow, leaked), /unmanaged workflow data/u);
+  for (const ordered of [shared, { ...shared, jobs: shared.jobs.toReversed() }]) {
+    assert.deepEqual(validateCiWorkflowYaml(ordered, renderCiWorkflow(ordered, yaml)), []);
+    const correct = renderCiWorkflow(shared, yaml);
+    const changedAnchor = {
+      ...ordered,
+      jobs: ordered.jobs.map((job) =>
+        job.id === "required" ? { ...job, guard: { results: ["client"] } } : job,
+      ),
+    };
+    assert.throws(() => renderCiWorkflow(changedAnchor, correct), /shared alias/u);
+  }
   const rendered = renderCiWorkflow(shared, yaml);
   assert.deepEqual(validateCiWorkflowYaml(shared, rendered), []);
   assert.match(rendered, /&aggregate/u);
@@ -265,11 +240,17 @@ void test("render accepts identical direct guard aliases and rejects conflicting
   const aliased = document.toString({ lineWidth: 0 });
   const result = renderCiWorkflow(workflow, aliased);
   assert.match(result, /\*guard/u);
-  const conflicting = {
-    ...workflow,
-    jobs: workflow.jobs.with(1, { ...workflow.jobs[1]!, guard: { results: [] } }),
+  const auditJob = {
+    ...workflow.jobs[1]!,
+    id: "audit",
+    role: "aggregate" as const,
+    name: "Audit",
+    guard: { results: [] },
   };
-  assert.throws(() => renderCiWorkflow(conflicting, aliased), /shared alias/u);
+  const conflicting = { ...workflow, jobs: [...workflow.jobs, auditJob] };
+  for (const ordered of [conflicting, { ...conflicting, jobs: conflicting.jobs.toReversed() }]) {
+    assert.throws(() => renderCiWorkflow(ordered, aliased), /shared alias/u);
+  }
 });
 
 void test("render preserves an identical guard anchor used outside managed paths and rejects alias side effects", () => {
@@ -280,10 +261,7 @@ void test("render preserves an identical guard anchor used outside managed paths
   document.setIn(["jobs", "client", "steps", 1], document.createAlias(guard, "guard"));
   const anchored = document.toString({ lineWidth: 0 });
   const result = renderCiWorkflow(workflow, anchored);
-  assert.deepEqual(
-    parseDocument(result).toJS() as unknown,
-    parseDocument(anchored).toJS() as unknown,
-  );
+  assert.deepEqual(yamlValue(result), yamlValue(anchored));
   assert.match(result, /\*guard/u);
   const environment = document.getIn(["jobs", "client", "steps", 0, "env"], true);
   assert.ok(isMap(environment));
@@ -295,15 +273,12 @@ void test("render preserves an identical guard anchor used outside managed paths
     }),
   );
   const nested = document.toString({ lineWidth: 0 });
-  assert.deepEqual(
-    parseDocument(renderCiWorkflow(workflow, nested)).toJS() as unknown,
-    document.toJS() as unknown,
-  );
+  assert.deepEqual(yamlValue(renderCiWorkflow(workflow, nested)), document.toJS() as unknown);
   const event = document.getIn(["on", "pull_request", "types", 0], true);
   assert.ok(isScalar(event));
   document.setIn(["env", "SHARED_EVENT"], document.createAlias(event, "event"));
   assert.deepEqual(
-    parseDocument(renderCiWorkflow(workflow, document.toString())).toJS() as unknown,
+    yamlValue(renderCiWorkflow(workflow, document.toString())),
     document.toJS() as unknown,
   );
   const changed = {
@@ -313,32 +288,68 @@ void test("render preserves an identical guard anchor used outside managed paths
   assert.throws(() => renderCiWorkflow(changed, anchored), /unmanaged workflow data/u);
 });
 
+void test("render applies managed alias deletions and replacements atomically", () => {
+  const workflow = nativeDeclaration();
+  for (const [condition, needs] of [
+    ["", "    needs: &deps []\n"],
+    ['    if: &condition "${{ always() }}"\n', ""],
+  ]) {
+    const selected = needs ? "    needs: *deps\n" : "    if: *condition\n";
+    const aggregate = condition ? "    if: *condition\n" : "";
+    const yaml = `on: {pull_request: null}\njobs:\n  selection:\n${condition}${needs}    steps: [{run: select}]\n  check:\n${selected}    steps: [{run: check}]\n  qualification:\n${aggregate}    steps: [{run: aggregate}]\n`;
+    const rendered = renderCiWorkflow(workflow, yaml);
+    assert.deepEqual(validateCiWorkflowYaml(workflow, rendered), []);
+    const alias = condition ? "condition" : "deps";
+    assert.throws(
+      () => renderCiWorkflow(workflow, `${yaml}env: {DANGLING: *${alias}}\n`),
+      /alias/u,
+    );
+  }
+  const deferred = source
+    .replace("    outputs:", "    needs: &deps []\n    outputs:")
+    .replace("  cadence-tests: {", "  cadence-tests: {needs: *deps, ")
+    .replace("  client:\n", "  client:\n    needs: *deps\n");
+  assert.deepEqual(
+    validateCiWorkflowYaml(declaration(), renderCiWorkflow(declaration(), deferred)),
+    [],
+  );
+  const requested = parseDocument(
+    renderCiWorkflow(
+      declaration(),
+      source.replace("jobs:\n", "concurrency: {group: placeholder}\njobs:\n"),
+    ),
+  );
+  requested.setIn(["concurrency", "group"], field(declaration(), "jobs", "impact", "if"));
+  const condition = requested.getIn(["concurrency", "group"], true);
+  assert.ok(isScalar(condition));
+  requested.setIn(["jobs", "impact", "if"], requested.createAlias(condition, "condition"));
+  assert.deepEqual(
+    validateCiWorkflowYaml(declaration(), renderCiWorkflow(declaration(), requested.toString())),
+    [],
+  );
+  const guarded = {
+    ...workflow,
+    jobs: workflow.jobs.map((job) =>
+      job.id === "qualification" ? { ...job, guard: { results: ["check"] } } : job,
+    ),
+  };
+  const input =
+    "on: {pull_request: null}\njobs:\n  selection: {steps: [{run: select}]}\n  check: {steps: [{run: check}]}\n  qualification: {steps: [{name: Validate CI qualification request, run: placeholder}]}\n";
+  const nested = parseDocument(renderCiWorkflow(guarded, input));
+  const result = nested.createNode("${{ needs.check.result }}");
+  nested.setIn(["jobs", "selection", "if"], result);
+  nested.setIn(
+    ["jobs", "qualification", "steps", 0, "env", "FOUNDATION_RESULT_0"],
+    nested.createAlias(result, "result"),
+  );
+  assert.deepEqual(
+    validateCiWorkflowYaml(guarded, renderCiWorkflow(guarded, nested.toString())),
+    [],
+  );
+});
+
 test("unconditional mode retains native names and requires the complete dependency closure", () => {
-  const workflow = parseCiWorkflowPolicy({
-    schemaVersion: 1,
-    workflows: [
-      {
-        id: "native",
-        path: ".github/workflows/ci.yml",
-        mode: "unconditional",
-        jobs: [
-          { id: "selection", role: "native", name: "selection", needs: [] },
-          {
-            id: "check",
-            role: "native",
-            name: { matrixKey: "name", prefix: "" },
-            needs: ["selection"],
-          },
-          {
-            id: "qualification",
-            role: "aggregate",
-            name: "native-qualification",
-            needs: ["selection", "check"],
-          },
-        ],
-      },
-    ],
-  }).workflows[0]!;
+  const workflow = nativeDeclaration();
   const rendered = renderCiWorkflow(
     workflow,
     "on: {pull_request: null}\njobs:\n  selection: {steps: [{run: select}]}\n  check: {steps: [{run: native}]}\n  qualification: {steps: [{run: aggregate}]}\n",
@@ -410,21 +421,16 @@ test("strict policy and workflow admission rejects unknown versions, duplicates,
     { schemaVersion: 2, workflows: [workflow] },
     { schemaVersion: 1, workflows: [workflow, workflow] },
     { schemaVersion: 1, workflows: [{ ...workflow, command: "echo arbitrary" }] },
-    {
-      schemaVersion: 1,
-      workflows: [
-        {
-          ...workflow,
-          jobs: [{ id: "x", role: "selective", needs: ["impact"], name: "${{ arbitrary }}" }],
-        },
-      ],
-    },
-    {
-      schemaVersion: 1,
-      workflows: [{ ...workflow, jobs: [{ id: "x", role: "selective", needs: ["impact", "x"] }] }],
-    },
   ]) {
     assert.throws(() => parseCiWorkflowPolicy(policy));
+  }
+  for (const jobs of [
+    [{ id: "x", role: "selective", needs: ["impact"], name: "${{ arbitrary }}" }],
+    [{ id: "x", role: "selective", needs: ["impact", "x"] }],
+  ]) {
+    assert.throws(() =>
+      parseCiWorkflowPolicy({ schemaVersion: 1, workflows: [{ ...workflow, jobs }] }),
+    );
   }
   let getterCalls = 0;
   const accessorPolicy = {
@@ -447,17 +453,10 @@ test("strict policy and workflow admission rejects unknown versions, duplicates,
   });
   assert.throws(() => parseCiWorkflowPolicy({ schemaVersion: 1, workflows: accessorWorkflows }));
   assert.equal(getterCalls, 0);
-  const missingPrototypeJob = parseCiWorkflowPolicy({
-    schemaVersion: 1,
-    workflows: [
-      {
-        id: "prototype",
-        path: ".github/workflows/ci.yml",
-        mode: "unconditional",
-        jobs: [{ id: "__proto__", role: "native", needs: [] }],
-      },
-    ],
-  }).workflows[0]!;
+  const missingPrototypeJob: CiWorkflowDeclaration = {
+    ...nativeDeclaration(),
+    jobs: [{ id: "__proto__", role: "native", needs: [] }],
+  };
   assert.ok(
     validateCiWorkflow(missingPrototypeJob, { on: { pull_request: null }, jobs: {} }).length > 0,
   );

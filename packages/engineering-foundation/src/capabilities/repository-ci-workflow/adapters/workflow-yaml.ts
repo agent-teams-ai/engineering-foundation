@@ -64,8 +64,6 @@ function workflowDocument(source: string) {
       invalidCiWorkflow("Explicit YAML tags are not supported in workflows.");
     }
   });
-  // Resolve aliases here too, so rendering never bypasses the expansion bound.
-  document.toJS({ maxAliasCount: 100 });
   return document;
 }
 export function validateCiWorkflowYaml(
@@ -93,35 +91,62 @@ function replaceManagedField(
     document.setIn(path, replacement);
   }
 }
+function resolvedPath(value: unknown, path: CiWorkflowField["path"]): unknown {
+  let result = value;
+  for (const key of path) {
+    result =
+      typeof result === "object" && result !== null && Object.hasOwn(result, key)
+        ? (result as Record<string | number, unknown>)[key]
+        : undefined;
+  }
+  return result;
+}
+/** Materialize only owned alias nodes from the closed expected values. Keep
+ * surrounding conforming nodes, including nested anchors and comments. */
+function materializeFieldAliases(
+  document: ReturnType<typeof workflowDocument>,
+  field: CiWorkflowField,
+  existing: unknown,
+): void {
+  if (isAlias(existing)) {
+    replaceManagedField(document, field.path, field.value, existing);
+  } else if (typeof field.value === "object" && field.value !== null) {
+    for (const [key, value] of Object.entries(field.value)) {
+      const segment = Array.isArray(field.value) ? Number(key) : key;
+      const path = [...field.path, segment];
+      materializeFieldAliases(document, { path, value }, document.getIn(path, true));
+    }
+  }
+}
 /** Return reviewable YAML; this function never reads or writes a repository. */
 export function renderCiWorkflow(declaration: CiWorkflowDeclaration, source: string): string {
   const document = workflowDocument(source);
+  const original: unknown = document.toJS({ maxAliasCount: 100 });
   const fields = deriveCiWorkflowFields(declaration);
-  const before = unmanagedTree(document.toJS({ maxAliasCount: 100 }) as unknown, fields);
-  const jobs = document.get("jobs", true);
-  if (jobs === undefined) {
+  const before = unmanagedTree(original, fields);
+  if (document.get("jobs", true) === undefined) {
     invalidCiWorkflow("Cannot render a workflow without jobs.");
   }
-  for (const { path, value } of fields) {
-    if (path[0] === "jobs" && document.getIn(path.slice(0, 2), true) === undefined) {
-      invalidCiWorkflow(`Cannot render missing declared job ${String(path[1])}.`);
+  // Capture aliases before staging: an anchor may change later in either order.
+  const planned = fields.map((field) => {
+    if (field.path[0] === "jobs" && document.getIn(field.path.slice(0, 2), true) === undefined) {
+      invalidCiWorkflow(`Cannot render missing declared job ${String(field.path[1])}.`);
     }
-    const existing = document.getIn(path, true);
-    // Keep conforming nodes intact, including nested anchors and comments.
-    let resolved: unknown = document.toJS({ maxAliasCount: 100 });
-    for (const key of path) {
-      resolved =
-        typeof resolved === "object" && resolved !== null && Object.hasOwn(resolved, key)
-          ? (resolved as Record<string | number, unknown>)[key]
-          : undefined;
-    }
-    if (isDeepStrictEqual(resolved, value)) {
+    const existing = document.getIn(field.path, true);
+    return {
+      ...field,
+      existing,
+      deferredGuard: field.path.at(-1) === 0 && (existing === undefined || isAlias(existing)),
+    };
+  });
+  for (const field of planned) {
+    const { path, value, existing, deferredGuard } = field;
+    if (deferredGuard) {
       continue;
     }
-    if (path.at(-1) === 0 && (existing === undefined || isAlias(existing))) {
-      invalidCiWorkflow(
-        "A managed first-step guard requires an existing direct step or a shared alias with an identical guard.",
-      );
+    if (isDeepStrictEqual(resolvedPath(original, path), value)) {
+      materializeFieldAliases(document, field, existing);
+      continue;
     }
     if (
       path.at(-1) === 0 &&
@@ -140,14 +165,22 @@ export function renderCiWorkflow(declaration: CiWorkflowDeclaration, source: str
     }
     replaceManagedField(document, path, value, existing);
   }
-  const after = unmanagedTree(document.toJS({ maxAliasCount: 100 }) as unknown, fields);
-  if (!isDeepStrictEqual(before, after)) {
+  // Only the complete staged document is decoded. Temporary dangling aliases
+  // during an anchor deletion and managed-reference replacement are harmless.
+  const final: unknown = document.toJS({ maxAliasCount: 100 });
+  for (const { path, value } of fields) {
+    if (path.at(-1) === 0 && !isDeepStrictEqual(resolvedPath(final, path), value)) {
+      invalidCiWorkflow(
+        "A managed first-step guard requires an existing direct step or a shared alias with an identical guard.",
+      );
+    }
+  }
+  if (!isDeepStrictEqual(before, unmanagedTree(final, fields))) {
     invalidCiWorkflow("Rendering would change unmanaged workflow data through a YAML alias.");
   }
-  const rendered = document.toString({ lineWidth: 0 });
-  const violations = validateCiWorkflowYaml(declaration, rendered);
+  const violations = validateCiWorkflow(declaration, final);
   if (violations.length > 0) {
     invalidCiWorkflow(`Rendered workflow is invalid: ${violations[0]!.message}`);
   }
-  return rendered;
+  return document.toString({ lineWidth: 0 });
 }

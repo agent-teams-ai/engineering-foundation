@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { Document, isMap, isScalar, parseDocument } from "yaml";
 import {
   deriveCiWorkflowFields,
   parseCiWorkflowPolicy,
@@ -70,17 +70,11 @@ jobs:
     runs-on: ubuntu-24.04
     outputs: {tier: "\${{ steps.select.outputs.tier }}"}
     steps: [{id: select, run: echo local-selector}]
-  cadence-tests:
-    runs-on: ubuntu-24.04
-    steps: [{run: echo local-tests}]
-  docs:
-    runs-on: ubuntu-24.04
-    steps: [{run: echo local-docs}]
+  cadence-tests: {runs-on: ubuntu-24.04, steps: [{run: echo local-tests}]}
+  docs: {runs-on: ubuntu-24.04, steps: [{run: echo local-docs}]}
   client:
     runs-on: "\${{ matrix.runner }}"
-    strategy:
-      matrix:
-        include: [{profile: webkit, runner: macos-15}, {profile: firefox, runner: ubuntu-24.04}]
+    strategy: {matrix: {include: [{profile: webkit, runner: macos-15}, {profile: firefox, runner: ubuntu-24.04}]}}
     env: &shared {LOCAL: local-value}
     steps:
       - {name: Validate CI qualification request, run: echo guard-slot}
@@ -238,7 +232,7 @@ test("render preserves shared aggregate step aliases and refuses conflicting gua
   );
   const leaked = source
     .replace("outputs: {tier:", "outputs: &request-outputs {requested: stale, tier:")
-    .replace("  cadence-tests:\n", "  cadence-tests:\n    outputs: *request-outputs\n");
+    .replace("  cadence-tests: {", "  cadence-tests: {outputs: *request-outputs, ");
   assert.throws(() => renderCiWorkflow(workflow, leaked), /unmanaged workflow data/u);
   const rendered = renderCiWorkflow(shared, yaml);
   assert.deepEqual(validateCiWorkflowYaml(shared, rendered), []);
@@ -250,6 +244,73 @@ test("render preserves shared aggregate step aliases and refuses conflicting gua
     jobs: [...workflow.jobs, { ...common, guard: { results: ["client"] } }],
   };
   assert.throws(() => renderCiWorkflow(conflicting, yaml), /shared alias/u);
+});
+
+void test("render accepts identical direct guard aliases and rejects conflicting direct guards", () => {
+  const workflow = declaration();
+  const rendered = renderCiWorkflow(workflow, source);
+  const original = parseDocument(rendered);
+  const guard: unknown = original.getIn(["jobs", "client", "steps", 0]);
+  const serialized = new Document(guard)
+    .toString()
+    .trimEnd()
+    .split("\n")
+    .map((line) => `        ${line}`)
+    .join("\n");
+  const audit = `  audit:\n    runs-on: ubuntu-24.04\n    needs: [impact, cadence-tests]\n    steps:\n      - &guard\n${serialized}\n`;
+  const document = parseDocument(rendered.replace("  client:\n", `${audit}  client:\n`));
+  const template = document.getIn(["jobs", "audit", "steps", 0], true);
+  assert.ok(isMap(template));
+  document.setIn(["jobs", "client", "steps", 0], document.createAlias(template));
+  const aliased = document.toString({ lineWidth: 0 });
+  const result = renderCiWorkflow(workflow, aliased);
+  assert.match(result, /\*guard/u);
+  const conflicting = {
+    ...workflow,
+    jobs: workflow.jobs.with(1, { ...workflow.jobs[1]!, guard: { results: [] } }),
+  };
+  assert.throws(() => renderCiWorkflow(conflicting, aliased), /shared alias/u);
+});
+
+void test("render preserves an identical guard anchor used outside managed paths and rejects alias side effects", () => {
+  const workflow = declaration();
+  const document = parseDocument(renderCiWorkflow(workflow, source));
+  const guard = document.getIn(["jobs", "client", "steps", 0], true);
+  assert.ok(isMap(guard));
+  document.setIn(["jobs", "client", "steps", 1], document.createAlias(guard, "guard"));
+  const anchored = document.toString({ lineWidth: 0 });
+  const result = renderCiWorkflow(workflow, anchored);
+  assert.deepEqual(
+    parseDocument(result).toJS() as unknown,
+    parseDocument(anchored).toJS() as unknown,
+  );
+  assert.match(result, /\*guard/u);
+  const environment = document.getIn(["jobs", "client", "steps", 0, "env"], true);
+  assert.ok(isMap(environment));
+  document.setIn(
+    ["jobs", "client", "steps", 1],
+    document.createNode({
+      run: "echo native-payload",
+      env: document.createAlias(environment, "guard-env"),
+    }),
+  );
+  const nested = document.toString({ lineWidth: 0 });
+  assert.deepEqual(
+    parseDocument(renderCiWorkflow(workflow, nested)).toJS() as unknown,
+    document.toJS() as unknown,
+  );
+  const event = document.getIn(["on", "pull_request", "types", 0], true);
+  assert.ok(isScalar(event));
+  document.setIn(["env", "SHARED_EVENT"], document.createAlias(event, "event"));
+  assert.deepEqual(
+    parseDocument(renderCiWorkflow(workflow, document.toString())).toJS() as unknown,
+    document.toJS() as unknown,
+  );
+  const changed = {
+    ...workflow,
+    jobs: workflow.jobs.with(1, { ...workflow.jobs[1]!, guard: { results: [] } }),
+  };
+  assert.throws(() => renderCiWorkflow(changed, anchored), /unmanaged workflow data/u);
 });
 
 test("unconditional mode retains native names and requires the complete dependency closure", () => {

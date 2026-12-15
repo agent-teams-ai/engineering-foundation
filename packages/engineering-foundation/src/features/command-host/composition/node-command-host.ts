@@ -1,3 +1,4 @@
+import { renderDeclaredCiWorkflow } from "../../../capabilities/repository-ci-workflow/module.js";
 import {
   runPublicApiAudit,
   runNativePublicApiTransition,
@@ -52,7 +53,8 @@ export interface CommandHostDependencies<SchemaId extends string> {
     PublicApiAuditSchemaAssertion &
     NativeTransitionSchemaAssertion &
     Parameters<typeof createNodeAgentWorkflowCommands>[2] &
-    Parameters<typeof qualifyProtobufBreakingEvidence>[2];
+    Parameters<typeof qualifyProtobufBreakingEvidence>[2] &
+    Parameters<typeof renderDeclaredCiWorkflow>[1]["assertSchema"];
   readonly createFindingsBaselineCommands: (
     nodeExecutable: string,
     environment: Readonly<NodeJS.ProcessEnv>,
@@ -106,6 +108,7 @@ function createCommandServices<SchemaId extends string>(
       runner: createNodeProcessRunner(environment),
       now: systemNow,
     }),
+    ciWorkflowRender: (input) => renderDeclaredCiWorkflow(input, { assertSchema }),
     qualityGate: (input) => qualityGate(input, environment),
     qualityFormat: dependencies.createFormatCommand(processExecutor, environment),
     qualityCoverage: dependencies.createQualityCommand(

@@ -89,6 +89,8 @@ publication state; the language-neutral organization seed remains separate.
 
 ## Active bounded delivery
 
+- [Declarative CI workflows](reference/ci-workflow.md): shared cadence and guarded result names, with consumer-owned checks; producer release and GM/LMU adoption qualify separately.
+
 - [Docs delivery and context-link correctness](development/docs-context-link-correctness-plan.md): independently reviewed plan for a bounded public SDK link correction; implementation, qualification and npm delivery evidence tracked in PR #497.
 - [Docs query correctness and adoption clarity](development/docs-query-correctness-and-adoption-plan.md): failed-catalog evidence, actionable diagnostics and portable workflow clarification qualified and merged in PR #495; release and SDK follow-up tracked by the delivery plan.
 - [Optional Effect diagnostics integration](research/effect-diagnostics-integration-2026-11-25.md): plan for one optional Stack entry, installed GM/Effect consumers and a bounded compiler-cost sample; two plan-review rounds complete; implementation and qualification in progress.

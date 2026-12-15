@@ -137,6 +137,14 @@ commands or plugins, static `check` never executes scripts, and installation or
 upgrade never activates a profile. See the
 [quality gate runner reference](../../docs/reference/quality-gate-runner.md).
 
+The opt-in `repository.ci-workflow` capability generates and validates the common
+GitHub cadence from consumer declarations. Existing selectors, checks, native
+profiles and release logic stay in the consumer. Root configuration v4 adds this
+capability without changing historical schemas. See the
+[CI workflow contract](../../docs/reference/ci-workflow.md) for managed fields,
+reviewable rendering and qualification limits. Public registry adoption remains
+separate from candidate source qualification.
+
 Foundation 4.0 introduced `quality-source-coverage/v5`. Consumers
 declare neutral source, package, test and tooling paths, one Stack Toolchain
 configuration and an invocation time budget. The checker observes those inputs

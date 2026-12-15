@@ -996,6 +996,7 @@ boundaries:
         - foundation.configuration-input.composition
         - foundation.source-inventory.composition
         - foundation.workspace-inventory.composition
+        - capability.repository-ci-workflow.composition
       packages: []
       builtins: []
       runtimeReferences: []
@@ -1003,6 +1004,92 @@ boundaries:
       - packages/engineering-foundation/src/composition/foundation-check.ts
       - packages/engineering-foundation/src/composition/rule-registry.ts
       - packages/engineering-foundation/src/composition/sdk-growth-authority.ts
+  - id: foundation.ci-workflow
+    roots:
+      - packages/engineering-foundation/src/ci-workflow.ts
+    packageExports:
+      - ./ci-workflow
+    allow:
+      boundaries:
+        - capability.repository-ci-workflow.composition
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints: []
+  - id: capability.repository-ci-workflow.application
+    roots:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/application
+    allow:
+      boundaries:
+        - foundation.validation-reporting.application
+        - foundation.source-inventory.application
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/application/model.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/application/parse-policy.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/application/derive-fields.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/application/validate-workflow.ts
+  - id: capability.repository-ci-workflow.adapters
+    roots:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/adapters
+    allow:
+      boundaries:
+        - capability.repository-ci-workflow.application
+      packages:
+        - yaml
+      builtins:
+        - node:util
+      runtimeReferences: []
+    entrypoints:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/adapters/workflow-yaml.ts
+  - id: capability.repository-ci-workflow.composition
+    roots:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/module.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/api.ts
+    allow:
+      boundaries:
+        - capability.repository-ci-workflow.application
+        - capability.repository-ci-workflow.adapters
+        - foundation.configuration-input.composition
+        - foundation.source-inventory.composition
+        - foundation.validation-reporting.application
+      packages: []
+      builtins:
+        - node:path
+      runtimeReferences: []
+    entrypoints:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/module.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/api.ts
+  - id: foundation.schema-contribution.repository-ci-workflow
+    roots:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/schemas.ts
+    allow:
+      boundaries: []
+      packages: []
+      builtins: []
+      runtimeReferences: []
+    entrypoints:
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/schemas.ts
+  - id: foundation.tests.ci-workflow
+    dependencyMode: development
+    roots:
+      - packages/engineering-foundation/tests/ci-workflow.test.ts
+    allow:
+      boundaries:
+        - foundation.ci-workflow
+        - foundation.process-execution.composition
+      packages:
+        - yaml
+      builtins:
+        - node:assert/strict
+        - node:test
+        - node:fs/promises
+        - node:os
+        - node:path
+      runtimeReferences: []
+    entrypoints: []
   - id: capability.repository-agent-workflow.application
     roots:
       - packages/engineering-foundation/src/capabilities/repository-agent-workflow/application
@@ -3643,6 +3730,7 @@ boundaries:
         - foundation.local-mode.adapters
         - foundation.local-mode.composition
         - foundation.local-mode.application
+        - capability.repository-ci-workflow.composition
       packages: []
       builtins: []
       runtimeReferences: []
@@ -3696,6 +3784,7 @@ boundaries:
         - foundation.schema-contribution.repository-security-baseline
         - foundation.schema-contribution.scaffolding
         - foundation.schema-contribution.workspace-dependency-declarations
+        - foundation.schema-contribution.repository-ci-workflow
       packages: []
       builtins: []
       runtimeReferences: []

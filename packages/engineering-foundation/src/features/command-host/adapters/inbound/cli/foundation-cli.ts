@@ -157,6 +157,38 @@ async function runProtobufQualificationCommand<SchemaId extends string>(
   return true;
 }
 
+async function runCiWorkflowCommand<SchemaId extends string>(
+  services: FoundationCommandServices<SchemaId>,
+  parsed: ParsedArguments,
+): Promise<boolean> {
+  if (parsed.command !== "ci") {
+    return false;
+  }
+  if (parsed.positional[0] !== "render" || parsed.positional.length !== 2) {
+    throw invalidCommand("ci render requires exactly one declared workflow ID.");
+  }
+  if (parsed.format !== "text") {
+    throw invalidCommand("ci render produces YAML and requires text output.");
+  }
+  const settings = await services.readConfig(parsed.consumerRoot);
+  const declaration = settings.declaredCapabilities.find(
+    ({ id }) => id === "repository.ci-workflow",
+  );
+  if (declaration === undefined) {
+    throw invalidCommand("Declare repository.ci-workflow before rendering CI workflows.");
+  }
+  const source = await services.cancellation.withSignal(["SIGINT", "SIGTERM"], (signal) =>
+    services.ciWorkflowRender({
+      consumerRoot: parsed.consumerRoot,
+      configPath: declaration.configPath,
+      workflowId: parsed.positional[1]!,
+      signal,
+    }),
+  );
+  process.stdout.write(source);
+  return true;
+}
+
 async function runAgentWorkflowCommand<SchemaId extends string>(
   services: FoundationCommandServices<SchemaId>,
   parsed: ParsedArguments,
@@ -362,6 +394,7 @@ async function main<SchemaId extends string>(
     services.qualityGate,
     () => runQualityCommand(services, quality, json),
     () => runBaselineCommand(services, baseline, json),
+    (input) => runCiWorkflowCommand(services, input),
     (input) => runAgentWorkflowCommand(services, input),
     (input) => runProtobufQualificationCommand(services, input, json),
     () => runCheckCommand(services, check, json),

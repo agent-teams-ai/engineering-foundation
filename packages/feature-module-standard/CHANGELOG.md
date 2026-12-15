@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.17
+
+### Patch Changes
+
+- [#546](https://github.com/agent-teams-ai/engineering-foundation/pull/546) [`a5da4ba`](https://github.com/agent-teams-ai/engineering-foundation/commit/a5da4baa122ae1a6e2c462505d5c03602fdf2d4c) Thanks [@777genius](https://github.com/777genius)! - Add opt-in declarative GitHub CI workflows with one shared cadence generator,
+  managed-field drift validation and reviewed YAML rendering. Preserve consumer
+  selectors, native payloads, platforms, required names and release ownership.
+  Expose the pure `ci-workflow` API and root configuration v4 without changing
+  historical schema bytes. Ordinary Draft reopen events cannot displace queued
+  explicit qualification; changed head/base work still follows cancellation rules.
+
+  Consumer impact: GM and LMU adoption is tracked in this delivery, using exact
+  published pins after artifact qualification. Existing consumers, including the
+  maintained starter, do not enable this capability on upgrade. The starter has no
+  implicit migration: it retains its current CI until an explicit declaration and
+  consumer qualification are reviewed. No change to CMS, product runtime or the
+  existing Quality Gate Runner execution contract.
+
+  Refresh FMS's exact development dependency on Foundation in its published
+  manifest; the compatible optional peer range and FMS contract stay unchanged.
+
 ## 0.4.16
 
 ### Patch Changes

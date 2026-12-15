@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/engineering-foundation",
-  "packageVersion": "4.3.3",
+  "packageVersion": "4.4.0",
   "status": "release-candidate",
   "wildcardExports": [
     {
@@ -23,6 +23,7 @@
         "schemas/foundation-config/v1.schema.json",
         "schemas/foundation-config/v2.schema.json",
         "schemas/foundation-config/v3.schema.json",
+        "schemas/foundation-config/v4.schema.json",
         "schemas/foundation-transaction-envelope/v2.schema.json",
         "schemas/governance-architecture-decision-baseline/v1.schema.json",
         "schemas/governance-architecture-decisions/v1.schema.json",
@@ -48,6 +49,7 @@
         "schemas/quality-suppression-governance/v1.schema.json",
         "schemas/repository-agent-workflow/v1.schema.json",
         "schemas/repository-agent-workflow/v2.schema.json",
+        "schemas/repository-ci-workflow/v1.schema.json",
         "schemas/repository-security-baseline/v1.schema.json",
         "schemas/scaffold-authority-evidence/v1.schema.json",
         "schemas/scaffold-intent/v1.schema.json",
@@ -246,6 +248,16 @@
       "discriminators": {
         "schemaVersion": {
           "const": 3
+        }
+      }
+    },
+    {
+      "path": "schemas/foundation-config/v4.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/foundation-config/v4",
+      "digest": "sha256:a1c156c57b019f58124696a2e35395ec64d6e5be945b3867998ef36abcfeeb8e",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 4
         }
       }
     },
@@ -542,6 +554,16 @@
         },
         "schemaVersion": {
           "const": 2
+        }
+      }
+    },
+    {
+      "path": "schemas/repository-ci-workflow/v1.schema.json",
+      "id": "https://schemas.agent-teams.ai/engineering-foundation/repository-ci-workflow/v1",
+      "digest": "sha256:c22fe530b352cbab525cbb78643134f3c5fb1299da3771b049dc1cb641e17baa",
+      "discriminators": {
+        "schemaVersion": {
+          "const": 1
         }
       }
     },

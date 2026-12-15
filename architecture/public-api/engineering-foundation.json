@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/engineering-foundation",
-  "packageVersion": "4.3.3",
+  "packageVersion": "4.4.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -860,6 +860,228 @@
           "parentReference": "@agent-teams/engineering-foundation!",
           "parentKind": "EntryPoint",
           "signature": "export declare function parseFoundationPackageSelfCheck(value: unknown): FoundationPackageSelfCheck;"
+        }
+      ]
+    },
+    {
+      "exportPath": "./ci-workflow",
+      "items": [
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#feedbackJobs:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly feedbackJobs?: readonly string[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#jobs:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly jobs: readonly CiWorkflowJob[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#mode:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly mode: \"deferred\" | \"unconditional\";"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#releaseBranches:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly releaseBranches?: readonly {\n    readonly head: string;\n    readonly base?: string;\n}[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#request:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly request?: {\n    readonly job: string;\n};"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration#runName:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly runName?: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowDeclaration:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CiWorkflowDeclaration"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowField#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowField:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: readonly (string | number)[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowField#value:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowField:interface",
+          "parentKind": "Interface",
+          "signature": "readonly value: unknown;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowField:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CiWorkflowField"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#deferredPrefix:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly deferredPrefix?: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#guard:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly guard?: {\n    readonly results: readonly string[];\n};"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#name:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly name?: string | {\n    readonly matrixKey: string;\n    readonly prefix: string;\n};"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#needs:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly needs: readonly string[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#role:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly role: \"selective\" | \"aggregate\" | \"native\";"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob#selection:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "parentKind": "Interface",
+          "signature": "readonly selection?: {\n    readonly job: string;\n    readonly output: string;\n    readonly values: readonly string[];\n    readonly includeNonPullRequest?: boolean;\n};"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowJob:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CiWorkflowJob"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowPolicy#schemaVersion:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowPolicy:interface",
+          "parentKind": "Interface",
+          "signature": "readonly schemaVersion: 1;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowPolicy#workflows:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowPolicy:interface",
+          "parentKind": "Interface",
+          "signature": "readonly workflows: readonly CiWorkflowDeclaration[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowPolicy:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CiWorkflowPolicy"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowViolation#message:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowViolation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly message: string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowViolation#path:member",
+          "kind": "PropertySignature",
+          "parentReference": "@agent-teams/engineering-foundation!CiWorkflowViolation:interface",
+          "parentKind": "Interface",
+          "signature": "readonly path: readonly (string | number)[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!CiWorkflowViolation:interface",
+          "kind": "Interface",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CiWorkflowViolation"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!deriveCiWorkflowFields:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function deriveCiWorkflowFields(declaration: CiWorkflowDeclaration): readonly CiWorkflowField[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!parseCiWorkflowPolicy:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function parseCiWorkflowPolicy(value: unknown): CiWorkflowPolicy;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!renderCiWorkflow:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function renderCiWorkflow(declaration: CiWorkflowDeclaration, source: string): string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!validateCiWorkflow:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function validateCiWorkflow(declaration: CiWorkflowDeclaration, source: unknown): readonly CiWorkflowViolation[];"
+        },
+        {
+          "canonicalReference": "@agent-teams/engineering-foundation!validateCiWorkflowYaml:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/engineering-foundation!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function validateCiWorkflowYaml(declaration: CiWorkflowDeclaration, source: string): readonly CiWorkflowViolation[];"
         }
       ]
     },

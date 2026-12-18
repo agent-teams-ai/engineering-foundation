@@ -2045,7 +2045,10 @@
               ]
             }
           ],
-          "testRoots": ["packages/engineering-foundation/tests/ci-workflow.test.ts"]
+          "testRoots": [
+            "packages/engineering-foundation/tests/ci-workflow.test.ts",
+            "packages/engineering-foundation/tests/ci-changed-scopes.test.ts"
+          ]
         }
       ],
       "testRoots": ["tests", "packages/engineering-foundation/tests"]

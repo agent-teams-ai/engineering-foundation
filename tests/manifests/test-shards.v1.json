@@ -277,7 +277,8 @@
         "packages/engineering-foundation/tests/public-api-audit-alias.test.ts",
         "tests/findings-baseline-ratchet.test.mjs",
         "tests/findings-baseline-rules.test.mjs",
-        "packages/engineering-foundation/tests/ci-workflow.test.ts"
+        "packages/engineering-foundation/tests/ci-workflow.test.ts",
+        "packages/engineering-foundation/tests/ci-changed-scopes.test.ts"
       ]
     },
     {

@@ -20,6 +20,7 @@ const EXPECTED_CI_WORKFLOW_ARTIFACTS = Object.freeze([
     "dist/capabilities/repository-ci-workflow/module",
     "dist/capabilities/repository-ci-workflow/schemas",
     "dist/capabilities/repository-ci-workflow/adapters/workflow-yaml",
+    "dist/capabilities/repository-ci-workflow/adapters/select-changed-scopes",
     "dist/capabilities/repository-ci-workflow/application/model",
     "dist/capabilities/repository-ci-workflow/application/derive-fields",
     "dist/capabilities/repository-ci-workflow/application/parse-policy",
@@ -192,15 +193,15 @@ test("keeps the Foundation archive exception package-specific and bounded", () =
     () => inspectCompressedTarArchive(archiveWithEntries(2_501)),
     /too many entries: 2501/u,
   );
-  const atFoundationLimit = archiveWithEntries(3_030);
+  const atFoundationLimit = archiveWithEntries(3_034);
   assert.throws(() => inspectCompressedTarArchive(atFoundationLimit), /too many entries/u);
   assert.equal(
     inspectCompressedTarArchive(atFoundationLimit, FOUNDATION_PACKAGE).entryCount,
-    3_030,
+    3_034,
   );
   assert.throws(
-    () => inspectCompressedTarArchive(archiveWithEntries(3_031), FOUNDATION_PACKAGE),
-    /too many entries: 3031/u,
+    () => inspectCompressedTarArchive(archiveWithEntries(3_035), FOUNDATION_PACKAGE),
+    /too many entries: 3035/u,
   );
 });
 
@@ -236,7 +237,7 @@ test("applies the same Foundation budget to archive listings", () => {
     "package/package.json",
     "package/LICENSE",
     "package/README.md",
-    ...Array.from({ length: 3_027 }, (_, index) => `package/dist/${index}.js`),
+    ...Array.from({ length: 3_031 }, (_, index) => `package/dist/${index}.js`),
   ];
   const input = {
     archiveBytes: Buffer.from("fixture"),
@@ -254,7 +255,7 @@ test("applies the same Foundation budget to archive listings", () => {
           ...Array.from({ length: 1 }, (_, index) => `package/dist/extra-${index}.js`),
         ].join("\n"),
       }),
-    /too many entries: 3031/u,
+    /too many entries: 3035/u,
   );
 });
 
@@ -280,18 +281,18 @@ test("admits the complete built Foundation package inventory and rejects one add
   }
   assert.equal(
     paths.size,
-    3_030,
+    3_034,
     "Requalify the complete package inventory when its membership changes",
   );
   assert.equal(
     createHash("sha256")
       .update([...paths].toSorted().join("\n") + "\n")
       .digest("hex"),
-    "2e16bc544d2142781257946692c032930f31652e9a7b1157a89d897c68b2e42f",
+    "136173402a2bff221eaac52e9b42efd3f035fa33e87a1320d88a82e4a9ec3cf6",
     "The complete qualified package membership must remain exact",
   );
-  assert.equal(EXPECTED_CI_WORKFLOW_ARTIFACTS.length, 38);
-  assert.equal(new Set(EXPECTED_CI_WORKFLOW_ARTIFACTS).size, 38);
+  assert.equal(EXPECTED_CI_WORKFLOW_ARTIFACTS.length, 42);
+  assert.equal(new Set(EXPECTED_CI_WORKFLOW_ARTIFACTS).size, 42);
   for (const path of EXPECTED_CI_WORKFLOW_ARTIFACTS) {
     assert.ok(paths.has(path), path);
   }
@@ -425,7 +426,7 @@ test("admits the complete built Foundation package inventory and rejects one add
         ...input,
         listing: [...listing, "package/dist/over-limit.js"].join("\n"),
       }),
-    /too many entries: 3031/u,
+    /too many entries: 3035/u,
   );
 });
 

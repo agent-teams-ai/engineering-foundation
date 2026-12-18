@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { selectCiChangedScopes } from "../dist/ci-workflow.js";
+
+test("changed scope selection runs matching lanes and escalates incomplete or ambiguous input", () => {
+  const scopes = [
+    { id: "v1", patterns: ["src/runtime/**", "scripts/packaged*.ts"] },
+    { id: "v2", patterns: ["src/dashboard/**", "scripts/packaged*.ts"] },
+  ];
+  assert.deepEqual(selectCiChangedScopes(scopes, ["src/runtime/host.ts"]), {
+    selected: ["v1"],
+    reason: "matched",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, ["scripts/packaged-proof.ts"]), {
+    selected: ["v1", "v2"],
+    reason: "matched",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, ["src/runtime/host.ts", "outside/file.ts"]), {
+    selected: ["v1", "v2"],
+    reason: "unmatched",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, ["outside/file.ts"]), {
+    selected: ["v1", "v2"],
+    reason: "unmatched",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, null), {
+    selected: ["v1", "v2"],
+    reason: "empty-or-unavailable",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, []), {
+    selected: ["v1", "v2"],
+    reason: "empty-or-unavailable",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, ["../escape"]), {
+    selected: ["v1", "v2"],
+    reason: "invalid-or-too-large",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, Array.from<string>({ length: 1 })), {
+    selected: ["v1", "v2"],
+    reason: "invalid-or-too-large",
+  });
+  assert.deepEqual(selectCiChangedScopes(scopes, ["src/runtime/.hidden.ts"]), {
+    selected: ["v1", "v2"],
+    reason: "ambiguous-hidden-path",
+  });
+  const result = selectCiChangedScopes(scopes, ["src/runtime/host.ts"]);
+  assert.equal(Object.isFrozen(result), true);
+  assert.equal(Object.isFrozen(result.selected), true);
+});
+
+test("changed scope policy rejects unsupported patterns and invalid declarations", () => {
+  assert.throws(() => selectCiChangedScopes([], []), TypeError);
+  assert.throws(
+    () => selectCiChangedScopes([{ id: "a", patterns: ["!secret/**"] }], []),
+    TypeError,
+  );
+  assert.throws(
+    () => selectCiChangedScopes([{ id: "a", patterns: ["src/***/file"] }], []),
+    TypeError,
+  );
+  assert.throws(
+    () => selectCiChangedScopes([{ id: "a", patterns: ["src/*(one|two)"] }], []),
+    TypeError,
+  );
+  assert.throws(
+    () => selectCiChangedScopes([{ id: "a", patterns: Array.from<string>({ length: 1 }) }], []),
+    TypeError,
+  );
+  assert.throws(
+    () =>
+      selectCiChangedScopes(
+        [
+          { id: "a", patterns: ["src"] },
+          { id: "a", patterns: ["test"] },
+        ],
+        [],
+      ),
+    TypeError,
+  );
+});

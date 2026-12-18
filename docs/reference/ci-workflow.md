@@ -70,6 +70,34 @@ copies from silently diverging. A managed guard replaces only a first step named
 refusing the migration. Shared step anchors remain shared, and conflicting
 managed aliases refuse rendering. Rendering does not change native payloads.
 
+## Selecting changed scopes
+
+Consumers may declare their own positive repository-relative path patterns and
+call `selectCiChangedScopes` from the `ci-workflow` entry point. For example:
+
+```ts
+import { selectCiChangedScopes } from "@agent-teams/engineering-foundation/ci-workflow";
+
+const scopes = [
+  { id: "host", patterns: ["src/host/**", "runtime.lock.json"] },
+  { id: "dashboard", patterns: ["src/dashboard/**", "runtime.lock.json"] },
+];
+const result = selectCiChangedScopes(scopes, changedPaths);
+```
+
+The result contains selected scope IDs and a reason. Every changed path must
+match at least one scope; unavailable, empty, unclassified, invalid, oversized,
+or glob-ambiguous input selects every scope. Scope declarations must contain
+unique IDs and positive patterns using literal paths, `*`, or whole-segment
+`**`; invalid declarations throw. Hidden path segments with wildcard patterns
+also select every scope, because glob implementations differ on those entries.
+
+The caller owns policy trust, complete diff collection and actual check
+execution. Include both sides of renames and deleted paths. Selection is an
+advisory result, not evidence that checks ran or authorization to skip required
+checks. Workflow triggers must independently cover the changes for which the
+consumer needs qualification.
+
 ## Event and qualification semantics
 
 - Ordinary Draft opened, synchronize and reopened events defer the expensive

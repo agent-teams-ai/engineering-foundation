@@ -361,7 +361,8 @@
       "tests/document-planning-use-case.test.mjs",
       "tests/document-authoring-transaction-inspection.test.mjs",
       "tests/c1-agent-workflow-configuration.test.mts",
-      "packages/engineering-foundation/tests/ci-workflow.test.ts"
+      "packages/engineering-foundation/tests/ci-workflow.test.ts",
+      "packages/engineering-foundation/tests/ci-changed-scopes.test.ts"
     ]
   }
 }

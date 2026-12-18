@@ -5,6 +5,7 @@ export {
   validateCiWorkflow,
   validateCiWorkflowYaml,
   renderCiWorkflow,
+  selectCiChangedScopes,
 } from "./capabilities/repository-ci-workflow/api.js";
 export type {
   CiWorkflowDeclaration,
@@ -12,4 +13,6 @@ export type {
   CiWorkflowJob,
   CiWorkflowPolicy,
   CiWorkflowViolation,
+  CiChangedScope,
+  CiChangedScopeSelection,
 } from "./capabilities/repository-ci-workflow/api.js";

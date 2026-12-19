@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { posix } from "node:path";
 import { selectCiChangedScopes } from "../dist/ci-workflow.js";
 
 test("changed scope selection runs matching lanes and escalates incomplete or ambiguous input", () => {
@@ -51,6 +52,10 @@ test("changed scope selection runs matching lanes and escalates incomplete or am
 test("changed scope policy rejects unsupported patterns and invalid declarations", () => {
   assert.throws(() => selectCiChangedScopes([], []), TypeError);
   assert.throws(
+    () => selectCiChangedScopes(Array.from<{ id: string; patterns: string[] }>({ length: 1 }), []),
+    TypeError,
+  );
+  assert.throws(
     () => selectCiChangedScopes([{ id: "a", patterns: ["!secret/**"] }], []),
     TypeError,
   );
@@ -76,5 +81,21 @@ test("changed scope policy rejects unsupported patterns and invalid declarations
         [],
       ),
     TypeError,
+  );
+});
+
+test("a matcher failure selects every scope and identifies the failure", (t) => {
+  t.mock.method(posix, "matchesGlob", () => {
+    throw new Error("fixture failure");
+  });
+  assert.deepEqual(
+    selectCiChangedScopes(
+      [
+        { id: "a", patterns: ["src/**"] },
+        { id: "b", patterns: ["other/**"] },
+      ],
+      ["src/file.ts"],
+    ),
+    { selected: ["a", "b"], reason: "match-failure" },
   );
 });

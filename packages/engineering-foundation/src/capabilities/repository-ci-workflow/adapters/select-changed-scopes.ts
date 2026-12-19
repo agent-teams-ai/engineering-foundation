@@ -14,6 +14,7 @@ export interface CiChangedScopeSelection {
     | "empty-or-unavailable"
     | "unmatched"
     | "invalid-or-too-large"
+    | "match-failure"
     | "ambiguous-hidden-path";
 }
 
@@ -141,6 +142,6 @@ export function selectCiChangedScopes(
       .map(({ id }) => id);
     return selected.length > 0 ? selection(selected, "matched") : selection(all(), "unmatched");
   } catch {
-    return selection(all(), "invalid-or-too-large");
+    return selection(all(), "match-failure");
   }
 }

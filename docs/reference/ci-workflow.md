@@ -91,6 +91,8 @@ or glob-ambiguous input selects every scope. Scope declarations must contain
 unique IDs and positive patterns using literal paths, `*`, or whole-segment
 `**`; invalid declarations throw. Hidden path segments with wildcard patterns
 also select every scope, because glob implementations differ on those entries.
+A matcher exception also selects every scope and returns `match-failure` so the
+caller can distinguish it from invalid or oversized input.
 
 The caller owns policy trust, complete diff collection and actual check
 execution. Include both sides of renames and deleted paths. Selection is an

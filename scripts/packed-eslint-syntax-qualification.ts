@@ -112,8 +112,10 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // GHSA-49wm-jrhm-7jr8 cache-key fix. 11.0.13 retains the same
     // dependency/engine contract and fixes literal brackets across brace
     // alternatives (upstream signed tag 7bfca998227b6ccbc696d89b551777978741b72b).
+    // 11.0.18 is a signed upstream release (8fbe2b58944ee56d20f56c5686704c59daea9e19)
+    // containing the GHSA-x3pc-7mcg-p4r2 cache-weight fix introduced in 11.0.14.
     assert.ok(
-      ["11.0.10", "11.0.11", "11.0.12", "11.0.13"].includes(version),
+      ["11.0.10", "11.0.11", "11.0.12", "11.0.13", "11.0.18"].includes(version),
       "Unadmitted minimatch: " + version,
     );
   }

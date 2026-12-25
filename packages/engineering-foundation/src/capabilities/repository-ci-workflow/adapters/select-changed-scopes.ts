@@ -45,8 +45,18 @@ function relative(value: unknown): value is string {
     value.length > 0 &&
     value.length <= 4096 &&
     !hasControl(value) &&
+    value === value.normalize("NFC") &&
     !value.startsWith("/") &&
     value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
+  );
+}
+
+// A changed submodule or symlink is reported as the entry itself, so a
+// trailing "/**" also covers the directory path.
+function matches(path: string, pattern: string): boolean {
+  return (
+    posix.matchesGlob(path, pattern) ||
+    (pattern.endsWith("/**") && posix.matchesGlob(path, pattern.slice(0, -3)))
   );
 }
 
@@ -129,7 +139,7 @@ export function selectCiChangedScopes(
       paths.some(
         (path) =>
           !scopes.some(({ patterns }) =>
-            patterns.some((pattern: string) => posix.matchesGlob(path, pattern)),
+            patterns.some((pattern: string) => matches(path, pattern)),
           ),
       )
     ) {
@@ -137,7 +147,7 @@ export function selectCiChangedScopes(
     }
     const selected = scopes
       .filter(({ patterns }) =>
-        paths.some((path) => patterns.some((pattern: string) => posix.matchesGlob(path, pattern))),
+        paths.some((path) => patterns.some((pattern: string) => matches(path, pattern))),
       )
       .map(({ id }) => id);
     return selected.length > 0 ? selection(selected, "matched") : selection(all(), "unmatched");

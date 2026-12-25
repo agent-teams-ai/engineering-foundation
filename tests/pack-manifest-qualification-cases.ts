@@ -97,7 +97,7 @@ async function installedSyntaxFixture(
   await packageRoot(
     "minimatch",
     scenario === "reviewed-minimatch"
-      ? "11.0.19"
+      ? "11.0.23"
       : scenario === "unreviewed-minimatch"
         ? "11.0.14"
         : "11.0.10",

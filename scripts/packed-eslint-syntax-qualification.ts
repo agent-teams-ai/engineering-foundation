@@ -116,8 +116,13 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // containing the GHSA-x3pc-7mcg-p4r2 cache-weight fix introduced in 11.0.14.
     // 11.0.19 is the signed upstream release d01c4a3c6b08c17129906a4ae524b59439465f86;
     // its runtime dependency and engine ranges are unchanged from 11.0.18.
+    // 11.0.23 is the signed upstream release 678d0729db75fa603e4b59f804aa92dcc48210b8
+    // with the GHSA-69rp-mmxg-f33g cache-eviction fix. Engines are unchanged;
+    // brace-expansion moves to ^5.1.6 and nonrecursive-glob-match to ^1.1.11.
     assert.ok(
-      ["11.0.10", "11.0.11", "11.0.12", "11.0.13", "11.0.18", "11.0.19"].includes(version),
+      ["11.0.10", "11.0.11", "11.0.12", "11.0.13", "11.0.18", "11.0.19", "11.0.23"].includes(
+        version,
+      ),
       "Unadmitted minimatch: " + version,
     );
   }

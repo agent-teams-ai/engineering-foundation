@@ -87,15 +87,32 @@ const result = selectCiChangedScopes(scopes, changedPaths);
 
 The result contains selected scope IDs and a reason. Every changed path must
 match at least one scope; unavailable, empty, unclassified, invalid, oversized,
-or glob-ambiguous input selects every scope. Scope declarations must contain
+or glob-ambiguous input selects every scope. A path that is not NFC-normalized
+counts as invalid. Scope declarations must contain
 unique IDs and positive patterns using literal paths, `*`, or whole-segment
 `**`; invalid declarations throw. Hidden path segments with wildcard patterns
 also select every scope, because glob implementations differ on those entries.
 A matcher exception also selects every scope and returns `match-failure` so the
 caller can distinguish it from invalid or oversized input.
 
+A trailing `/**` also matches the directory path itself, because a submodule
+bump or a symlink change is reported as that single entry. A pattern that points
+deeper than the entry, such as `vendor/sdk/src/**` for `vendor/sdk`, does not
+match it, so list the entry's `/**` pattern in every scope that depends on it.
+
+Collect the changed paths with a merge-base diff and split the output on NUL:
+
+```sh
+git diff --no-renames --ignore-submodules=none --name-only -z <base>...<head>
+```
+
+`--no-renames` reports both sides of a rename. Pass `null` instead of a list when
+git fails, there is no merge base (for example in a shallow clone), or the list
+may be truncated. Put the file that defines the scopes in every scope, so that a
+policy change runs everything.
+
 The caller owns policy trust, complete diff collection and actual check
-execution. Include both sides of renames and deleted paths. Selection is an
+execution. Selection is an
 advisory result, not evidence that checks ran or authorization to skip required
 checks. Workflow triggers must independently cover the changes for which the
 consumer needs qualification.

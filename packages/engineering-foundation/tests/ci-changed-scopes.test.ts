@@ -49,6 +49,33 @@ test("changed scope selection runs matching lanes and escalates incomplete or am
   assert.equal(Object.isFrozen(result.selected), true);
 });
 
+test("a submodule or symlink entry selects the scope that owns its subtree", () => {
+  const scopes = [
+    { id: "all-vendor", patterns: ["vendor/**"] },
+    { id: "sdk", patterns: ["vendor/sdk/**"] },
+    { id: "docs", patterns: ["docs/**"] },
+  ];
+  assert.deepEqual(selectCiChangedScopes(scopes, ["vendor/sdk"]), {
+    selected: ["all-vendor", "sdk"],
+    reason: "matched",
+  });
+});
+
+test("paths that are not NFC-normalized select every scope", () => {
+  const scopes = [
+    { id: "a", patterns: ["src/**"] },
+    { id: "b", patterns: ["docs/**"] },
+  ];
+  assert.deepEqual(selectCiChangedScopes(scopes, ["src/cafe\u0301.ts"]), {
+    selected: ["a", "b"],
+    reason: "invalid-or-too-large",
+  });
+  assert.throws(
+    () => selectCiChangedScopes([{ id: "a", patterns: ["src/cafe\u0301/**"] }], []),
+    TypeError,
+  );
+});
+
 test("changed scope policy rejects unsupported patterns and invalid declarations", () => {
   assert.throws(() => selectCiChangedScopes([], []), TypeError);
   assert.throws(

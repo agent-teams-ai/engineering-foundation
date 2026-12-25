@@ -49,16 +49,26 @@ test("changed scope selection runs matching lanes and escalates incomplete or am
   assert.equal(Object.isFrozen(result.selected), true);
 });
 
-test("a submodule or symlink entry selects the scope that owns its subtree", () => {
+test("an entry that may contain scoped files selects every scope", () => {
   const scopes = [
     { id: "all-vendor", patterns: ["vendor/**"] },
     { id: "sdk", patterns: ["vendor/sdk/**"] },
+    { id: "manifests", patterns: ["packages/*/package.json"] },
     { id: "docs", patterns: ["docs/**"] },
   ];
-  assert.deepEqual(selectCiChangedScopes(scopes, ["vendor/sdk"]), {
+  const all = ["all-vendor", "sdk", "manifests", "docs"];
+  for (const entry of ["vendor", "vendor/sdk", "packages/core", "docs"]) {
+    assert.deepEqual(
+      selectCiChangedScopes(scopes, [entry]),
+      { selected: all, reason: "ambiguous-entry-path" },
+      entry,
+    );
+  }
+  assert.deepEqual(selectCiChangedScopes(scopes, ["vendor/sdk/index.ts"]), {
     selected: ["all-vendor", "sdk"],
     reason: "matched",
   });
+  assert.throws(() => selectCiChangedScopes([{ id: "a", patterns: ["**/a.ts"] }], []), TypeError);
 });
 
 test("paths that are not NFC-normalized select every scope", () => {

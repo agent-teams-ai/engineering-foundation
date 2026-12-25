@@ -89,16 +89,15 @@ The result contains selected scope IDs and a reason. Every changed path must
 match at least one scope; unavailable, empty, unclassified, invalid, oversized,
 or glob-ambiguous input selects every scope. A path that is not NFC-normalized
 counts as invalid. Scope declarations must contain
-unique IDs and positive patterns using literal paths, `*`, or whole-segment
-`**`; invalid declarations throw. Hidden path segments with wildcard patterns
+unique IDs and positive patterns using literal paths, `*`, or `**` as the last
+segment; invalid declarations throw. Hidden path segments with wildcard patterns
 also select every scope, because glob implementations differ on those entries.
 A matcher exception also selects every scope and returns `match-failure` so the
 caller can distinguish it from invalid or oversized input.
 
-A trailing `/**` also matches the directory path itself, because a submodule
-bump or a symlink change is reported as that single entry. A pattern that points
-deeper than the entry, such as `vendor/sdk/src/**` for `vendor/sdk`, does not
-match it, so list the entry's `/**` pattern in every scope that depends on it.
+A submodule bump or a symlink change is reported as that single entry. When a
+pattern could match below a changed path, for example `vendor` or `vendor/sdk`
+for `vendor/sdk/**`, every scope is selected with `ambiguous-entry-path`.
 
 Collect the changed paths with a merge-base diff and split the output on NUL:
 

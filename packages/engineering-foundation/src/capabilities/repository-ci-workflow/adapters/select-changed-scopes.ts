@@ -15,6 +15,7 @@ export interface CiChangedScopeSelection {
     | "unmatched"
     | "invalid-or-too-large"
     | "match-failure"
+    | "ambiguous-entry-path"
     | "ambiguous-hidden-path";
 }
 
@@ -51,12 +52,17 @@ function relative(value: unknown): value is string {
   );
 }
 
-// A changed submodule or symlink is reported as the entry itself, so a
-// trailing "/**" also covers the directory path.
-function matches(path: string, pattern: string): boolean {
+// A submodule bump or a symlink change is reported as the entry itself. If a
+// pattern can match below that entry, the diff does not say what changed there.
+function mayContainMatches(path: string, pattern: string): boolean {
+  const names = path.split("/");
+  const segments = pattern.split("/");
   return (
-    posix.matchesGlob(path, pattern) ||
-    (pattern.endsWith("/**") && posix.matchesGlob(path, pattern.slice(0, -3)))
+    segments.length > names.length &&
+    names.every((name, index) => {
+      const segment = segments[index];
+      return segment !== undefined && segment !== "**" && posix.matchesGlob(name, segment);
+    })
   );
 }
 
@@ -88,7 +94,12 @@ function validateScopes(scopes: readonly CiChangedScope[]): {
         (pattern) =>
           !relative(pattern) ||
           UNSUPPORTED_PATTERN.test(pattern) ||
-          pattern.split("/").some((segment) => segment.includes("**") && segment !== "**"),
+          pattern
+            .split("/")
+            .some(
+              (segment, index, segments) =>
+                segment.includes("**") && (segment !== "**" || index !== segments.length - 1),
+            ),
       )
     ) {
       throw new TypeError("Invalid or oversized CI path patterns");
@@ -136,10 +147,19 @@ export function selectCiChangedScopes(
   }
   try {
     if (
+      paths.some((path) =>
+        scopes.some(({ patterns }) =>
+          patterns.some((pattern: string) => mayContainMatches(path, pattern)),
+        ),
+      )
+    ) {
+      return selection(all(), "ambiguous-entry-path");
+    }
+    if (
       paths.some(
         (path) =>
           !scopes.some(({ patterns }) =>
-            patterns.some((pattern: string) => matches(path, pattern)),
+            patterns.some((pattern: string) => posix.matchesGlob(path, pattern)),
           ),
       )
     ) {
@@ -147,7 +167,7 @@ export function selectCiChangedScopes(
     }
     const selected = scopes
       .filter(({ patterns }) =>
-        paths.some((path) => patterns.some((pattern: string) => matches(path, pattern))),
+        paths.some((path) => patterns.some((pattern: string) => posix.matchesGlob(path, pattern))),
       )
       .map(({ id }) => id);
     return selected.length > 0 ? selection(selected, "matched") : selection(all(), "unmatched");

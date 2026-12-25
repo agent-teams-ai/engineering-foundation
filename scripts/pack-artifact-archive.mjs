@@ -88,10 +88,11 @@ const PACKAGE_MAX_ARCHIVE_ENTRIES = Object.freeze({
   // remain enforced without headroom or changes to default and byte limits.
   // Declarative CI workflows: +38 = nine named production TS compiler tuples
   // plus repository-ci-workflow/v1 and foundation-config/v4 schemas. Exact
-  // census is 3,030; subtracting only these additions restores all 2,992
-  // previously qualified members and their membership digest. The full-inventory
-  // regression rejects entry 3,031; default and byte limits remain unchanged.
-  "@agent-teams/engineering-foundation": 3_030,
+  // census is 3,034 after the four changed-scope adapter outputs; subtracting
+  // shared CI artifacts restores all 2,992 previously qualified members and
+  // their membership digest. The full-inventory regression rejects entry 3,035;
+  // default and byte limits remain unchanged.
+  "@agent-teams/engineering-foundation": 3_034,
 });
 
 export function maximumArchiveEntries(packageName) {

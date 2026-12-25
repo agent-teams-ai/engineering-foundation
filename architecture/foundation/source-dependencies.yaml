@@ -1040,10 +1040,12 @@ boundaries:
       packages:
         - yaml
       builtins:
+        - node:path
         - node:util
       runtimeReferences: []
     entrypoints:
       - packages/engineering-foundation/src/capabilities/repository-ci-workflow/adapters/workflow-yaml.ts
+      - packages/engineering-foundation/src/capabilities/repository-ci-workflow/adapters/select-changed-scopes.ts
   - id: capability.repository-ci-workflow.composition
     roots:
       - packages/engineering-foundation/src/capabilities/repository-ci-workflow/module.ts
@@ -1076,6 +1078,7 @@ boundaries:
     dependencyMode: development
     roots:
       - packages/engineering-foundation/tests/ci-workflow.test.ts
+      - packages/engineering-foundation/tests/ci-changed-scopes.test.ts
     allow:
       boundaries:
         - foundation.ci-workflow

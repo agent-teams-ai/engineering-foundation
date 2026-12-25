@@ -70,6 +70,52 @@ copies from silently diverging. A managed guard replaces only a first step named
 refusing the migration. Shared step anchors remain shared, and conflicting
 managed aliases refuse rendering. Rendering does not change native payloads.
 
+## Selecting changed scopes
+
+Consumers may declare their own positive repository-relative path patterns and
+call `selectCiChangedScopes` from the `ci-workflow` entry point. For example:
+
+```ts
+import { selectCiChangedScopes } from "@agent-teams/engineering-foundation/ci-workflow";
+
+const scopes = [
+  { id: "host", patterns: ["src/host/**", "runtime.lock.json"] },
+  { id: "dashboard", patterns: ["src/dashboard/**", "runtime.lock.json"] },
+];
+const result = selectCiChangedScopes(scopes, changedPaths);
+```
+
+The result contains selected scope IDs and a reason. Every changed path must
+match at least one scope; unavailable, empty, unclassified, invalid, oversized,
+or glob-ambiguous input selects every scope. A path that is not NFC-normalized
+counts as invalid. Scope declarations must contain
+unique IDs and positive patterns using literal paths, `*`, or `**` as the last
+segment; invalid declarations throw. Hidden path segments with wildcard patterns
+also select every scope, because glob implementations differ on those entries.
+A matcher exception also selects every scope and returns `match-failure` so the
+caller can distinguish it from invalid or oversized input.
+
+A submodule bump or a symlink change is reported as that single entry. When a
+pattern could match below a changed path, for example `vendor` or `vendor/sdk`
+for `vendor/sdk/**`, every scope is selected with `ambiguous-entry-path`.
+
+Collect the changed paths with a merge-base diff and split the output on NUL:
+
+```sh
+git diff --no-renames --ignore-submodules=none --name-only -z <base>...<head>
+```
+
+`--no-renames` reports both sides of a rename. Pass `null` instead of a list when
+git fails, there is no merge base (for example in a shallow clone), or the list
+may be truncated. Put the file that defines the scopes in every scope, so that a
+policy change runs everything.
+
+The caller owns policy trust, complete diff collection and actual check
+execution. Selection is an
+advisory result, not evidence that checks ran or authorization to skip required
+checks. Workflow triggers must independently cover the changes for which the
+consumer needs qualification.
+
 ## Event and qualification semantics
 
 - Ordinary Draft opened, synchronize and reopened events defer the expensive

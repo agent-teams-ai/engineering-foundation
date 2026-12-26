@@ -2241,6 +2241,7 @@
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-files.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/commands.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/consumer-check.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/configuration.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/doctor.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-check.ts",
@@ -2248,6 +2249,7 @@
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-files.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/executables.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/format-files.ts",
+                "packages/stack-toolchain/src/features/toolchain-execution/adapters/node-process-inputs.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/process.ts",
                 "packages/stack-toolchain/src/features/toolchain-execution/adapters/run-cli.ts"
               ]
@@ -2255,6 +2257,7 @@
           ],
           "testRoots": [
             "packages/stack-toolchain/tests/cli.test.ts",
+            "packages/stack-toolchain/tests/consumer-check.test.ts",
             "packages/stack-toolchain/tests/configuration.test.ts",
             "packages/stack-toolchain/tests/doctor.test.ts",
             "packages/stack-toolchain/tests/executables.test.ts",
@@ -2289,6 +2292,7 @@
       ],
       "testRoots": [
         "packages/stack-toolchain/tests/cli.test.ts",
+        "packages/stack-toolchain/tests/consumer-check.test.ts",
         "packages/stack-toolchain/tests/configuration.test.ts",
         "packages/stack-toolchain/tests/doctor.test.ts",
         "packages/stack-toolchain/tests/executables.test.ts",

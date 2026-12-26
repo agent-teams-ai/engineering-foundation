@@ -14,6 +14,7 @@ editing the accepted decision.
 - [ADR-0079: Offline-capable Managed pnpm Policy](0079-offline-capable-managed-pnpm-policy.md)
 - [ADR-0080: Patched Managed pnpm Policy](0080-patched-managed-pnpm-policy.md)
 - [ADR-0081: Tolerant Managed Runtime Policy](0081-tolerant-managed-runtime-policy.md)
+- [ADR-0082: Installed Consumer Check in Stack Toolchain](0082-stack-toolchain-installed-consumer-check.md)
 
 - [ADR-0078: Preserve Declared Managed Consumer Node Compatibility](0078-preserve-declared-managed-consumer-node-compatibility.md)
 

@@ -277,6 +277,9 @@ packages:
         decisionId: ADR-0065
       - fingerprint: sha256:cbdefc1eae68189e5ebdf74059dac771e08263deb73bf2e0c5bf56056d3bc7c0
         decisionId: ADR-0072
+      # ADR-0082 adds consumer:check to the public command union.
+      - fingerprint: sha256:08ac9b2bbe180823136959fa93fb22fb9ee079f1cf76f4596bd835b9f167c5d2
+        decisionId: ADR-0082
   - packageName: "@agent-teams/release-checks"
     packageRoot: packages/release-checks
     manifestPath: packages/release-checks/package.json

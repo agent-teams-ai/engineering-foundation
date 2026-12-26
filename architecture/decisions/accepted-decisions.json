@@ -391,6 +391,11 @@
       "id": "ADR-0081",
       "path": "docs/decisions/0081-tolerant-managed-runtime-policy.md",
       "immutableDigest": "sha256:b26241c8b0732e316c1c1c6c833cfe43c5a2107176495f0eac6ceb01a8e6c58c"
+    },
+    {
+      "id": "ADR-0082",
+      "path": "docs/decisions/0082-stack-toolchain-installed-consumer-check.md",
+      "immutableDigest": "sha256:58357e3a36621b77545876d73d0c258675735c02e789e24e3fa1da83a3d6a652"
     }
   ]
 }

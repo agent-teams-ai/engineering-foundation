@@ -4679,10 +4679,12 @@ boundaries:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-files.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/commands.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/consumer-check.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/configuration.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/doctor.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/executables.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/format-files.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/node-process-inputs.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/process.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/run-cli.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/effect-check.ts
@@ -4692,6 +4694,7 @@ boundaries:
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-cli.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/cleanup-files.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/commands.ts
+      - packages/stack-toolchain/src/features/toolchain-execution/adapters/consumer-check.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/configuration.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/doctor.ts
       - packages/stack-toolchain/src/features/toolchain-execution/adapters/executables.ts

@@ -76,6 +76,9 @@ export function readCleanupDiagnostics(stdout: string): readonly CleanupDiagnost
   }
 }
 const syntaxExtensions = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
+// JSON has no lint rules; only the formatter owns it.
+const isSource = (file: string) => syntaxExtensions.has(path.extname(file));
+const isSupported = (file: string) => isSource(file) || path.extname(file) === ".json";
 const preset = (name: string) =>
   fileURLToPath(new URL(`../../../../presets/${name}`, import.meta.url));
 
@@ -112,7 +115,7 @@ function selectFiles(input: CleanupInput, root: string, signal: AbortSignal, dea
   for (const file of files) {
     remaining(signal, deadline);
     if (
-      !syntaxExtensions.has(path.extname(file)) ||
+      !isSupported(file) ||
       ["*", "?", "{", "}", "[", "]"].some((character) => file.includes(character))
     ) {
       throw new Error("TOOLCHAIN_CLEANUP_UNSUPPORTED");
@@ -198,15 +201,21 @@ async function runOperations(
   evidence: CleanupEvidence,
   mode: "write" | "check",
 ): Promise<number> {
-  const plan = operations(input.config, input.ignore).map((operation) => ({
-    ...operation,
-    groups: batches(input.files, [
-      operation.executable.command,
-      ...operation.executable.prefix,
-      ...operation.args,
-      "--",
-    ]),
-  }));
+  const plan = operations(input.config, input.ignore).map((operation) => {
+    const files = operation.tool === "oxlint" ? input.files.filter(isSource) : input.files;
+    return {
+      ...operation,
+      groups:
+        files.length === 0
+          ? []
+          : batches(files, [
+              operation.executable.command,
+              ...operation.executable.prefix,
+              ...operation.args,
+              "--",
+            ]),
+    };
+  });
   let outcome = 0;
   for (const operation of plan) {
     if (operation.operation !== mode) {

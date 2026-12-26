@@ -9,12 +9,25 @@ export interface LintScope {
   readonly config: string;
   readonly paths: readonly string[];
 }
+export interface ConsumerProfile {
+  readonly id: string;
+  readonly packages: readonly string[];
+  readonly install: readonly string[];
+  readonly entry: string;
+  readonly files: readonly string[];
+  readonly portable: boolean;
+}
+export interface ConsumersConfiguration {
+  readonly packageRoots: readonly string[];
+  readonly profiles: readonly ConsumerProfile[];
+}
 export interface ToolchainConfiguration {
   readonly root: string;
   readonly profile: "typescript-node" | "typescript-bun";
   readonly projects: readonly string[];
   readonly lint: LintScope & { readonly syntax?: LintScope };
   readonly format: { readonly paths: readonly string[] };
+  readonly consumers?: ConsumersConfiguration;
 }
 function object(
   value: unknown,
@@ -55,6 +68,54 @@ function paths(value: unknown): readonly string[] {
     throw new Error("TOOLCHAIN_CONFIG_DUPLICATE");
   }
   return result;
+}
+function names(value: unknown): readonly string[] {
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (item) => typeof item !== "string" || !/^(?:@[^/@\s]+\/)?[^/@.\s][^/@\s]*$/u.test(item),
+    ) ||
+    new Set(value).size !== value.length
+  ) {
+    throw new Error("TOOLCHAIN_CONSUMER_NAMES");
+  }
+  return value as string[];
+}
+function consumerProfile(value: unknown): ConsumerProfile {
+  const profile = object(value, ["id", "packages", "entry"], ["install", "files", "portable"]);
+  const id = profile["id"];
+  const packages = names(profile["packages"]);
+  const install = names(profile["install"] ?? []);
+  const portable = profile["portable"] ?? false;
+  if (
+    typeof id !== "string" ||
+    !/^[a-z0-9][a-z0-9-]*$/u.test(id) ||
+    typeof portable !== "boolean" ||
+    packages.length === 0 ||
+    install.some((name) => packages.includes(name))
+  ) {
+    throw new Error("TOOLCHAIN_CONSUMER_PROFILE");
+  }
+  return {
+    id,
+    packages,
+    install,
+    entry: relative(profile["entry"]),
+    files: profile["files"] === undefined ? [] : paths(profile["files"]),
+    portable,
+  };
+}
+function consumerConfiguration(value: unknown): ConsumersConfiguration {
+  const consumers = object(value, ["packageRoots", "profiles"]);
+  const profiles = consumers["profiles"];
+  if (!Array.isArray(profiles) || profiles.length === 0) {
+    throw new Error("TOOLCHAIN_CONFIG_EMPTY");
+  }
+  const result = profiles.map(consumerProfile);
+  if (new Set(result.map(({ id }) => id)).size !== result.length) {
+    throw new Error("TOOLCHAIN_CONFIG_DUPLICATE");
+  }
+  return { packageRoots: paths(consumers["packageRoots"]), profiles: result };
 }
 function readLintConfiguration(filename: string): string {
   // O_NONBLOCK makes rejecting an inherited FIFO independent of a writer opening it.
@@ -170,13 +231,11 @@ export async function loadConfiguration(input: {
 }): Promise<ToolchainConfiguration> {
   const root = path.resolve(input.cwd);
   const filename = path.resolve(root, relative(input.configPath ?? "toolchain.config.json"));
-  const config = object(JSON.parse(fs.readFileSync(filename, "utf8")) as unknown, [
-    "schemaVersion",
-    "profile",
-    "typecheck",
-    "lint",
-    "format",
-  ]);
+  const config = object(
+    JSON.parse(fs.readFileSync(filename, "utf8")) as unknown,
+    ["schemaVersion", "profile", "typecheck", "lint", "format"],
+    ["consumers"],
+  );
   if (
     config["schemaVersion"] !== 1 ||
     !["typescript-node", "typescript-bun"].includes(String(config["profile"]))
@@ -225,5 +284,8 @@ export async function loadConfiguration(input: {
     projects,
     lint: { ...typed, ...(syntax === undefined ? {} : { syntax }) },
     format: { paths: paths(format["paths"]) },
+    ...(Object.hasOwn(config, "consumers")
+      ? { consumers: consumerConfiguration(config["consumers"]) }
+      : {}),
   };
 }

@@ -9,5 +9,6 @@ ignores:
   - "packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-consumer-environment.ts"
   - "packages/engineering-foundation/src/features/command-host/adapters/inbound/cli/node-process-inputs.ts"
   - "packages/engineering-foundation/src/process-execution/windows-managed-process.ts"
+  - "packages/stack-toolchain/src/features/toolchain-execution/adapters/node-process-inputs.ts"
 rule:
   pattern: process.env

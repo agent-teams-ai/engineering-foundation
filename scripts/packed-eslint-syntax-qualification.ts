@@ -112,8 +112,11 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // GHSA-49wm-jrhm-7jr8 cache-key fix. 11.0.13 retains the same
     // dependency/engine contract and fixes literal brackets across brace
     // alternatives (upstream signed tag 7bfca998227b6ccbc696d89b551777978741b72b).
+    // 11.0.27 (upstream signed tag f2234c0b8d4c50b9226a3487950e655701e79c98,
+    // published with provenance) keeps the Node API and fixes matching edge
+    // cases. Its default entry is now a single bundle of the same sources.
     assert.ok(
-      ["11.0.10", "11.0.11", "11.0.12", "11.0.13"].includes(version),
+      ["11.0.10", "11.0.11", "11.0.12", "11.0.13", "11.0.27"].includes(version),
       "Unadmitted minimatch: " + version,
     );
   }

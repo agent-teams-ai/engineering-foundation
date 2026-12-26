@@ -114,9 +114,24 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // alternatives (upstream signed tag 7bfca998227b6ccbc696d89b551777978741b72b).
     // 11.0.27 (upstream signed tag f2234c0b8d4c50b9226a3487950e655701e79c98,
     // published with provenance) keeps the Node API and fixes matching edge
-    // cases. Its default entry is now a single bundle of the same sources.
+    // cases. Its default entry is now a single bundle that also embeds its
+    // dependencies. 11.0.23 to 11.0.26 are admitted because a package manager
+    // with a release age still selects them. 11.0.23 and 11.0.24 have known
+    // CPU denial of service advisories (GHSA-p9q2-3w37-w9wr, and for 11.0.23
+    // GHSA-5prq-qm3m-j776) that need a hostile glob; these patterns come from
+    // the repository's own ESLint configuration.
     assert.ok(
-      ["11.0.10", "11.0.11", "11.0.12", "11.0.13", "11.0.27"].includes(version),
+      [
+        "11.0.10",
+        "11.0.11",
+        "11.0.12",
+        "11.0.13",
+        "11.0.23",
+        "11.0.24",
+        "11.0.25",
+        "11.0.26",
+        "11.0.27",
+      ].includes(version),
       "Unadmitted minimatch: " + version,
     );
   }

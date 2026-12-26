@@ -3,6 +3,7 @@
 "@agent-teams/engineering-foundation": minor
 "@agent-teams/docs-protocol": patch
 "@agent-teams/document-authoring": patch
+"@agent-teams/feature-module-standard": patch
 "@agent-teams/repository-mutation": patch
 ---
 

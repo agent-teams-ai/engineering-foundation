@@ -104,8 +104,8 @@ test("workflow is manual and capture plus digest precede the earliest installed 
     source.slice(publicPnpm),
     /version: \$\{\{ steps\.select-cohort-runtime\.outputs\.pnpm \}\}/u,
   );
-  assert.match(source, /policy_identity\?\.version !== "3\.3\.0"/u);
-  assert.match(source, /qualification_runtime\?\.pnpm_version !== "11\.28\.10"/u);
+  assert.match(source, /policy_identity\?\.version !== "3\.4\.0"/u);
+  assert.match(source, /qualification_runtime\?\.pnpm_version !== "12\.31\.0"/u);
   assert.match(source, /Run read-only six-package public managed registry canary/u);
   const qualificationSource = await readFile(
     new URL("../../scripts/public-managed-registry-canary-qualification.mts", import.meta.url),

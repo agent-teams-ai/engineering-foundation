@@ -144,8 +144,12 @@
     "packages/feature-module-standard": {
       "name": "@agent-teams/feature-module-standard",
       "version": "0.4.17",
+      "bin": {
+        "agent-teams-feature-modules": "./dist/cli.js",
+      },
       "devDependencies": {
         "@agent-teams/engineering-foundation": "workspace:*",
+        "@types/node": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {

@@ -73,6 +73,41 @@ composition-contract cases as complete module descriptions with their expected
 diagnostic codes. The kernel tests, and every adopting checker as its
 conformance test, run the same data.
 
+## Consumer profile and command
+
+A repository keeps its mapping in `architecture/feature-module-standard.json`
+and runs the installed command from its root:
+
+```sh
+agent-teams-feature-modules check
+agent-teams-feature-modules topology --check
+agent-teams-feature-modules topology --write
+```
+
+`check` needs the optional Engineering Foundation peer. It reads the profile,
+runs the on-disk check for every module and prints one report per module.
+`topology` projects the profile into
+`architecture/foundation/quality-source-topology.json` and records the hashes of
+the profile and of `architecture/foundation/quality-source-coverage.yaml`. The
+paths are fixed. Exit 1 reports a finding or a stale topology; exit 2 reports
+invalid input or tooling failure.
+
+The profile's `standard` must name the installed `STANDARD` id, version and
+digest. Each entry of `modules` accepts only:
+
+- `id`, `role`, `root`, `sourceRoot`, `generatedRoots`
+- `features` (`id`, `root`, `layers` of `root` and `role`) and `featuresRoots`
+- `surfaces`: `public`, `compositionSurface` and optionally `internalApi`,
+  `compositionContract`, `testing`
+- `moduleComposition`, `useEdges` (required, may be empty) and optionally
+  `mappedFiles`, `republications`
+- `testRoots` and optionally `testFeaturesRoot`. Test roots join the check only
+  when `testFeaturesRoot`, which must lie inside one of them, is set.
+
+`readFeatureProfile(root)` from the `./node` entry point returns the same
+decoding as `{ modules: { id, root, sourceRoot, testRoots, config }[] }`, where
+`config` is the `NodeCheckConfig` of the runner, for repository-owned checks.
+
 ## Quality topology projection
 
 The pure `@agent-teams/feature-module-standard/quality-topology` entrypoint exports
@@ -90,7 +125,8 @@ const topology = projectQualitySourceTopology(fmsProfile, "architecture/source.y
 // Write this value as the topologyPath input of a quality-source-coverage/v5 profile.
 ```
 
-Pending FMS adoption still contributes its declared production sources. Nested
+Pending FMS adoption still contributes its declared production sources. Flat profile
+application roots are also package roots. Nested
 application roots contribute their mapped production sources; their surrounding
 tests and scripts are not automatically promoted to production. Flat profile
 source-policy linkage and nested module/layout linkage are validated before

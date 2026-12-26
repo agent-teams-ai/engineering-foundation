@@ -408,6 +408,9 @@ importers:
       '@agent-teams/engineering-foundation':
         specifier: workspace:*
         version: link:../engineering-foundation
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

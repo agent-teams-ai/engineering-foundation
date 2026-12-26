@@ -50,6 +50,7 @@
         "tests/feature-module-quality-topology.test.ts",
         "tests/features/feature-module-standard/dependencies.test.mts",
         "tests/features/feature-module-standard/layout.test.mts",
+        "tests/features/feature-module-standard/consumer-profile.test.ts",
         "tests/features/feature-module-standard/module-check.test.mts",
         "tests/features/feature-module-standard/node-runner.test.mts",
         "tests/feature-module-kernel-adapter.test.mjs",

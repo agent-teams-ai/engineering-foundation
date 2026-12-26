@@ -2095,17 +2095,34 @@
         "packages/feature-module-standard/src/index.ts",
         "packages/feature-module-standard/src/fixtures.ts",
         "packages/feature-module-standard/src/node.ts",
-        "packages/feature-module-standard/src/quality-topology.ts"
+        "packages/feature-module-standard/src/quality-topology.ts",
+        "packages/feature-module-standard/src/cli.ts"
       ],
       "moduleAssembly": [
         "packages/feature-module-standard/src/index.ts",
         "packages/feature-module-standard/src/fixtures.ts",
         "packages/feature-module-standard/src/node.ts",
-        "packages/feature-module-standard/src/quality-topology.ts"
+        "packages/feature-module-standard/src/quality-topology.ts",
+        "packages/feature-module-standard/src/cli.ts"
       ],
       "generatedRoots": [],
       "exceptions": [],
       "features": [
+        {
+          "id": "consumer-profile",
+          "role": "platform",
+          "layers": [
+            {
+              "role": "application",
+              "roots": ["packages/feature-module-standard/src/features/consumer-profile/application"]
+            },
+            {
+              "role": "composition",
+              "roots": ["packages/feature-module-standard/src/features/consumer-profile/composition"]
+            }
+          ],
+          "testRoots": ["tests/features/feature-module-standard/consumer-profile.test.ts"]
+        },
         {
           "id": "quality-topology",
           "role": "platform",
@@ -2195,6 +2212,7 @@
         }
       ],
       "testRoots": [
+        "tests/features/feature-module-standard/consumer-profile.test.ts",
         "tests/features/feature-module-standard/conformance.test.mts",
         "tests/features/feature-module-standard/dependencies.test.mts",
         "tests/features/feature-module-standard/layout.test.mts",

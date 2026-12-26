@@ -57,6 +57,7 @@
     "tests",
     "tests/feature-module-quality-topology.test.ts",
     "tests/features/feature-module-standard/conformance.test.mts",
+    "tests/features/feature-module-standard/consumer-profile.test.ts",
     "tests/features/feature-module-standard/dependencies.test.mts",
     "tests/features/feature-module-standard/layout.test.mts",
     "tests/features/feature-module-standard/module-check.test.mts",
@@ -77,7 +78,7 @@
   "derivedFrom": [
     {
       "path": "architecture/foundation/feature-modules.json",
-      "sha256": "50bd181ca51741b976a70abcb705e0a7c8fa1aa26e6e34f06bb6c699f34e69ea"
+      "sha256": "f6f61c9536e8e23f5a914285cb323b44a442f836c80e7bf2702a7bb03913b8aa"
     },
     {
       "path": "architecture/foundation/quality-source-coverage.yaml",

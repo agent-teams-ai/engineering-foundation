@@ -13,6 +13,7 @@ import type {
 } from "../application-api.js";
 import { assertConsumerIntegrationProfileSchema } from "./consumer-integration-schema-validator.js";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
+import { assertLockfileManager } from "./pnpm-lockfile-document.js";
 import { assertQualifiedPnpmLockfileV1 } from "./pnpm-lockfile-validator-v1.js";
 import { observeQualifiedPnpmLockfileV2 } from "./pnpm-lockfile-validator-v2.js";
 import { parseJsonRecord } from "./strict-json-record.js";
@@ -437,6 +438,7 @@ async function readManagedConsumerIntegrationInput(
     readStableConsumerFile(root, desired.callerWorkflowPath, MAXIMUM_MANAGED_ASSET_BYTES, false),
     readStableConsumerFile(root, desired.managedStatePath, MAXIMUM_MANAGED_ASSET_BYTES, false),
   ]);
+  assertLockfileManager(lockfile, packageManifest);
   const snapshot = {
     integrationProfile: profile,
     lockfile,

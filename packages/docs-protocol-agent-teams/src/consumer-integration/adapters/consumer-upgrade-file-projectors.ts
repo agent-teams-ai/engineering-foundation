@@ -4,7 +4,7 @@ import {
 } from "./managed-generation-projectors.js";
 import {
   admitsManagedNode,
-  admitsManagedPnpm,
+  CURRENT_MANAGED_RUNTIME,
   type ConsumerIntegrationDesiredStateV1,
   type ConsumerIntegrationDesiredStateV3,
   type ConsumerUpgradeAuthorityV1,
@@ -67,7 +67,7 @@ function selectedManagedPnpmVersion(
     return "11.20.0";
   }
   const version = cohort.runtime.qualificationRuntime.pnpmVersion;
-  if (!admitsManagedPnpm(version)) {
+  if (version !== CURRENT_MANAGED_RUNTIME.qualification.pnpmVersion) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
       "Generation3 projection requires its policy-qualified pnpm coordinate.",

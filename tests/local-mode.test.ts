@@ -356,26 +356,81 @@ test("rejects peer-context drift in the installed lockfile", async () => {
   }
 });
 
-const leading = (configured: string, locator: string) =>
-  `---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    configDependencies: ${configured}\n    packageManagerDependencies:\n      pnpm: {specifier: 12.31.0, version: 12.31.0}\npackages:\n  ${locator}: {}\n---\n`;
+const INTEGRITY = `sha512-${"A".repeat(86)}==`;
 
-test("reads a pnpm 12 lockfile and refuses a leading document beyond pnpm itself", async () => {
+/** The document pnpm 12 writes for itself, with one executable; text edits produce refusals. */
+function leadingDocument(from = "", to = ""): string {
+  const source = `---
+lockfileVersion: '9.0'
+importers:
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.31.0
+        version: 12.31.0
+packages:
+  '@pnpm/exe.linux-x64@12.31.0':
+    resolution: {integrity: ${INTEGRITY}}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+  pnpm@12.31.0:
+    resolution: {integrity: ${INTEGRITY}}
+    engines: {node: '>=18'}
+    hasBin: true
+snapshots:
+  '@pnpm/exe.linux-x64@12.31.0':
+    optional: true
+  pnpm@12.31.0:
+    optionalDependencies:
+      '@pnpm/exe.linux-x64': 12.31.0
+---
+`;
+  assert.ok(source.includes(from));
+  return source.replace(from, to);
+}
+
+const REFUSED_LEADING_DOCUMENTS = [
+  ["configDependencies: {}", "configDependencies: { policy: 1.0.0 }"],
+  [`{integrity: ${INTEGRITY}}`, `{integrity: ${INTEGRITY}, tarball: https://example.test/p.tgz}`],
+  [`{integrity: ${INTEGRITY}}`, "{directory: ../pnpm, type: directory}"],
+  [`{integrity: ${INTEGRITY}}`, "{type: git, repo: https://example.test/p.git, commit: abc}"],
+  [`{integrity: ${INTEGRITY}}`, "{integrity: sha1-AAAA}"],
+  [`{integrity: ${INTEGRITY}}`, "{}"],
+  ["    hasBin: true", "    hasBin: true\n    dependencies: { left-pad: 1.3.0 }"],
+  ["snapshots:", "  left-pad@1.3.0:\n    resolution: {integrity: sha512-x}\nsnapshots:"],
+  ["snapshots:", "snapshots:\n  left-pad@1.3.0: {}"],
+  ["    optional: true", "    dependencies: { left-pad: 1.3.0 }"],
+  ["'@pnpm/exe.linux-x64': 12.31.0", "left-pad: 1.3.0"],
+  ["'@pnpm/exe.linux-x64': 12.31.0", "'@pnpm/exe.linux-x64': npm:left-pad@1.3.0"],
+  ["specifier: 12.31.0", "specifier: ^12.31.0"],
+  ["        version: 12.31.0", "        version: 12.30.0"],
+  ["lockfileVersion: '9.0'", "lockfileVersion: '9.0'\noverrides: {}"],
+] as const;
+
+test("reads a pnpm 12 lockfile and refuses a leading document beyond the selected pnpm", async () => {
   const fixture = await createFixture();
   try {
     const manifestPath = join(fixture.consumerRoot, "package.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
-    await writeJson(manifestPath, { ...manifest, packageManager: "pnpm@12.31.0" });
+    const select = (packageManager: string) =>
+      writeJson(manifestPath, { ...manifest, packageManager });
     const lockPath = join(fixture.consumerRoot, "pnpm-lock.yaml");
     const project = await readFile(lockPath, "utf8");
+    const mode = async () => (await inspectFoundationMode(fixture.consumerRoot)).mode;
 
-    await writeFile(lockPath, leading("{}", "pnpm@12.31.0") + project, "utf8");
-    assert.equal((await inspectFoundationMode(fixture.consumerRoot)).mode, "REGISTRY");
-    for (const refused of [
-      leading("{policy: 1.0.0}", "pnpm@12.31.0"),
-      leading("{}", "left-pad@1.3.0"),
-    ]) {
-      await writeFile(lockPath, refused + project, "utf8");
-      assert.equal((await inspectFoundationMode(fixture.consumerRoot)).mode, "INVALID");
+    await select("pnpm@12.31.0");
+    await writeFile(lockPath, leadingDocument() + project, "utf8");
+    assert.equal(await mode(), "REGISTRY");
+    for (const [from, to] of REFUSED_LEADING_DOCUMENTS) {
+      await writeFile(lockPath, leadingDocument(from, to) + project, "utf8");
+      assert.equal(await mode(), "INVALID", to);
+    }
+    await writeFile(lockPath, leadingDocument() + project, "utf8");
+    for (const other of ["pnpm@12.32.0", "pnpm@11.29.1"]) {
+      await select(other);
+      assert.equal(await mode(), "INVALID", other);
     }
   } finally {
     await rm(fixture.root, { force: true, recursive: true });

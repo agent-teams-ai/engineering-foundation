@@ -19,6 +19,6 @@ need pnpm 11.
 
 Migration: a managed consumer needs a Cohort qualified with policy 3.4. Move to
 that Cohort, then set `.node-version` to 26.15.1 or newer and choose the pnpm
-version. Published policy and runtime types are now `string` instead of one
+version. pnpm 12 needs Corepack 0.34.5 or newer. Published policy and runtime types are now `string` instead of one
 literal version. Code that relied on the literal should compare with the packed
 runtime policy.

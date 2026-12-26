@@ -3,6 +3,7 @@ import { lstat, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import test from "node:test";
 import { managedUpgradeRuntime } from "../dist/consumer-integration/adapters/node-consumer-upgrade-runtime.js";
+import { readPnpmLockfile } from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
 import { managedDesired } from "./consumer-plan-v3-fixture.ts";
 import {
   offlineFixture,
@@ -33,6 +34,7 @@ async function warmOnline(fixture: Fixture): Promise<Buffer> {
     await fixture.pnpm(["install", "--no-frozen-lockfile", "--package-import-method=copy"]),
   );
   const lock = await readFile(join(fixture.project, "pnpm-lock.yaml"));
+  assert.equal(readPnpmLockfile(lock.toString("utf8"))?.managerVersion, "12.31.0");
   await rm(join(fixture.project, "node_modules"), { recursive: true, force: true });
   await rm(join(fixture.cache, "lockfile-verified.jsonl"), { force: true });
   // Resolving creates filtered metadata; a real frozen install warms the verifier's full metadata.
@@ -105,6 +107,15 @@ void test("managed runtime observes genuine pnpm without local or global hook ex
   const unguarded = await fixture.unguardedVersion();
   succeeded(unguarded);
   assert.equal(unguarded.stdout.trim(), "12.31.0");
+  succeeded(await fixture.unguardedList());
+  for (const marker of fixture.markers) {
+    assert.match(await readFile(marker, "utf8"), /^ran$/mu, "hook control must actually execute");
+    await rm(marker);
+  }
+  succeeded(await fixture.guardedList());
+  for (const marker of fixture.markers) {
+    await assert.rejects(lstat(marker), { code: "ENOENT" });
+  }
   await managedUpgradeRuntime(managedDesired().cohort, fixture.project, () => fixture.environment);
   for (const marker of fixture.markers) {
     await assert.rejects(lstat(marker), { code: "ENOENT" });

@@ -42,15 +42,13 @@ async function input() {
   return { manifest, lock, bytes };
 }
 
-await test("private verifier retains the observed release and ordinary npm bootstrap versions", () => {
-  assert.equal(
-    assertFrozenClientBootstrap({ bootstrapVersion: "11.19.0", verifierVersion: "21.5.1" }),
-    "11.19.0",
-  );
-  assert.equal(
-    assertFrozenClientBootstrap({ bootstrapVersion: "11.20.0", verifierVersion: "21.5.1" }),
-    "11.20.0",
-  );
+await test("private verifier admits the npm and pacote patches bundled with supported Node releases", () => {
+  for (const versions of [
+    { bootstrapVersion: "11.19.0", verifierVersion: "21.5.1" },
+    { bootstrapVersion: "11.21.3", verifierVersion: "21.5.2" },
+  ]) {
+    assert.deepEqual(assertFrozenClientBootstrap(versions), versions);
+  }
 });
 
 await test("private verifier rejects absent, unqualified and mismatched bootstrap observations", () => {
@@ -62,10 +60,10 @@ await test("private verifier rejects absent, unqualified and mismatched bootstra
     { bootstrapVersion: "11.19.0" },
     { verifierVersion: "21.5.1" },
     { bootstrapVersion: "11.18.0", verifierVersion: "21.5.1" },
-    { bootstrapVersion: "11.19.1", verifierVersion: "21.5.1" },
-    { bootstrapVersion: "11.21.0", verifierVersion: "21.5.1" },
+    { bootstrapVersion: "11.21.3-pre.1", verifierVersion: "21.5.1" },
+    { bootstrapVersion: "12.0.0", verifierVersion: "21.5.1" },
     { bootstrapVersion: "11.19.0", verifierVersion: "21.5.0" },
-    { bootstrapVersion: "11.20.0", verifierVersion: "21.5.2" },
+    { bootstrapVersion: "11.20.0", verifierVersion: "22.0.0" },
     { bootstrapVersion: 11.19, verifierVersion: "21.5.1" },
     { bootstrapVersion: "11.20.0", verifierVersion: ["21.5.1"] },
   ]) {

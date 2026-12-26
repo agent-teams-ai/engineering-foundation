@@ -9,8 +9,8 @@ import { bunLocalMutationUnsupported } from "../../application/inspection-failur
 import {
   inspectConsumerManifest,
   inspectLockfile,
-  isPackageManagerLockDocument,
   isSupportedPnpmManager,
+  packageManagerDocumentVersion,
   supportsLocalMutation,
 } from "../../application/consumer-policy.js";
 import type {
@@ -47,14 +47,19 @@ export async function inspectFoundationDevOnly(
   return inspectConsumerManifest(consumerRoot, manifest, issues);
 }
 
-function readLockfileObject(source: string): Record<string, unknown> {
+/** A leading document is admitted only for the root lock and only for the selected manager. */
+function readLockfileObject(source: string, packageManager?: string): Record<string, unknown> {
   const documents = [...parseAllDocuments(source, { uniqueKeys: true })];
   const errors = documents.flatMap((document) => document.errors);
   if (errors.length > 0) {
     throw new Error(errors.map((error) => error.message).join("; "));
   }
   const values = documents.map((document) => document.toJS({ maxAliasCount: 0 }) as unknown);
-  if (values.length > 2 || (values.length === 2 && !isPackageManagerLockDocument(values[0]))) {
+  const recorded = values.length === 2 ? packageManagerDocumentVersion(values[0]) : undefined;
+  if (
+    values.length > 2 ||
+    (values.length === 2 && (recorded === undefined || packageManager !== `pnpm@${recorded}`))
+  ) {
     throw new Error("pnpm-lock.yaml contains an unsupported additional document.");
   }
   const value = values.at(-1);
@@ -89,7 +94,7 @@ export async function inspectFoundationRegistryProvenance(
   const lockfilePath = join(consumerRoot, "pnpm-lock.yaml");
   let lockfile: Record<string, unknown>;
   try {
-    lockfile = readLockfileObject(await readFile(lockfilePath, "utf8"));
+    lockfile = readLockfileObject(await readFile(lockfilePath, "utf8"), consumer.packageManager);
   } catch {
     return {
       issues: ["Consumer pnpm-lock.yaml cannot be parsed safely."],

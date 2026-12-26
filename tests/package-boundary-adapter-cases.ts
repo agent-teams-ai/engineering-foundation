@@ -110,6 +110,10 @@ export function registerAdapterBoundaryTests(): void {
             writeFile(join(temporaryRoot, root), "export const nodeAdapter = true;\n"),
           ),
         writeFile(paths.applicationApi, "export type { DomainMarker } from './domain/model.js';\n"),
+        writeFile(
+          join(dirname(paths.domain), "managed-runtime-coordinates.ts"),
+          "export const managedRuntime = true;\n",
+        ),
         writeFile(paths.domain, "export interface DomainMarker { readonly id: string; }\n"),
         writeFile(
           paths.application,

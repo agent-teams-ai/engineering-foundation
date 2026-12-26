@@ -29,7 +29,8 @@ physical Node 26 qualification, and it does not make the managed candidate
 
 Qualification is exact; consumers get a range. The running Node and `.node-version`
 may be the qualified release or any newer stable Node 26 release, and the root
-`packageManager` may be any exact stable pnpm within `>=11.28.10 <13`. `check` and
+`packageManager` may be any exact stable pnpm within `>=11.28.10 <13`. pnpm 12 needs Corepack 0.34.5
+or newer. `check` and
 `plan` run on Linux, macOS and Windows; `upgrade` and `restore` need Linux/x64.
 
 The managed runtime projection retains `node-24-production-default` and

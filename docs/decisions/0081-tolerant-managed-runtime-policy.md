@@ -29,7 +29,8 @@ Qualification stays exact; consumers get a range:
 - check and plan run on every supported operating system. Upgrade and
   restoration still require Linux/x64;
 - the Node 24 controller accepts 24.22.3 or a newer Node 24 release;
-- an upgrade never lowers a newer admitted Node or pnpm pin.
+- an upgrade never lowers a newer admitted Node or pnpm pin. It runs on the
+  selected qualified Node, which may be older than a retained newer `.node-version`.
 
 Pins must be exact releases. Ranges, prereleases, other majors and older
 releases are refused. Package integrity, the five-package closure, the runtime
@@ -45,7 +46,9 @@ is still enforced against the packed policy.
 
 pnpm 12 writes its own integrity into a separate first document of
 `pnpm-lock.yaml`. Readers accept at most that one extra document and only when it
-describes pnpm itself. Configuration dependencies can change resolution and stay
+describes exactly the release selected by the root `packageManager`. Every artifact
+in it must resolve by one sha512 integrity and nothing else, so tarball,
+directory and git sources, foreign packages and configuration dependencies are
 refused. pnpm 12 is a native program, so CI provisions the wrapper and the
 Linux/x64 binary from two pinned archives. Corepack 0.34.5 or newer is needed to
 start it. Local attach and detach remain pnpm 11 only.

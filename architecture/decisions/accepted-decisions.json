@@ -390,7 +390,7 @@
     {
       "id": "ADR-0081",
       "path": "docs/decisions/0081-tolerant-managed-runtime-policy.md",
-      "immutableDigest": "sha256:6a3ad42a3bcb58b5447e0398a4e05a133a942cf66c9c4b2bf182d4f3c708305c"
+      "immutableDigest": "sha256:b26241c8b0732e316c1c1c6c833cfe43c5a2107176495f0eac6ceb01a8e6c58c"
     }
   ]
 }

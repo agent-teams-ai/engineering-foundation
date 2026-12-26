@@ -16,7 +16,6 @@ const inputDirectory = new URL(
   "../tests/fixtures/effect-diagnostics/registry-frozen-client/",
   import.meta.url,
 );
-const verifierVersion = "21.5.1";
 const mismatchVersion = "0.0.0-effect-fixture-mismatch";
 const commandTimeoutMs = 120_000;
 
@@ -56,13 +55,18 @@ function commandOutput(value: unknown) {
 
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
-/** Admit the release and ordinary qualification bootstraps with their exact verifier. */
-export function assertFrozenClientBootstrap(value: unknown): "11.19.0" | "11.20.0" {
-  const observed = record(value);
-  const bootstrapVersion = observed["bootstrapVersion"];
-  assert.ok(bootstrapVersion === "11.19.0" || bootstrapVersion === "11.20.0");
-  assert.equal(observed["verifierVersion"], verifierVersion);
-  return bootstrapVersion;
+const BOOTSTRAP_VERSION = /^11\.(?:19|[2-9][0-9])\.(?:0|[1-9][0-9]*)$/u;
+const VERIFIER_VERSION = /^21\.(?:5\.[1-9][0-9]*|(?:[6-9]|[1-9][0-9]+)\.(?:0|[1-9][0-9]*))$/u;
+
+/**
+ * Admit the npm 11 bundled with the pinned Node distribution and its pacote 21 verifier.
+ * Each Node release bundles newer patches, so only the reviewed major and minimum are fixed.
+ */
+export function assertFrozenClientBootstrap(value: unknown) {
+  const { bootstrapVersion, verifierVersion } = record(value);
+  assert.ok(typeof bootstrapVersion === "string" && BOOTSTRAP_VERSION.test(bootstrapVersion));
+  assert.ok(typeof verifierVersion === "string" && VERIFIER_VERSION.test(verifierVersion));
+  return { bootstrapVersion, verifierVersion };
 }
 
 function signatures(value: unknown): readonly Signature[] {
@@ -181,13 +185,13 @@ async function trustedVerifier(root: string) {
   contained(dirname(verifierManifest), entrypoint);
   const metadata = json(await readFile(verifierManifest));
   assert.equal(metadata["name"], "pacote");
-  const bootstrapVersion = assertFrozenClientBootstrap({
+  const versions = assertFrozenClientBootstrap({
     bootstrapVersion: npmManifest["version"],
     verifierVersion: metadata["version"],
   });
   const api: unknown = fromNpm(entrypoint);
   assert.ok(isManifestVerifier(api));
-  return { api, cli, bootstrapVersion };
+  return { api, cli, versions };
 }
 
 async function registryKeys(signal: AbortSignal) {
@@ -225,7 +229,7 @@ async function registryKeys(signal: AbortSignal) {
 
 async function verifyOfficialSignature(root: string) {
   await verifyQualificationNode(process.execPath);
-  const { api, cli, bootstrapVersion } = await trustedVerifier(root);
+  const { api, cli, versions } = await trustedVerifier(root);
   const signal = AbortSignal.timeout(60_000);
   const keys = await registryKeys(signal);
   const manifest = await api.manifest("npm@" + version, {
@@ -243,8 +247,7 @@ async function verifyOfficialSignature(root: string) {
   });
   return {
     bootstrapCli: cli,
-    bootstrapVersion,
-    verifierVersion,
+    ...versions,
     signatureKeyIds: assertFrozenClientSignature(manifest),
     integrity,
     verification: "official pacote.manifest with verifySignatures:true",
@@ -272,7 +275,7 @@ async function reinstallFrozen(
   node: string,
   cli: string,
   consumer: FrozenConsumer,
-  bootstrapVersion: ReturnType<typeof assertFrozenClientBootstrap>,
+  bootstrapVersion: string,
 ) {
   const filename = join(consumer.consumerRoot, "package-lock.json");
   const original = await readFile(filename);
@@ -351,7 +354,7 @@ export async function prepareEffectRegistryFrozenClient(
   );
   assert.equal(verified.stderr, "");
   const proof = record(JSON.parse(verified.stdout));
-  const bootstrapVersion = assertFrozenClientBootstrap(proof);
+  const { bootstrapVersion } = assertFrozenClientBootstrap(proof);
   assert.equal(proof["integrity"], integrity);
   const bootstrapCli = proof["bootstrapCli"];
   assert.ok(typeof bootstrapCli === "string" && isAbsolute(bootstrapCli));

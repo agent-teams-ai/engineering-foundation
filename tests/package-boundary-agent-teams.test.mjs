@@ -95,6 +95,7 @@ test("Agent Teams consumer integration is absent from Core and owned by its adap
       "cohort-authority-fetch.ts",
       "node-managed-runtime.ts",
       "package-consumer-asset-catalog.ts",
+      "pnpm-lockfile-document.ts",
       "pnpm-lockfile-policy-v1.ts",
       "pnpm-lockfile-validator-v1.ts",
       "pnpm-lockfile-validator-v2.ts",

@@ -7,32 +7,62 @@ import {
   pinnedPnpmVersion,
   selectManagedPnpm,
 } from "../dist/consumer-integration/application-api.js";
-import { pnpmLockfileDocument } from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
+import { readPnpmLockfile } from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
 
 const project = "lockfileVersion: '9.0'\nimporters:\n  .: {}\n";
 
-function managerDocument({
-  configured = "{}",
-  locator = "'@pnpm/exe.linux-x64@12.31.0'",
-  extra = "",
-} = {}): string {
-  return `---
+const INTEGRITY = `sha512-${"A".repeat(86)}==`;
+
+/** The document pnpm 12 writes for itself, with one executable; text edits produce refusals. */
+function leadingDocument(from = "", to = ""): string {
+  const source = `---
 lockfileVersion: '9.0'
 importers:
   .:
-    configDependencies: ${configured}
+    configDependencies: {}
     packageManagerDependencies:
       pnpm:
         specifier: 12.31.0
         version: 12.31.0
 packages:
-  pnpm@12.31.0: {}
-  ${locator}: {}
-${extra}snapshots:
-  pnpm@12.31.0: {}
+  '@pnpm/exe.linux-x64@12.31.0':
+    resolution: {integrity: ${INTEGRITY}}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+  pnpm@12.31.0:
+    resolution: {integrity: ${INTEGRITY}}
+    engines: {node: '>=18'}
+    hasBin: true
+snapshots:
+  '@pnpm/exe.linux-x64@12.31.0':
+    optional: true
+  pnpm@12.31.0:
+    optionalDependencies:
+      '@pnpm/exe.linux-x64': 12.31.0
 ---
 `;
+  assert.ok(source.includes(from));
+  return source.replace(from, to);
 }
+
+const REFUSED_LEADING_DOCUMENTS = [
+  ["configDependencies: {}", "configDependencies: { policy: 1.0.0 }"],
+  [`{integrity: ${INTEGRITY}}`, `{integrity: ${INTEGRITY}, tarball: https://example.test/p.tgz}`],
+  [`{integrity: ${INTEGRITY}}`, "{directory: ../pnpm, type: directory}"],
+  [`{integrity: ${INTEGRITY}}`, "{type: git, repo: https://example.test/p.git, commit: abc}"],
+  [`{integrity: ${INTEGRITY}}`, "{integrity: sha1-AAAA}"],
+  [`{integrity: ${INTEGRITY}}`, "{}"],
+  ["    hasBin: true", "    hasBin: true\n    dependencies: { left-pad: 1.3.0 }"],
+  ["snapshots:", "  left-pad@1.3.0:\n    resolution: {integrity: sha512-x}\nsnapshots:"],
+  ["snapshots:", "snapshots:\n  left-pad@1.3.0: {}"],
+  ["    optional: true", "    dependencies: { left-pad: 1.3.0 }"],
+  ["'@pnpm/exe.linux-x64': 12.31.0", "left-pad: 1.3.0"],
+  ["'@pnpm/exe.linux-x64': 12.31.0", "'@pnpm/exe.linux-x64': npm:left-pad@1.3.0"],
+  ["specifier: 12.31.0", "specifier: ^12.31.0"],
+  ["        version: 12.31.0", "        version: 12.30.0"],
+  ["lockfileVersion: '9.0'", "lockfileVersion: '9.0'\noverrides: {}"],
+] as const;
 
 void test("managed runtime admits newer stable releases and refuses older, foreign and inexact ones", () => {
   for (const [observed, admitted] of [
@@ -78,17 +108,20 @@ void test("managed upgrade never lowers a newer admitted pnpm pin", () => {
 
 void test("pnpm lock reader accepts only a leading document that describes pnpm itself", () => {
   const selected = { lockfileVersion: "9.0", importers: { ".": {} } };
-  assert.deepEqual(pnpmLockfileDocument(project)?.toJS(), selected);
-  assert.deepEqual(pnpmLockfileDocument(managerDocument() + project)?.toJS(), selected);
+  assert.deepEqual(readPnpmLockfile(project)?.project.toJS(), selected);
+  assert.equal(readPnpmLockfile(project)?.managerVersion, undefined);
+  const current = readPnpmLockfile(leadingDocument() + project);
+  assert.deepEqual(current?.project.toJS(), selected);
+  assert.equal(current?.managerVersion, "12.31.0");
+  for (const [from, to] of REFUSED_LEADING_DOCUMENTS) {
+    assert.equal(readPnpmLockfile(leadingDocument(from, to) + project), undefined, to);
+  }
   for (const refused of [
-    managerDocument({ configured: "{ policy: 1.0.0 }" }) + project,
-    managerDocument({ locator: "left-pad@1.3.0" }) + project,
-    managerDocument({ locator: "pnpm-helper@1.0.0" }) + project,
-    managerDocument({ extra: "overrides: {}\n" }) + project,
-    managerDocument() + project + "---\n" + project,
+    leadingDocument().replaceAll("12.31.0", "11.29.1") + project,
+    leadingDocument() + project + "---\n" + project,
     project + "---\n" + project,
     "a: 1\na: 2\n",
   ]) {
-    assert.equal(pnpmLockfileDocument(refused), undefined);
+    assert.equal(readPnpmLockfile(refused), undefined);
   }
 });

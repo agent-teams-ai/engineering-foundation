@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/docs-protocol-mcp",
-  "packageVersion": "0.2.16",
+  "packageVersion": "0.2.17",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {

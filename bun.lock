@@ -42,7 +42,7 @@
     },
     "packages/docs-protocol": {
       "name": "@agent-teams/docs-protocol",
-      "version": "0.7.3",
+      "version": "0.7.4",
       "bin": {
         "agent-teams-docs": "./dist/cli.js",
         "docs-protocol": "./dist/cli.js",
@@ -62,7 +62,7 @@
     },
     "packages/docs-protocol-agent-teams": {
       "name": "@agent-teams/docs-protocol-agent-teams",
-      "version": "0.11.2",
+      "version": "0.12.0",
       "bin": {
         "agent-teams-docs-managed": "./dist/cli.js",
       },
@@ -80,7 +80,7 @@
     },
     "packages/docs-protocol-mcp": {
       "name": "@agent-teams/docs-protocol-mcp",
-      "version": "0.2.16",
+      "version": "0.2.17",
       "bin": {
         "docs-protocol-mcp": "./dist/cli.js",
       },
@@ -95,7 +95,7 @@
     },
     "packages/document-authoring": {
       "name": "@agent-teams/document-authoring",
-      "version": "0.3.10",
+      "version": "0.3.11",
       "dependencies": {
         "@agent-teams/repository-mutation": "workspace:*",
         "ajv": "catalog:",
@@ -117,7 +117,7 @@
     },
     "packages/engineering-foundation": {
       "name": "@agent-teams/engineering-foundation",
-      "version": "4.4.0",
+      "version": "4.5.0",
       "bin": {
         "agent-teams-foundation": "./dist/cli.js",
         "agent-teams-node-test": "./dist/node-test-cli.js",
@@ -143,7 +143,7 @@
     },
     "packages/feature-module-standard": {
       "name": "@agent-teams/feature-module-standard",
-      "version": "0.4.17",
+      "version": "0.5.0",
       "bin": {
         "agent-teams-feature-modules": "./dist/cli.js",
       },
@@ -168,7 +168,7 @@
     },
     "packages/repository-mutation": {
       "name": "@agent-teams/repository-mutation",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "devDependencies": {
         "@types/node": "catalog:",
         "typescript": "catalog:",

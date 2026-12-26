@@ -1,5 +1,13 @@
 # Stack Toolchain
 
+## 0.7.0
+
+### Minor Changes
+
+- [#550](https://github.com/agent-teams-ai/engineering-foundation/pull/550) [`530fa3c`](https://github.com/agent-teams-ai/engineering-foundation/commit/530fa3cd9e215be1bd1f728942ae10b85bcf682b) Thanks [@777genius](https://github.com/777genius)! - Add `consumer:check`, which packs workspace packages and proves them in isolated
+  installed consumers declared under the new `consumers` configuration key. `fix`
+  also accepts `.json` files and only formats them.
+
 ## 0.6.0
 
 ### Minor Changes

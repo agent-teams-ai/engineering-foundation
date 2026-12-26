@@ -1,4 +1,9 @@
 export { checkFeatureModuleOnDisk } from "./features/node-runner/composition/check-feature-module-on-disk.js";
+export { readFeatureProfile } from "./features/consumer-profile/composition/read-feature-profile.js";
+export type {
+  FeatureProfile,
+  FeatureProfileModule,
+} from "./features/consumer-profile/application/decode-feature-profile.js";
 export {
   ERROR_CODES,
   WARNING_CODES,

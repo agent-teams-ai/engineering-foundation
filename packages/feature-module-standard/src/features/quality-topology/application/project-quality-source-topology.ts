@@ -101,7 +101,7 @@ function flat(input: Record<string, unknown>, sourcePolicyPath: string): Quality
   const applications = paths(input["applicationRoots"]);
   return topology({
     censusRoots: [...paths(input["productionRoots"]), ...applications],
-    packageRoots: entries.map((entry) => path(entry["root"])),
+    packageRoots: [...entries.map((entry) => path(entry["root"])), ...applications],
     sourceRoots: [...entries.map((entry) => path(entry["sourceRoot"])), ...applications],
     testRoots: entries.flatMap((entry) => paths(entry["testRoots"])),
     excludedRoots: paths(input["excludedRoots"]),

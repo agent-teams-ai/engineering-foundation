@@ -17,7 +17,7 @@
     "sourceMap": true,
     "strict": true,
     "target": "ES2024",
-    "types": [],
+    "types": ["node"],
     "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts"],

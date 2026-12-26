@@ -4651,6 +4651,50 @@ boundaries:
       boundaries:
         - feature-module-standard.node-runner.application
         - feature-module-standard.node-runner.composition
+        - feature-module-standard.consumer-profile.application
+        - feature-module-standard.consumer-profile.composition
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: feature-module-standard.consumer-profile.application
+    roots:
+      - packages/feature-module-standard/src/features/consumer-profile/application
+    entrypoints:
+      - packages/feature-module-standard/src/features/consumer-profile/application/decode-feature-profile.ts
+    allow:
+      boundaries:
+        - feature-module-standard.model.domain
+        - feature-module-standard.node-runner.application
+      packages: []
+      builtins: []
+      runtimeReferences: []
+  - id: feature-module-standard.consumer-profile.composition
+    roots:
+      - packages/feature-module-standard/src/features/consumer-profile/composition
+    entrypoints:
+      - packages/feature-module-standard/src/features/consumer-profile/composition/read-feature-profile.ts
+      - packages/feature-module-standard/src/features/consumer-profile/composition/run-cli.ts
+    allow:
+      boundaries:
+        - feature-module-standard.consumer-profile.application
+        - feature-module-standard.model.domain
+        - feature-module-standard.node-runner.application
+        - feature-module-standard.node-runner.composition
+        - feature-module-standard.quality-topology.application
+      packages: []
+      builtins:
+        - node:crypto
+        - node:fs/promises
+        - node:path
+      runtimeReferences: []
+  - id: feature-module-standard.cli
+    roots:
+      - packages/feature-module-standard/src/cli.ts
+    entrypoints:
+      - packages/feature-module-standard/src/cli.ts
+    allow:
+      boundaries:
+        - feature-module-standard.consumer-profile.composition
       packages: []
       builtins: []
       runtimeReferences: []

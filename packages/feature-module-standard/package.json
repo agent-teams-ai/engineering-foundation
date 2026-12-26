@@ -8,6 +8,9 @@
     "url": "git+https://github.com/agent-teams-ai/engineering-foundation.git",
     "directory": "packages/feature-module-standard"
   },
+  "bin": {
+    "agent-teams-feature-modules": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "LICENSE",
@@ -45,6 +48,7 @@
   },
   "devDependencies": {
     "@agent-teams/engineering-foundation": "workspace:*",
+    "@types/node": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {

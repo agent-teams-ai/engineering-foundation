@@ -375,7 +375,7 @@ test(
     ? "guarded retained source observation [Windows runtime refusal]"
     : "retained source observation enforces the compiler floor in its actual child process",
   async (context) => {
-    for (const sourceNodePin of ["24.21.0\n", "26.11.1\n", "26.12.1\n"] as const) {
+    for (const sourceNodePin of ["24.21.0\n", "26.11.1\n", "26.15.1\n"] as const) {
       await context.test(`source pin ${sourceNodePin.trim()}`, async (nested) => {
         const fixture = await retainedFixture(nested, sourceNodePin);
         const sentinel = join(fixture.disposable, "consumer-executable-evaluated.txt");

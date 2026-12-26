@@ -115,7 +115,7 @@ async function seedSourceFiles(
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, observation.bytes, { mode: observation.mode });
   }
-  await writeFile(join(consumer, ".node-version"), "26.12.1\n");
+  await writeFile(join(consumer, ".node-version"), "26.15.1\n");
   await writeFile(join(consumer, ".gitignore"), "node_modules/\n");
   await writeFile(join(consumer, "pnpm-workspace.yaml"), "packages: ['packages/*']\n");
   await mkdir(join(consumer, "packages/host"), { recursive: true });

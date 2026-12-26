@@ -25,7 +25,7 @@ const cohortSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v3.sch
 const assetSchema = JSON.parse(await read("schemas/managed-runtime-policy/v1.schema.json"));
 const oldSchema = JSON.parse(await read("schemas/qualified-docs-cohort/v2.schema.json"));
 const policySchema = JSON.parse(
-  await read("../../architecture/contracts/docs-protocol-current-policy/v3.3.schema.json"),
+  await read("../../architecture/contracts/docs-protocol-current-policy/v3.4.schema.json"),
 );
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 const validatePolicy = ajv.compile(policySchema);
@@ -40,10 +40,10 @@ test("semantic policy 3.3 uses its own schema identity and preserves historical 
   const policy = JSON.parse(source);
   assert.equal(
     policySchema.$id,
-    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.3",
+    "https://agent-teams.ai/schemas/docs-protocol-current-policy/v3.4",
   );
   assert.equal(policy.schemaVersion, 3);
-  assert.equal(policy.policyVersion, "3.3.0");
+  assert.equal(policy.policyVersion, "3.4.0");
   const historicalPolicySchema = JSON.parse(
     await read("../../architecture/contracts/docs-protocol-current-policy/v3.schema.json"),
   );
@@ -124,8 +124,8 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
     id: "node-26-production-default",
     status: "production-default",
     nodeMajor: 26,
-    engine: "^26.12.1",
-    qualificationVersion: "26.12.1",
+    engine: "^26.15.1",
+    qualificationVersion: "26.15.1",
     default: true,
     cutoverAuthorized: true,
   });
@@ -155,7 +155,7 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   });
   for (const [lane, defaultValue, pnpmVersion, nodeVersion] of [
     ["node-24-production-default", false, "11.20.0", "24.22.3"],
-    ["node-26-managed-qualified", true, "11.28.10", "26.12.1"],
+    ["node-26-managed-qualified", true, "12.31.0", "26.15.1"],
   ]) {
     const selected = policy.managedRuntime.lanes[lane];
     assert.equal(selected.default, defaultValue);
@@ -279,7 +279,7 @@ test("unselected v3 validates closed tuple, lanes, identity and packed policy re
     (await loadUnselectedCohortV3(JSON.stringify(defaultLane))).runtime.selectedLane,
     "node-24-production-default",
   );
-  defaultLane.runtime.qualificationRuntime.nodeVersion = "26.12.1";
+  defaultLane.runtime.qualificationRuntime.nodeVersion = "26.15.1";
   await assert.rejects(loadUnselectedCohortV3(JSON.stringify(defaultLane)));
   for (const change of [
     (c) => {

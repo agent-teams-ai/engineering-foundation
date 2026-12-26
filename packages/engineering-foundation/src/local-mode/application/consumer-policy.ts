@@ -78,7 +78,43 @@ function inspectDependencyOverrides(
 }
 
 export function isSupportedPnpmManager(value: string): boolean {
-  return /^pnpm@11\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(value);
+  return /^pnpm@1[12]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(value);
+}
+
+/** Local attach and detach mutate the installation and are qualified with pnpm 11 only. */
+export function supportsLocalMutation(value: string): boolean {
+  return isSupportedPnpmManager(value) && value.startsWith("pnpm@11.");
+}
+
+const PACKAGE_MANAGER_LOCATOR =
+  /^(?:pnpm|@pnpm\/exe(?:\.[a-z0-9-]+)?)@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+
+function hasOnlyKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(record).every((key) => keys.includes(key));
+}
+
+/**
+ * pnpm 12 records its own integrity in a separate leading lockfile document. It may describe
+ * pnpm and nothing else: configuration dependencies can change resolution and stay refused.
+ */
+export function isPackageManagerLockDocument(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.importers) || !isRecord(value.packages)) {
+    return false;
+  }
+  const root = value.importers["."];
+  if (!isRecord(root) || !isRecord(root.packageManagerDependencies)) {
+    return false;
+  }
+  const configured = root.configDependencies ?? {};
+  return (
+    hasOnlyKeys(value, ["lockfileVersion", "importers", "packages", "snapshots"]) &&
+    hasOnlyKeys(value.importers, ["."]) &&
+    hasOnlyKeys(root, ["configDependencies", "packageManagerDependencies"]) &&
+    isRecord(configured) &&
+    Object.keys(configured).length === 0 &&
+    hasOnlyKeys(root.packageManagerDependencies, ["pnpm", "@pnpm/exe"]) &&
+    Object.keys(value.packages).every((locator) => PACKAGE_MANAGER_LOCATOR.test(locator))
+  );
 }
 
 function isSupportedBunManager(value: string): boolean {
@@ -100,7 +136,9 @@ export function inspectConsumerManifest(
     packageManager === undefined ||
     (!isSupportedPnpmManager(packageManager) && !isSupportedBunManager(packageManager))
   ) {
-    issues.push("Consumer packageManager must pin an exact pnpm 11 or stable Bun 1 version.");
+    issues.push(
+      "Consumer packageManager must pin an exact pnpm 11 or 12, or stable Bun 1 version.",
+    );
   }
 
   return {

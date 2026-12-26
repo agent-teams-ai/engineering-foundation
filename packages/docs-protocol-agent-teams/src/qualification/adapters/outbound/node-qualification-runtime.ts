@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 
-import type {
-  DocsProtocolQualificationRuntimeObservation,
-  DocsProtocolQualificationRuntimeObserver,
+import {
+  CURRENT_MANAGED_RUNTIME,
+  type DocsProtocolQualificationRuntimeObservation,
+  type DocsProtocolQualificationRuntimeObserver,
 } from "../../application-api.js";
 
 const SEMVER =
@@ -10,7 +11,9 @@ const SEMVER =
 
 function isQualifiedNodeRuntime(): boolean {
   return (
-    process.versions.node === "26.12.1" && process.platform === "linux" && process.arch === "x64"
+    process.versions.node === CURRENT_MANAGED_RUNTIME.qualification.nodeVersion &&
+    process.platform === "linux" &&
+    process.arch === "x64"
   );
 }
 

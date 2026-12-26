@@ -29,13 +29,13 @@ void test("forward managed projection preserves declared Node engine spelling an
       "",
     ].join(eol);
     const actual = Buffer.from(
-      projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.28.10", true),
+      projectManagedGenerationRuntime(Buffer.from(before), "26.15.1", "12.31.0", true),
     ).toString("utf8");
     assert.equal(
       actual,
       before
-        .replace("pnpm@11.18.0", "pnpm@11.28.10")
-        .replace('"pnpm": "11.18.0"', '"pnpm": "11.28.10"'),
+        .replace("pnpm@11.18.0", "pnpm@12.31.0")
+        .replace('"pnpm": "11.18.0"', '"pnpm": "12.31.0"'),
     );
   }
 });
@@ -51,8 +51,8 @@ void test("profile3 to cohort3 preserves the consumer range through the real fil
   });
   const projected: unknown = JSON.parse(Buffer.from(projection.manifest).toString("utf8"));
   assert.ok(typeof projected === "object" && projected !== null && "engines" in projected);
-  assert.deepEqual(projected.engines, { node: dualRange, pnpm: "11.28.10" });
-  assert.equal(Buffer.from(projection.nodeVersion!).toString("utf8"), "26.12.1\n");
+  assert.deepEqual(projected.engines, { node: dualRange, pnpm: "12.31.0" });
+  assert.equal(Buffer.from(projection.nodeVersion!).toString("utf8"), "26.15.1\n");
 });
 
 void test("absent Node declarations retain the selected-runtime fallback", () => {
@@ -60,12 +60,12 @@ void test("absent Node declarations retain the selected-runtime fallback", () =>
     const before = JSON.stringify({ packageManager: "pnpm@11.18.0", ...fields });
     const actual: unknown = JSON.parse(
       Buffer.from(
-        projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.28.10", true),
+        projectManagedGenerationRuntime(Buffer.from(before), "26.15.1", "12.31.0", true),
       ).toString("utf8"),
     );
     assert.deepEqual(actual, {
-      packageManager: "pnpm@11.28.10",
-      engines: { ...("engines" in fields ? fields.engines : {}), node: "26.12.1" },
+      packageManager: "pnpm@12.31.0",
+      engines: { ...("engines" in fields ? fields.engines : {}), node: "26.15.1" },
     });
   }
 });
@@ -78,7 +78,7 @@ void test("invalid declared Node engine shapes refuse before producing managed f
   for (const fields of invalid) {
     const before = Buffer.from(JSON.stringify({ packageManager: "pnpm@11.18.0", ...fields }));
     assert.throws(
-      () => projectManagedGenerationRuntime(before, "26.12.1", "11.28.10", true),
+      () => projectManagedGenerationRuntime(before, "26.15.1", "12.31.0", true),
       TypeError,
     );
   }
@@ -90,7 +90,7 @@ async function assertStrictManagedInstall(
     node: string;
     nodeVersion: string;
     pnpmRoot: string;
-    pnpmVersion: "11.20.0" | "11.28.10";
+    pnpmVersion: "11.20.0" | "12.31.0";
     entry: "pnpm.cjs" | "pnpm.mjs";
   },
 ): Promise<void> {
@@ -169,14 +169,14 @@ void test("managed strict installation enforces actual Node compatibility despit
   });
 });
 
-void test("current Linux managed pnpm11.28.10 enforces strict engines on physical Node26 and Node24", async (t) => {
+void test("current Linux managed pnpm12.31.0 enforces strict engines on physical Node26 and Node24", async (t) => {
   if (
     process.platform !== "linux" ||
     process.arch !== "x64" ||
-    process.versions.node !== "26.12.1"
+    process.versions.node !== "26.15.1"
   ) {
     t.diagnostic(
-      `Current target positive qualification belongs to Linux/x64 Node26.12.1; this ${process.version}/${process.platform}/${process.arch} run retains the separate historical manager assertion.`,
+      `Current target positive qualification belongs to Linux/x64 Node26.15.1; this ${process.version}/${process.platform}/${process.arch} run retains the separate historical manager assertion.`,
     );
     return;
   }
@@ -191,14 +191,14 @@ void test("current Linux managed pnpm11.28.10 enforces strict engines on physica
     "Physical Node24.22.3 must be explicitly provisioned.",
   );
   for (const [node, nodeVersion] of [
-    [process.execPath, "26.12.1"],
+    [process.execPath, "26.15.1"],
     [node24, "24.22.3"],
   ] as const) {
     await assertStrictManagedInstall(t, {
       node,
       nodeVersion,
       pnpmRoot,
-      pnpmVersion: "11.28.10",
+      pnpmVersion: "12.31.0",
       entry: "pnpm.mjs",
     });
   }

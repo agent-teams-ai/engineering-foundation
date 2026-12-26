@@ -51,8 +51,8 @@ async function pnpmEntry(): Promise<string> {
     await readFile(join(root, "package.json"), "utf8"),
   );
   assert.equal(manifest.name, "pnpm");
-  assert.equal(manifest.version, "11.28.10");
-  assert.equal(manifest.bin?.pnpm, "bin/pnpm.mjs");
+  assert.equal(manifest.version, "12.31.0");
+  assert.equal(manifest.bin?.pnpm, "pnpm");
   const entry = join(root, "bin/pnpm.mjs");
   assert.ok((await lstat(entry)).isFile(), "current pnpm entry must be a regular file");
   return entry;
@@ -172,14 +172,14 @@ export async function offlineFixture(context: TestContext) {
   // Identify the provisioned tool before creating any consumer hook or configuration.
   const version = await runPnpm(entry, ["--version"], project, root);
   succeeded(version);
-  assert.equal(version.stdout.trim(), "11.28.10");
+  assert.equal(version.stdout.trim(), "12.31.0");
   const server = await registry(context);
   const inputs = {
     "package.json":
       JSON.stringify({
         name: "managed-offline-policy-consumer",
         private: true,
-        packageManager: "pnpm@11.28.10",
+        packageManager: "pnpm@12.31.0",
         dependencies: { [packageName]: "1.0.0" },
         scripts: { preinstall: markerScript },
       }) + "\n",
@@ -233,7 +233,7 @@ export async function runtimeProbeFixture(context: TestContext) {
   const dispatcher = join(root, "TEST-corepack-dispatch.mjs");
   const globalHook = join(root, "global-pnpmfile.cjs");
   const inputs = new Map([
-    [join(project, "package.json"), '{"private":true,"packageManager":"pnpm@11.28.10"}\n'],
+    [join(project, "package.json"), '{"private":true,"packageManager":"pnpm@12.31.0"}\n'],
     [join(project, "pnpm-workspace.yaml"), "packages: []\nignorePnpmfile: false\n"],
     [join(project, ".pnpmfile.cjs"), hookSource(markers[0]!)],
     [globalHook, hookSource(markers[1]!)],

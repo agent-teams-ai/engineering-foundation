@@ -21,7 +21,7 @@ An agent modifying a procedure must find its nearest existing test first. Reuse 
 
 The repository demonstration `docs/reference/optional-docs-runtime-preflight.md` contains a **tiny inline procedure-readiness test**. It proves the Doc Detective external process can identify and run an explicitly selected source document; it does **not** prove that all Docs Protocol tutorials work. The real portable quickstart is already tested elsewhere.
 
-Run the [manual GitHub Actions workflow](../../.github/workflows/docs-procedure-pilot.yml) or apply the same process in a disposable environment with Node 26.12.1:
+Run the [manual GitHub Actions workflow](../../.github/workflows/docs-procedure-pilot.yml) or apply the same process in a disposable environment with Node 26.15.1:
 
 ```bash
 export CI=1 DOC_DETECTIVE_AUTOINSTALL=0 DOC_DETECTIVE_SKIP_AUTO_UPDATE=1

@@ -484,9 +484,9 @@ no secrets or OIDC authority, and never publishes, deprecates, unpublishes, or
 moves a dist-tag.
 
 The private builder profile is installed and built separately with admitted Node
-26.12.1 and pnpm 11.28.10. The read-only public canary uses Node 24.21.0 for a
-historical generation 2 cohort, or Node 26.12.1 for a generation 3 cohort under
-policy 3.3.0. The workflow selects that runtime from the registered record and
+26.15.1 and pnpm 11.28.10. The read-only public canary uses Node 24.21.0 for a
+historical generation 2 cohort, or Node 26.15.1 for a generation 3 cohort under
+policy 3.4.0. The workflow selects that runtime from the registered record and
 rejects other generation 3 policy versions. A historical cohort is never checked
 through Bun, and the builder Node is never substituted for the selected public
 runtime.
@@ -499,7 +499,7 @@ ancestor relationship to the integration commit, and re-observes `latest` and
 SRI. On the disposable pnpm lockfile, qualification v3 first observes the actual
 runtime closure digest and then admits the same trusted Cohort generation.
 The generation 2 path produces managed-state v2; generation 3 produces
-managed-state v3 and binds its receipt to the observed Node 26.12.1, pnpm 11.28.10,
+managed-state v3 and binds its receipt to the observed Node 26.15.1, pnpm 12.31.0,
 and Linux x64 tuple. Both validate the state against the installed schema without
 running a real consumer or mutation flow. Cohort authority remains exactly these
 five packages and continues to reject MCP in its npm and pnpm closures.

@@ -1,6 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { parseAllDocuments } from "yaml";
 import {
   inspectBunRegistryProvenance,
   readBoundedConsumerManifest,
@@ -9,7 +9,9 @@ import { bunLocalMutationUnsupported } from "../../application/inspection-failur
 import {
   inspectConsumerManifest,
   inspectLockfile,
+  isPackageManagerLockDocument,
   isSupportedPnpmManager,
+  supportsLocalMutation,
 } from "../../application/consumer-policy.js";
 import type {
   ConsumerPolicyInspection,
@@ -46,13 +48,16 @@ export async function inspectFoundationDevOnly(
 }
 
 function readLockfileObject(source: string): Record<string, unknown> {
-  const document = parseDocument(source, {
-    uniqueKeys: true,
-  });
-  if (document.errors.length > 0) {
-    throw new Error(document.errors.map((error) => error.message).join("; "));
+  const documents = [...parseAllDocuments(source, { uniqueKeys: true })];
+  const errors = documents.flatMap((document) => document.errors);
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => error.message).join("; "));
   }
-  const value = document.toJS({ maxAliasCount: 0 }) as unknown;
+  const values = documents.map((document) => document.toJS({ maxAliasCount: 0 }) as unknown);
+  if (values.length > 2 || (values.length === 2 && !isPackageManagerLockDocument(values[0]))) {
+    throw new Error("pnpm-lock.yaml contains an unsupported additional document.");
+  }
+  const value = values.at(-1);
   if (!isRecord(value)) {
     throw new Error("pnpm-lock.yaml must contain an object.");
   }
@@ -143,7 +148,7 @@ export async function inspectCanonicalConsumerDevOnly(
 /** Concrete Node mutation boundary; abstract lifecycle ports remain manager-neutral. */
 export async function assertNodeLocalMutationSupported(consumerPath: string): Promise<void> {
   const consumer = await inspectCanonicalConsumerDevOnly(consumerPath);
-  if (consumer.packageManager === undefined || !isSupportedPnpmManager(consumer.packageManager)) {
+  if (consumer.packageManager === undefined || !supportsLocalMutation(consumer.packageManager)) {
     throw bunLocalMutationUnsupported();
   }
 }

@@ -111,6 +111,13 @@ export {
   validateCohortV3Binding,
 } from "./application/policies/qualified-docs-cohort-v3.js";
 export type { UnselectedCohortV3 } from "./domain/model.js";
+export {
+  admitsManagedNode,
+  admitsManagedPnpm,
+  CURRENT_MANAGED_RUNTIME,
+  pinnedPnpmVersion,
+  selectManagedPnpm,
+} from "./domain/managed-runtime-coordinates.js";
 export type { PackedManagedRuntimePolicy } from "./application/policies/qualified-docs-cohort-v3.js";
 export { projectManagedSuccessorState } from "./application/policies/managed-successor-state.js";
 export type { ManagedSuccessorAssetDigests } from "./application/policies/managed-successor-state.js";

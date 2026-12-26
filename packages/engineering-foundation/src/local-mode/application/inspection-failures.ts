@@ -4,7 +4,7 @@ import { FOUNDATION_PACKAGE_NAME } from "./model.js";
 export function bunLocalMutationUnsupported(): FoundationError {
   return new FoundationError(
     "CONSUMER_INVALID",
-    "Local attach and detach require pnpm 11; Bun consumers support registry inspection only.",
+    "Local attach and detach require pnpm 11; pnpm 12 and Bun consumers support registry inspection only.",
   );
 }
 

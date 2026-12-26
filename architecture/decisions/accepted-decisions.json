@@ -386,6 +386,11 @@
       "id": "ADR-0080",
       "path": "docs/decisions/0080-patched-managed-pnpm-policy.md",
       "immutableDigest": "sha256:0204f91c2c145b8638608a0c59885e2b9b8424dc6c11b99e6e90717f834dfe01"
+    },
+    {
+      "id": "ADR-0081",
+      "path": "docs/decisions/0081-tolerant-managed-runtime-policy.md",
+      "immutableDigest": "sha256:6a3ad42a3bcb58b5447e0398a4e05a133a942cf66c9c4b2bf182d4f3c708305c"
     }
   ]
 }

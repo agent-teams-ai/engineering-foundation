@@ -196,6 +196,11 @@ packages:
         decisionId: ADR-0080
       - fingerprint: sha256:524452d8d0ebb80dac9e88e733a51e924e3ce323dfaa65f92f706ceb91c2d4a3
         decisionId: ADR-0080
+      # ADR-0081 selects policy 3.4 and describes version shapes instead of exact literals.
+      - fingerprint: sha256:73c81aa7efed082987c703cf6dd0311a7fbf5e12d23fd9bc01c952edb2a059ab
+        decisionId: ADR-0081
+      - fingerprint: sha256:941cfedfcdde784d55aaae7d61e61f599482cd540ca128ac6da719ebe50b3911
+        decisionId: ADR-0081
   - packageName: "@agent-teams/ci-input-proof"
     packageRoot: packages/ci-input-proof
     manifestPath: packages/ci-input-proof/package.json

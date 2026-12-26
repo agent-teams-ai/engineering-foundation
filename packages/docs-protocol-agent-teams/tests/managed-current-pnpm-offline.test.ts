@@ -97,14 +97,14 @@ void test(
 );
 
 void test("managed runtime observes genuine pnpm without local or global hook execution despite poisoned settings", async (context) => {
-  assert.equal(process.versions.node, "26.12.1");
+  assert.equal(process.versions.node, "26.15.1");
   assert.equal(process.platform, "linux");
   assert.equal(process.arch, "x64");
   const fixture = await runtimeProbeFixture(context);
   const ambient = { ...fixture.environment };
   const unsafe = await fixture.unsafeVersion();
   succeeded(unsafe);
-  assert.equal(unsafe.stdout.trim(), "11.28.10");
+  assert.equal(unsafe.stdout.trim(), "12.31.0");
   for (const marker of fixture.markers) {
     assert.equal(await readFile(marker, "utf8"), "ran\n", "hook control must actually execute");
     await rm(marker);

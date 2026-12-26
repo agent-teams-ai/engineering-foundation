@@ -356,6 +356,32 @@ test("rejects peer-context drift in the installed lockfile", async () => {
   }
 });
 
+const leading = (configured: string, locator: string) =>
+  `---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    configDependencies: ${configured}\n    packageManagerDependencies:\n      pnpm: {specifier: 12.31.0, version: 12.31.0}\npackages:\n  ${locator}: {}\n---\n`;
+
+test("reads a pnpm 12 lockfile and refuses a leading document beyond pnpm itself", async () => {
+  const fixture = await createFixture();
+  try {
+    const manifestPath = join(fixture.consumerRoot, "package.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as Record<string, unknown>;
+    await writeJson(manifestPath, { ...manifest, packageManager: "pnpm@12.31.0" });
+    const lockPath = join(fixture.consumerRoot, "pnpm-lock.yaml");
+    const project = await readFile(lockPath, "utf8");
+
+    await writeFile(lockPath, leading("{}", "pnpm@12.31.0") + project, "utf8");
+    assert.equal((await inspectFoundationMode(fixture.consumerRoot)).mode, "REGISTRY");
+    for (const refused of [
+      leading("{policy: 1.0.0}", "pnpm@12.31.0"),
+      leading("{}", "left-pad@1.3.0"),
+    ]) {
+      await writeFile(lockPath, refused + project, "utf8");
+      assert.equal((await inspectFoundationMode(fixture.consumerRoot)).mode, "INVALID");
+    }
+  } finally {
+    await rm(fixture.root, { force: true, recursive: true });
+  }
+});
+
 test("rejects foundation lockfile overrides and patches", async (context) => {
   for (const option of [{ override: true }, { patch: true }]) {
     await context.test(JSON.stringify(option), async () => {

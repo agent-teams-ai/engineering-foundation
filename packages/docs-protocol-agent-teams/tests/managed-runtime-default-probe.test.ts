@@ -22,10 +22,10 @@ for (const mode of [
   void test(`${process.versions.node}: Corepack version probe ${mode} preserves isolation and guards`, async () => {
     const major = Number(process.versions.node.split(".")[0]);
     assert.ok(major === 24 || major === 26);
-    assert.equal(process.versions.node, major === 26 ? "26.12.1" : "24.22.3");
+    assert.equal(process.versions.node, major === 26 ? "26.15.1" : "24.22.3");
     const x = await setup(major === 26 ? "node26" : "node24", `version probe ${mode}`);
     try {
-      const version = major === 26 ? "11.28.10" : "11.20.0";
+      const version = major === 26 ? "12.31.0" : "11.20.0";
       await writeFile(
         join(x.root, "package.json"),
         JSON.stringify({ private: true, packageManager: `pnpm@${version}` }),

@@ -217,7 +217,8 @@
                   "const": "agent-teams.docs-protocol-current-policy"
                 },
                 "version": {
-                  "const": "3.3.0"
+                  "type": "string",
+                  "pattern": "^3\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$"
                 },
                 "digest": {
                   "$ref": "#/$defs/nonzeroSha256"
@@ -231,13 +232,12 @@
               ]
             },
             "node": {
-              "enum": [
-                ">=24.22.3 <25",
-                ">=26.12.1 <27"
-              ]
+              "type": "string",
+              "pattern": "^>=(?:24\\.[0-9]+\\.[0-9]+ <25|26\\.[0-9]+\\.[0-9]+ <27)$"
             },
             "pnpm": {
-              "const": ">=11.17.0 <12"
+              "type": "string",
+              "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+ <[0-9]+$"
             },
             "qualificationRuntime": {
               "type": "object",

@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { parseStrictJson } from "@agent-teams/repository-mutation";
 import {
   bindUnselectedCohortV3,
+  CURRENT_MANAGED_RUNTIME,
   type UnselectedCohortV3,
   type PackedManagedRuntimePolicy,
 } from "../application-api.js";
@@ -43,6 +44,21 @@ function parseManagedLane(
   };
 }
 
+function assertCurrentCoordinates(pnpm: string, lane: ReturnType<typeof parseManagedLane>): void {
+  const current = CURRENT_MANAGED_RUNTIME.qualification;
+  const packed = lane.qualificationRuntime;
+  if (
+    pnpm !== CURRENT_MANAGED_RUNTIME.pnpm ||
+    lane.node !== CURRENT_MANAGED_RUNTIME.node ||
+    packed.nodeVersion !== current.nodeVersion ||
+    packed.pnpmVersion !== current.pnpmVersion ||
+    packed.platform !== current.platform ||
+    packed.architecture !== current.architecture
+  ) {
+    throw new TypeError("Packed runtime policy differs from the current managed coordinates.");
+  }
+}
+
 /** Projects only strict schema-validated policy byte strings; no selected authority is granted. */
 export function parsePackedManagedRuntimePolicy(
   schemaInput: string,
@@ -59,7 +75,7 @@ export function parsePackedManagedRuntimePolicy(
   const sourceDigest = asset.sourceDigest;
   if (
     policyId !== "agent-teams.docs-protocol-current-policy" ||
-    policyVersion !== "3.3.0" ||
+    policyVersion !== CURRENT_MANAGED_RUNTIME.policyVersion ||
     typeof sourceDigest !== "string"
   ) {
     throw new TypeError("Packed runtime policy identity is invalid.");
@@ -83,6 +99,8 @@ export function parsePackedManagedRuntimePolicy(
   ) {
     throw new TypeError("Packed managed runtime policy is incomplete or selected.");
   }
+  const lane = parseManagedLane(lanes["node-26-managed-qualified"], true);
+  assertCurrentCoordinates(pnpm, lane);
   return {
     policyId,
     policyVersion,
@@ -90,7 +108,7 @@ export function parsePackedManagedRuntimePolicy(
     pnpm,
     lanes: {
       "node-24-production-default": parseManagedLane(lanes["node-24-production-default"], false),
-      "node-26-managed-qualified": parseManagedLane(lanes["node-26-managed-qualified"], true),
+      "node-26-managed-qualified": lane,
     },
   };
 }

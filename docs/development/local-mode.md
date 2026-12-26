@@ -15,9 +15,9 @@ foundation:assert-registry
 
 `assert-dev-only` requires one exact version in `devDependencies` and rejects
 runtime, bundled, overridden, resolved, or patched declarations. The consumer
-manager must pin exact pnpm 11 or an exact stable Bun 1 version.
+manager must pin exact pnpm 11 or 12, or an exact stable Bun 1 version.
 
-For pnpm 11, `assert-registry` also parses `pnpm-lock.yaml` structurally. The root importer
+For pnpm 11 and 12, `assert-registry` also parses `pnpm-lock.yaml` structurally. The root importer
 specifier must equal the manifest version. Its resolution must be that exact
 version, optionally followed by pnpm's peer-context suffix, and the matching
 snapshot must exist. The lockfile must contain the exact npm package key and

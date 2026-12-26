@@ -34,15 +34,15 @@ export const validCohortV3 = (policyDigest: string) => ({
   runtime: {
     policy: {
       id: "agent-teams.docs-protocol-current-policy",
-      version: "3.3.0",
+      version: "3.4.0",
       digest: policyDigest,
     },
     selectedLane: "node-26-managed-qualified",
-    node: ">=26.12.1 <27",
-    pnpm: ">=11.17.0 <12",
+    node: ">=26.15.1 <27",
+    pnpm: ">=11.17.0 <13",
     qualificationRuntime: {
-      nodeVersion: "26.12.1",
-      pnpmVersion: "11.28.10",
+      nodeVersion: "26.15.1",
+      pnpmVersion: "12.31.0",
       platform: "linux",
       architecture: "x64",
     },

@@ -18,6 +18,10 @@ import type {
   SchemaCase,
 } from "./public-managed-registry-canary-qualification-types.mts";
 import { assertCohortV3Consistency } from "./public-managed-registry-canary-runtime-policy.mts";
+import {
+  COHORT_V3_POLICY_VERSION,
+  COHORT_V3_RUNTIME,
+} from "./public-managed-registry-canary-validation.ts";
 
 const adapterSegments: readonly string[] = [
   "node_modules",
@@ -292,8 +296,8 @@ export async function managedQualificationCohortV3(
   const observedRuntime = lockfileEvidence.runtimeObservation;
   if (
     observedRuntime === undefined ||
-    observedRuntime.nodeVersion !== "26.12.1" ||
-    observedRuntime.pnpmVersion !== "11.28.10" ||
+    observedRuntime.nodeVersion !== COHORT_V3_RUNTIME.qualificationRuntime.nodeVersion ||
+    observedRuntime.pnpmVersion !== COHORT_V3_RUNTIME.qualificationRuntime.pnpmVersion ||
     observedRuntime.platform !== "linux" ||
     observedRuntime.architecture !== "x64"
   ) {
@@ -324,17 +328,12 @@ export async function managedQualificationCohortV3(
   const expectedRuntime = cohort.runtime;
   if (
     expectedRuntime.policy.id !== "agent-teams.docs-protocol-current-policy" ||
-    expectedRuntime.policy.version !== "3.3.0" ||
+    expectedRuntime.policy.version !== COHORT_V3_POLICY_VERSION ||
     expectedRuntime.selectedLane !== "node-26-managed-qualified" ||
-    expectedRuntime.node !== ">=26.12.1 <27" ||
-    expectedRuntime.pnpm !== ">=11.17.0 <12" ||
+    expectedRuntime.node !== COHORT_V3_RUNTIME.node ||
+    expectedRuntime.pnpm !== COHORT_V3_RUNTIME.pnpm ||
     canonicalJson(expectedRuntime.qualificationRuntime) !==
-      canonicalJson({
-        nodeVersion: "26.12.1",
-        pnpmVersion: "11.28.10",
-        platform: "linux",
-        architecture: "x64",
-      }) ||
+      canonicalJson(COHORT_V3_RUNTIME.qualificationRuntime) ||
     expectedRuntime.runtimeClosure.domain !== "agent-teams.docs-runtime-closure/v2"
   ) {
     throw new Error("Cohort v3 policy/runtime authority is not the exact qualified Node 26 tuple.");

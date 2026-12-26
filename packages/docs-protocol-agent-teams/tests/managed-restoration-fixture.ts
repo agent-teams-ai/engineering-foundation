@@ -30,7 +30,7 @@ import {
 } from "../dist/consumer-integration/application/policies/consumer-integration-assets.js";
 
 export const revision = "a".repeat(40);
-export const retainedSourceNodePins = ["24.21.0\n", "26.11.1\n", "26.12.1\n"] as const;
+export const retainedSourceNodePins = ["24.21.0\n", "26.11.1\n", "26.15.1\n"] as const;
 export type RetainedSourceNodePin = (typeof retainedSourceNodePins)[number];
 const names = {
   repositoryMutation: "@agent-teams/repository-mutation",
@@ -118,9 +118,9 @@ function fixtureSourceImages(
         packageManager: "pnpm@11.20.0",
         engines: {
           node: {
-            "24.21.0\n": ">=24.21.0 <25 || >=26.12.1 <27",
+            "24.21.0\n": ">=24.21.0 <25 || >=26.15.1 <27",
             "26.11.1\n": ">=24.21.0 <25 || >=26.11.1 <27",
-            "26.12.1\n": ">=24.22.3 <25 || >=26.12.1 <27",
+            "26.15.1\n": ">=24.22.3 <25 || >=26.15.1 <27",
           }[sourceNodePin],
         },
         scripts: canonicalDocsScripts(current.profilePath),
@@ -282,7 +282,7 @@ export async function retainedFixture(
     restoreAndVerifyV1: forbidden,
     restoreAndVerifyV2: forbidden,
     activateAndVerifyManaged: async () => {
-      assert.equal(await readFile(join(root, ".node-version"), "utf8"), "26.12.1\n");
+      assert.equal(await readFile(join(root, ".node-version"), "utf8"), "26.15.1\n");
       activation.push("target");
     },
     restoreAndVerifyManaged: async () => {

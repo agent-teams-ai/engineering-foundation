@@ -1,7 +1,6 @@
-import { parseDocument } from "yaml";
-
 import type { ConsumerIntegrationDesiredStateV1 } from "../application-api.js";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
+import { pnpmLockfileDocument } from "./pnpm-lockfile-document.js";
 import { targetsManagedPackage, validPnpmPeerContext } from "./pnpm-lockfile-policy-v1.js";
 import {
   computePnpmRuntimeClosureDigestV1,
@@ -335,11 +334,11 @@ export function assertQualifiedPnpmLockfileTargets(
     readonly enforceRuntimeClosureDigest?: boolean;
   },
 ): void {
-  const document = parseDocument(Buffer.from(bytes).toString("utf8"), { uniqueKeys: true });
-  if (document.errors.length > 0) {
+  const document = pnpmLockfileDocument(Buffer.from(bytes).toString("utf8"));
+  if (document === undefined) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_LOCKFILE_INVALID",
-      "pnpm-lock.yaml must be duplicate-free YAML.",
+      "pnpm-lock.yaml must be one duplicate-free YAML lock, optionally preceded by the pnpm-only package manager document.",
     );
   }
   const lockfile = yamlRecord(document.toJS({ maxAliasCount: 0 }), "pnpm-lock.yaml");

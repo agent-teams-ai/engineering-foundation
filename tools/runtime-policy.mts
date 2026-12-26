@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const EXACT_RELEASE = /^[1-9]\d*\.\d+\.\d+$/u;
+
 export const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 export interface RepositoryRuntimePolicy {
@@ -201,8 +203,8 @@ export async function readRepositoryRuntimePolicy(
     value?.schemaVersion !== 1 ||
     value.defaultProfile !== "bun" ||
     value.toolchain?.bun?.version !== "1.4.3" ||
-    value.toolchain.node?.version !== "26.12.1" ||
-    value.toolchain.pnpm?.version !== "11.28.10"
+    !EXACT_RELEASE.test(String(value.toolchain.node?.version)) ||
+    !EXACT_RELEASE.test(String(value.toolchain.pnpm?.version))
   ) {
     throw new Error("Repository runtime policy identity is invalid.");
   }

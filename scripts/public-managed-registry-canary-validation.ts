@@ -52,13 +52,14 @@ export const COHORT_V3_SCHEMA_BINDINGS = Object.freeze({
   qualificationReceipt: 1,
   docsProtocol: 1,
 });
+export const COHORT_V3_POLICY_VERSION = "3.4.0";
 export const COHORT_V3_RUNTIME = Object.freeze({
   selectedLane: "node-26-managed-qualified",
-  node: ">=26.12.1 <27",
-  pnpm: ">=11.17.0 <12",
+  node: ">=26.15.1 <27",
+  pnpm: ">=11.17.0 <13",
   qualificationRuntime: Object.freeze({
-    nodeVersion: "26.12.1",
-    pnpmVersion: "11.28.10",
+    nodeVersion: "26.15.1",
+    pnpmVersion: "12.31.0",
     platform: "linux",
     architecture: "x64",
   }),

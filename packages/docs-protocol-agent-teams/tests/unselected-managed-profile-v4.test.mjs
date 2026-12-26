@@ -201,12 +201,14 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
   }
   const previous = profile();
   previous.cohort.runtime.policy.version = "3.1.0";
-  const refused = {
+  await assert.rejects(assertConsumerIntegrationProfileSchema(previous), {
     name: "TypeError",
     message: "Managed successor profile v4 is invalid or unsupported.",
-  };
-  await assert.rejects(assertConsumerIntegrationProfileSchema(previous), refused);
-  await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), refused);
+  });
+  await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), {
+    name: "TypeError",
+    message: "Cohort v3 runtime differs from the packed managed policy lane.",
+  });
 });
 test("profile refuses mixed generations and policy swaps", async () => {
   for (const mutate of [

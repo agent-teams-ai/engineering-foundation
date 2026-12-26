@@ -17,11 +17,12 @@ import {
 import { typecheck } from "../application/typecheck.js";
 import { doctor } from "./doctor.js";
 import { checkFormatFiles } from "./format-files.js";
+import { checkConsumers, ConsumerFinding } from "./consumer-check.js";
 export { formatFilesContractVersion } from "./format-files.js";
 export type { FormatFilesDetails } from "./format-files.js";
 
 export interface CommandInput {
-  readonly command: "typecheck" | "lint" | "format:check" | "compile" | "doctor";
+  readonly command: "typecheck" | "lint" | "format:check" | "compile" | "doctor" | "consumer:check";
   readonly cwd: string;
   readonly configPath?: string;
   readonly signal: AbortSignal;
@@ -155,9 +156,14 @@ async function lint(input: CommandInput, config: Awaited<ReturnType<typeof loadC
     throw Object.assign(new Error("TOOLCHAIN_LINT_LANE_FAILED", { cause: error }), { lanes });
   }
 }
-function failureDetails(error: unknown): { readonly message: string; readonly lanes?: unknown } {
+function failureDetails(error: unknown): {
+  readonly message: string;
+  readonly lanes?: unknown;
+  readonly output?: string;
+} {
   return {
     message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof ConsumerFinding ? { output: error.output.slice(-20_000) } : {}),
     ...(error instanceof Error && "lanes" in error ? { lanes: error.lanes } : {}),
   };
 }
@@ -191,6 +197,29 @@ async function formatLiteral(
   const exitCode = callerSignal.aborted ? 130 : result.exitCode;
   return { ...result, exitCode, status: exitCode === 0 ? "passed" : "failed" };
 }
+async function consumerCheck(
+  input: CommandInput,
+  config: Awaited<ReturnType<typeof loadConfiguration>>,
+  deadline: number,
+) {
+  return checkConsumers({
+    config,
+    signal: input.signal,
+    deadline,
+    execute: (executable, args, cwd, timeoutMs, env) =>
+      execute(executable, args, cwd, input.signal, { timeoutMs, env }),
+  });
+}
+// Packed consumers perform one isolated install per profile.
+function commandBudget(input: CommandInput): number {
+  return input.budgetMs ?? (input.command === "consumer:check" ? 900_000 : 300_000);
+}
+function failureExit(error: unknown, callerSignal: AbortSignal): number {
+  if (callerSignal.aborted) {
+    return 130;
+  }
+  return error instanceof ConsumerFinding ? 1 : 2;
+}
 export async function runCommand(input: CommandInput): Promise<CommandReport> {
   const started = performance.now();
   const originalSignal = input.signal;
@@ -205,7 +234,7 @@ export async function runCommand(input: CommandInput): Promise<CommandReport> {
   let versions: unknown = null;
   try {
     assertRuntime();
-    const budget = input.budgetMs ?? 300_000;
+    const budget = commandBudget(input);
     if (!Number.isSafeInteger(budget) || budget <= 0 || budget > 2_147_483_647) {
       throw new Error("TOOLCHAIN_INVALID_BUDGET");
     }
@@ -244,6 +273,9 @@ export async function runCommand(input: CommandInput): Promise<CommandReport> {
       signal: input.signal,
       ...(input.configPath === undefined ? {} : { configPath: input.configPath }),
     });
+    if (input.command === "consumer:check") {
+      return report("passed", 0, await consumerCheck(input, config, started + budget));
+    }
     if (input.command === "typecheck") {
       const result = await check(input, config, started);
       return report(result.status, checkExit(result, originalSignal), result);
@@ -268,6 +300,6 @@ export async function runCommand(input: CommandInput): Promise<CommandReport> {
       result,
     );
   } catch (error) {
-    return report("failed", originalSignal.aborted ? 130 : 2, failureDetails(error));
+    return report("failed", failureExit(error, originalSignal), failureDetails(error));
   }
 }

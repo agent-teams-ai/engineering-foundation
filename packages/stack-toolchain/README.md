@@ -113,6 +113,7 @@ accepted/rejected usage, scope and qualification limits.
 | `compile --project <path>`      | Compile with the pinned official TypeScript compiler            |
 | `compile --build <path>`        | Build a TypeScript reference graph explicitly                   |
 | `doctor`                        | Explain profile, tool versions and executable availability      |
+| `consumer:check`                | Pack workspace packages and prove them in isolated consumers    |
 | `effect:check --project <path>` | Check an explicitly opted-in strict Effect policy               |
 
 `doctor --json` requires no consumer configuration and never installs or repairs
@@ -140,6 +141,55 @@ Contained `.pnpm` and `.bun` stores and hardlinked files remain supported;
 symlinks escaping that boundary reject before execution. Explicit source
 development retains its existing external dependency layout and does not prove
 the containment of an installed or registry-qualified package.
+
+## Installed consumers
+
+`consumer:check` proves the artifacts a consumer receives. Add the optional
+`consumers` key to `toolchain.config.json`:
+
+```json
+{
+  "consumers": {
+    "packageRoots": ["packages"],
+    "profiles": [
+      {
+        "id": "plain",
+        "packages": ["@acme/document-contracts", "@acme/document"],
+        "entry": "tests/consumers/plain.ts",
+        "portable": true
+      },
+      {
+        "id": "live",
+        "packages": ["@acme/document-contracts", "@acme/document", "@acme/document-gm"],
+        "install": ["@get-modular/core", "live-module-updates"],
+        "entry": "tests/consumers/live.ts",
+        "files": ["tests/fixtures/live-authority.ts"]
+      }
+    ]
+  }
+}
+```
+
+- Every package directly under `packageRoots` must appear in some profile.
+- Each package is packed once with `pnpm pack`. Each profile gets a disposable
+  project outside the repository: a strict install, a production dependency
+  closure equal to `packages` plus `install`, a strict typecheck with the pinned
+  compiler, then `node` on `entry`. The projects are removed afterwards.
+- Nothing is hoisted, so a package resolves only what its manifest declares, and
+  one package name may appear in only one version.
+- The check runs `entry` as written: import every package of a profile there,
+  otherwise that package is installed but not exercised.
+- `entry` and `files` keep their repository-relative paths, so relative imports
+  between them still resolve.
+- `install` versions, and `@types/node` for non-portable profiles, come from the
+  repository's root `node_modules`.
+- The install uses the repository's pnpm `minimumReleaseAge` and
+  `minimumReleaseAgeExclude`. Other repository settings, including its own
+  overrides, do not apply.
+- `portable: true` typechecks without Node types and without the DOM library.
+
+Run it through a pnpm package script after building. A finding about the
+packages exits 1; invalid configuration or tooling failure exits 2.
 
 ## Type checking and fallback
 

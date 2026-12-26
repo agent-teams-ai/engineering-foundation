@@ -17,13 +17,14 @@ async function dispatch(args: readonly string[], signal: AbortSignal): Promise<n
   }
   if (isHelp(args)) {
     process.stdout.write(
-      "Usage: stack-toolchain typecheck|lint|format:check|compile|doctor|fix|effect:check [--json] [--config path]\nCompile: stack-toolchain compile --project path | --build path...\nFix: stack-toolchain fix [--json] [--lint-config path] -- file...\nEffect: stack-toolchain effect:check [--json] --project path [--project path...]\n",
+      "Usage: stack-toolchain typecheck|lint|format:check|compile|doctor|consumer:check|fix|effect:check [--json] [--config path]\nCompile: stack-toolchain compile --project path | --build path...\nFix: stack-toolchain fix [--json] [--lint-config path] -- file...\nEffect: stack-toolchain effect:check [--json] --project path [--project path...]\n",
     );
     return 0;
   }
-  if (!["typecheck", "lint", "format:check", "compile", "doctor"].includes(command ?? "")) {
+  const commands = ["typecheck", "lint", "format:check", "compile", "doctor", "consumer:check"];
+  if (!commands.includes(command ?? "")) {
     process.stderr.write(
-      "Usage: stack-toolchain typecheck|lint|format:check|compile|doctor|fix|effect:check [--json] [--config path]\n",
+      "Usage: stack-toolchain typecheck|lint|format:check|compile|doctor|consumer:check|fix|effect:check [--json] [--config path]\n",
     );
     return 2;
   }

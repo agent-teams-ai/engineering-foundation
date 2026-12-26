@@ -185,6 +185,7 @@
       "tests/producer-source-dependencies.test.ts",
       "tests/repository-lint-scope.test.ts",
       "packages/stack-toolchain/tests/cli.test.ts",
+      "packages/stack-toolchain/tests/consumer-check.test.ts",
       "packages/stack-toolchain/tests/configuration.test.ts",
       "packages/stack-toolchain/tests/doctor.test.ts",
       "packages/stack-toolchain/tests/executables.test.ts",

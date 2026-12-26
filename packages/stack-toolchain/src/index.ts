@@ -9,6 +9,8 @@ export type {
 } from "./features/toolchain-execution/adapters/commands.js";
 export { loadConfiguration } from "./features/toolchain-execution/adapters/configuration.js";
 export type {
+  ConsumerProfile,
+  ConsumersConfiguration,
   LintScope,
   ToolchainConfiguration,
 } from "./features/toolchain-execution/adapters/configuration.js";

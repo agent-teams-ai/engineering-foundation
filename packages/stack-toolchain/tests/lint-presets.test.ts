@@ -320,10 +320,10 @@ void test("cleanup rejects the entire invalid census before any source write", a
   const root = cleanupFixture(t);
   const before = readFileSync(join(root, "input.ts"), "utf8");
   mkdirSync(join(root, "directory.ts"));
-  writeFileSync(join(root, "unsupported.json"), "{}\n");
+  writeFileSync(join(root, "unsupported.yaml"), "{}\n");
   for (const files of [
     [],
-    ["input.ts", "unsupported.json"],
+    ["input.ts", "unsupported.yaml"],
     ["input.ts", "missing.ts"],
     ["input.ts", "input.ts"],
     ["input.ts", "directory.ts"],

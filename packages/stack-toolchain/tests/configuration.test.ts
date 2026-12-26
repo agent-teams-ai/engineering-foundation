@@ -483,3 +483,22 @@ void test("cleanup API honors native cwd traversal and leaves sibling sources un
     assert.equal(fs.readFileSync(siblings[0]!, "utf8"), untouched);
   }
 });
+
+void test("cleanup formats JSON alone or beside sources without linting it", async (t) => {
+  const root = fixture();
+  t.after(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const unformatted = '{"b":1,"a":[1,2]}\n';
+  const formatted = '{ "b": 1, "a": [1, 2] }\n';
+  const data = path.join(root, "data.json");
+  for (const files of [["data.json"], ["data.json", "index.ts"]]) {
+    fs.writeFileSync(data, unformatted);
+    const report = await fixFiles({ cwd: root, files, signal: new AbortController().signal });
+    assert.equal(report.exitCode, 0, JSON.stringify(report));
+    assert.equal(fs.readFileSync(data, "utf8"), formatted);
+    for (const step of report.details.steps) {
+      assert.ok(step.tool === "oxfmt" || !step.files.includes("data.json"));
+    }
+  }
+});

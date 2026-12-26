@@ -116,8 +116,9 @@ The API accepts an optional positive `budgetMs` and relative `lintConfigPath`.
 Ordinary `runCommand` does not accept a new mutation mode or silently reinterpret
 an existing field.
 
-The first write contract admits `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`,
-`.mjs` and `.cjs`. Non-source formats, mixed unsupported requests, directories,
+The write contract admits `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`,
+`.mjs`, `.cjs` and `.json`. JSON files are only formatted (which also sorts `package.json` keys); the linter never
+receives them. Other non-source formats, mixed unsupported requests, directories,
 missing files, path aliases, duplicate/case-normalization collisions, symlinks,
 hardlinks and wildcard characters reject before any source write. Shared literal
 path protections and bounded process execution are reused from the existing

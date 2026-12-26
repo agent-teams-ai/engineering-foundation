@@ -7,7 +7,10 @@ import {
   pinnedPnpmVersion,
   selectManagedPnpm,
 } from "../dist/consumer-integration/application-api.js";
-import { readPnpmLockfile } from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
+import {
+  assertLockfileManager,
+  readPnpmLockfile,
+} from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
 
 const project = "lockfileVersion: '9.0'\nimporters:\n  .: {}\n";
 
@@ -123,5 +126,20 @@ void test("pnpm lock reader accepts only a leading document that describes pnpm 
     "a: 1\na: 2\n",
   ]) {
     assert.equal(readPnpmLockfile(refused), undefined);
+  }
+});
+
+function file(source: string) {
+  return { state: "file" as const, bytes: Buffer.from(source), mode: 0o644 };
+}
+
+void test("pnpm lock document must record the pnpm selected by the root manifest", () => {
+  const check = (lock: string, packageManager: string) => () => {
+    assertLockfileManager(file(lock), file(JSON.stringify({ packageManager })));
+  };
+  assert.doesNotThrow(check(project, "pnpm@12.32.0"));
+  assert.doesNotThrow(check(leadingDocument() + project, "pnpm@12.31.0"));
+  for (const other of ["pnpm@12.32.0", "pnpm@11.29.1"]) {
+    assert.throws(check(leadingDocument() + project, other), /different pnpm release/u);
   }
 });

@@ -179,7 +179,7 @@ command explains the effective `AGENTS.md` chain for a selected repository file.
 
 `foundation:assert-dev-only` rejects runtime dependency placement.
 `foundation:assert-registry` inspects the exact declared registry selection.
-For pnpm 11, root and installed virtual-store lockfile provenance must match.
+For pnpm 11 and 12, root and installed virtual-store lockfile provenance must match.
 For stable Bun 1, the active text lock must match a contained isolated store
 coordinate and installed manifest identity. Bun has no installed lock mirror;
 this cooperative selection check does not authenticate expanded archive bytes or

@@ -3,6 +3,7 @@ import { lstat, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import test from "node:test";
 import { managedUpgradeRuntime } from "../dist/consumer-integration/adapters/node-consumer-upgrade-runtime.js";
+import { readPnpmLockfile } from "../dist/consumer-integration/adapters/pnpm-lockfile-document.js";
 import { managedDesired } from "./consumer-plan-v3-fixture.ts";
 import {
   offlineFixture,
@@ -33,6 +34,7 @@ async function warmOnline(fixture: Fixture): Promise<Buffer> {
     await fixture.pnpm(["install", "--no-frozen-lockfile", "--package-import-method=copy"]),
   );
   const lock = await readFile(join(fixture.project, "pnpm-lock.yaml"));
+  assert.equal(readPnpmLockfile(lock.toString("utf8"))?.managerVersion, "12.31.0");
   await rm(join(fixture.project, "node_modules"), { recursive: true, force: true });
   await rm(join(fixture.cache, "lockfile-verified.jsonl"), { force: true });
   // Resolving creates filtered metadata; a real frozen install warms the verifier's full metadata.
@@ -97,19 +99,23 @@ void test(
 );
 
 void test("managed runtime observes genuine pnpm without local or global hook execution despite poisoned settings", async (context) => {
-  assert.equal(process.versions.node, "26.12.1");
+  assert.equal(process.versions.node, "26.15.1");
   assert.equal(process.platform, "linux");
   assert.equal(process.arch, "x64");
   const fixture = await runtimeProbeFixture(context);
   const ambient = { ...fixture.environment };
-  const unsafe = await fixture.unsafeVersion();
-  succeeded(unsafe);
-  assert.equal(unsafe.stdout.trim(), "11.28.10");
+  const unguarded = await fixture.unguardedVersion();
+  succeeded(unguarded);
+  assert.equal(unguarded.stdout.trim(), "12.31.0");
+  succeeded(await fixture.unguardedList());
   for (const marker of fixture.markers) {
-    assert.equal(await readFile(marker, "utf8"), "ran\n", "hook control must actually execute");
+    assert.match(await readFile(marker, "utf8"), /^ran$/mu, "hook control must actually execute");
     await rm(marker);
   }
-
+  succeeded(await fixture.guardedList());
+  for (const marker of fixture.markers) {
+    await assert.rejects(lstat(marker), { code: "ENOENT" });
+  }
   await managedUpgradeRuntime(managedDesired().cohort, fixture.project, () => fixture.environment);
   for (const marker of fixture.markers) {
     await assert.rejects(lstat(marker), { code: "ENOENT" });

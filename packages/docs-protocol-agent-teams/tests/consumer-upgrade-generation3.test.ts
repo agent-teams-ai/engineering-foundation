@@ -180,37 +180,37 @@ void test("authority drift after staging refuses publication and omitted explici
   );
 });
 
-void test("managed generation projects pnpm11.28.10 forward and historical pnpm11.20 backward without touching other bytes", () => {
-  for (const sourcePnpm of ["11.18.0", "11.24.0", "11.28.10"]) {
+void test("managed generation projects pnpm12.31.0 forward and historical pnpm11.20 backward without touching other bytes", () => {
+  for (const sourcePnpm of ["11.18.0", "11.24.0", "12.31.0"]) {
     const before =
       `{\n  "name": "consumer",\n  "packageManager": "pnpm@${sourcePnpm}",\n` +
       `  "engines": { "node": "24.21.0", "pnpm": "${sourcePnpm}", "npm": ">=11" },\n` +
       '  "scripts": { "check": "node check.js" },\n  "custom": { "spacing":  true }\n}\n';
     const projected = Buffer.from(
-      projectManagedGenerationRuntime(Buffer.from(before), "26.12.1", "11.28.10"),
+      projectManagedGenerationRuntime(Buffer.from(before), "26.15.1", "12.31.0"),
     ).toString("utf8");
     const expected = before
-      .replace(`pnpm@${sourcePnpm}`, "pnpm@11.28.10")
-      .replace(`"pnpm": "${sourcePnpm}"`, '"pnpm": "11.28.10"')
-      .replace('"node": "24.21.0"', '"node": "26.12.1"');
+      .replace(`pnpm@${sourcePnpm}`, "pnpm@12.31.0")
+      .replace(`"pnpm": "${sourcePnpm}"`, '"pnpm": "12.31.0"')
+      .replace('"node": "24.21.0"', '"node": "26.15.1"');
     assert.equal(projected, expected);
     const absent = before.replace(`, "pnpm": "${sourcePnpm}"`, "");
     assert.equal(
       Buffer.from(
-        projectManagedGenerationRuntime(Buffer.from(absent), "26.12.1", "11.28.10"),
+        projectManagedGenerationRuntime(Buffer.from(absent), "26.15.1", "12.31.0"),
       ).toString("utf8"),
       absent
-        .replace(`pnpm@${sourcePnpm}`, "pnpm@11.28.10")
-        .replace('"node": "24.21.0"', '"node": "26.12.1"'),
+        .replace(`pnpm@${sourcePnpm}`, "pnpm@12.31.0")
+        .replace('"node": "24.21.0"', '"node": "26.15.1"'),
     );
     assert.equal(
       Buffer.from(
         projectManagedGenerationRuntime(Buffer.from(projected), "24.21.0", "11.20.0"),
       ).toString("utf8"),
       expected
-        .replace('"node": "26.12.1"', '"node": "24.21.0"')
-        .replace("pnpm@11.28.10", "pnpm@11.20.0")
-        .replace('"pnpm": "11.28.10"', '"pnpm": "11.20.0"'),
+        .replace('"node": "26.15.1"', '"node": "24.21.0"')
+        .replace("pnpm@12.31.0", "pnpm@11.20.0")
+        .replace('"pnpm": "12.31.0"', '"pnpm": "11.20.0"'),
     );
   }
 });
@@ -230,9 +230,9 @@ void test("managed forward and explicit rollback project only schema/cohort and 
   assert.equal(projected.schemaVersion, 4);
   assert.equal(
     JSON.parse(Buffer.from(forward.manifest).toString("utf8")).packageManager,
-    "pnpm@11.28.10",
+    "pnpm@12.31.0",
   );
-  assert.equal(Buffer.from(forward.nodeVersion!).toString("utf8"), "26.12.1\n");
+  assert.equal(Buffer.from(forward.nodeVersion!).toString("utf8"), "26.15.1\n");
   const authority: ConsumerUpgradeAuthorityV2 = {
     repository: "agent-teams-ai/.github",
     path: "governance/docs-qualified-cohorts.json",
@@ -257,7 +257,7 @@ void test("generation3 runtime selection refuses missing executables before any 
   await assert.rejects(
     new NodeConsumerUpgradeSandbox(() => ({})).verifyManagedRuntime({
       cohort: selected(target()).cohort,
-      packageManager: "pnpm@11.28.10",
+      packageManager: "pnpm@12.31.0",
     }),
     { code: "DOCS_CONSUMER_UPGRADE_RUNTIME_REQUIRED" },
   );
@@ -384,7 +384,7 @@ void test("unselected3-to2 upgrade refuses publication and requires the original
   assert.equal(future.issues[0]?.code, "DOCS_CONSUMER_RESTORATION_PROOF_REQUIRED");
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.reads, []);
-  assert.equal(await readFile(join(f.root, ".node-version"), "utf8"), "26.12.1\n");
+  assert.equal(await readFile(join(f.root, ".node-version"), "utf8"), "26.15.1\n");
 });
 
 void test("runtime observation rejects the actual wrong Node major before running the manager", async (t) => {

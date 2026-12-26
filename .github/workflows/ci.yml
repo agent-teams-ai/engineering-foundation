@@ -87,7 +87,7 @@ jobs:
           - lane: node24-compatibility
             node-version: "24.22.3"
           - lane: node26-production-default
-            node-version: "26.12.1"
+            node-version: "26.15.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

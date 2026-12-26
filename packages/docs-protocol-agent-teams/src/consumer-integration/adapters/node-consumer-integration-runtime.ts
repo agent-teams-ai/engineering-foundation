@@ -1,7 +1,11 @@
-import type {
-  ConsumerIntegrationDesiredState,
-  ConsumerIntegrationFileObservation,
-  ManagedSuccessorProfile,
+import {
+  admitsManagedNode,
+  admitsManagedPnpm,
+  CURRENT_MANAGED_RUNTIME,
+  pinnedPnpmVersion,
+  type ConsumerIntegrationDesiredState,
+  type ConsumerIntegrationFileObservation,
+  type ManagedSuccessorProfile,
 } from "../application-api.js";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
 import { parseJsonRecord } from "./strict-json-record.js";
@@ -25,32 +29,12 @@ function assertLegacyNodeRuntime(): void {
   }
 }
 
-function platformCoordinate(platform: NodeJS.Platform): "linux" | "macos" | "windows" {
-  if (platform === "darwin") {
-    return "macos";
-  }
-  if (platform === "linux" || platform === "win32") {
-    return platform === "win32" ? "windows" : "linux";
-  }
-  throw new ConsumerIntegrationNodeError(
-    "DOCS_CONSUMER_UNSUPPORTED_NODE",
-    `Managed consumer runtime platform is unsupported: ${platform}.`,
-  );
-}
-
 function assertManagedProfileRuntime(desired: ManagedSuccessorProfile): void {
-  const runtime = desired.cohort.runtime;
-  const expectedRangeMajor = runtime.selectedLane === "node-26-managed-qualified" ? 26 : 24;
-  const [major] = process.versions.node.split(".").map(Number);
-  if (
-    major !== expectedRangeMajor ||
-    process.versions.node !== runtime.qualificationRuntime.nodeVersion ||
-    platformCoordinate(process.platform) !== runtime.qualificationRuntime.platform ||
-    process.arch !== runtime.qualificationRuntime.architecture
-  ) {
+  const qualified = desired.cohort.runtime.qualificationRuntime.nodeVersion;
+  if (!admitsManagedNode(process.versions.node, qualified)) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UNSUPPORTED_NODE",
-      "Managed consumer runtime does not match the packed profile4 qualification coordinates.",
+      `Managed profile4 requires Node ${qualified} or a newer stable release of the same major.`,
     );
   }
 }
@@ -66,10 +50,10 @@ function assertConsumerRuntime(
         "Retained generation2 source observation requires an explicit profile3/Cohort2 source.",
       );
     }
-    if (process.versions.node !== MANAGED_CONTROLLER_NODE_VERSION) {
+    if (!admitsManagedNode(process.versions.node, MANAGED_CONTROLLER_NODE_VERSION)) {
       throw new ConsumerIntegrationNodeError(
         "DOCS_CONSUMER_UNSUPPORTED_NODE",
-        `Retained generation2 source observation requires actual Node ${MANAGED_CONTROLLER_NODE_VERSION}.`,
+        `Retained generation2 source observation requires actual Node ${MANAGED_CONTROLLER_NODE_VERSION} or a newer Node 24 release.`,
       );
     }
   } else if (desired.schemaVersion === 4) {
@@ -83,21 +67,17 @@ function assertPnpmPackageManager(
   packageManager: unknown,
   desired: ConsumerIntegrationDesiredState,
 ): void {
-  const expectedPackageManager =
-    desired.schemaVersion === 4
-      ? `pnpm@${desired.cohort.runtime.qualificationRuntime.pnpmVersion}`
-      : undefined;
+  const version = pinnedPnpmVersion(packageManager);
   const match =
-    desired.schemaVersion === 4
-      ? packageManager === expectedPackageManager
-      : typeof packageManager === "string" &&
-        /^pnpm@(11)\.([0-9]+)\.([0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.test(packageManager) &&
-        Number(/^pnpm@(11)\.([0-9]+)\.([0-9]+)/u.exec(packageManager)?.[2]) >= 17;
+    version !== undefined &&
+    (desired.schemaVersion === 4
+      ? admitsManagedPnpm(version)
+      : /^11\.(?:1[7-9]|[2-9][0-9]|[1-9][0-9]{2,})\./u.test(version));
   if (!match) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UNSUPPORTED_PACKAGE_MANAGER",
       desired.schemaVersion === 4
-        ? "Managed profile4 requires the exact packed pnpm qualification coordinate."
+        ? `Managed profile4 requires an exact root packageManager within ${CURRENT_MANAGED_RUNTIME.consumerPnpm}.`
         : "Managed consumer integration requires an exact root packageManager within >=11.17.0 <12.",
     );
   }
@@ -134,7 +114,11 @@ export async function assertQualifiedPnpmRoot(
     nodeVersion.state === "file" ? Buffer.from(nodeVersion.bytes).toString("utf8") : undefined;
   const validNodePin =
     desired.schemaVersion === 4
-      ? nodePin === `${desired.cohort.runtime.qualificationRuntime.nodeVersion}\n`
+      ? nodePin?.endsWith("\n") === true &&
+        admitsManagedNode(
+          nodePin.slice(0, -1),
+          desired.cohort.runtime.qualificationRuntime.nodeVersion,
+        )
       : nodePin !== undefined &&
         (/^24\.(?:1[89]|[2-9][0-9])\.[0-9]+\n?$/u.test(nodePin) ||
           (admission === "generation2-source" && isPreservedManagedNode26Pin(nodePin)));
@@ -142,9 +126,9 @@ export async function assertQualifiedPnpmRoot(
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_NODE_VERSION_GATE_INVALID",
       desired.schemaVersion === 4
-        ? ".node-version must pin the exact packed profile4 qualification Node coordinate."
+        ? `.node-version must pin Node ${desired.cohort.runtime.qualificationRuntime.nodeVersion} or a newer stable release of the same major.`
         : admission === "generation2-source"
-          ? "Retained generation2 source requires its historical Node 24 pin or exact preserved Node 26.11.1 or 26.12.1 pin."
+          ? "Retained generation2 source requires its historical Node 24 pin or a preserved exact Node 26 pin."
           : ".node-version must pin one exact Node version within >=24.18.0 <25.",
     );
   }

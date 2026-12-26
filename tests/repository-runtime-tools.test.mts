@@ -635,7 +635,7 @@ void test("managed public test tooling rejects wrong or missing runtime policy v
     schemaVersion: number;
     toolchain: { pnpm: { version?: string } };
   };
-  for (const version of ["11.19.0", undefined]) {
+  for (const version of ["11.28", "^11.28.10", undefined]) {
     const invalid = structuredClone(policy);
     if (version === undefined) {
       delete invalid.toolchain.pnpm.version;
@@ -688,7 +688,7 @@ void test("Bun quality dispatch binds its admitted PATH Node into the child envi
   assert.deepEqual(JSON.parse(await readFile(join(root, "runtime-binding.json"), "utf8")), {
     node: runtime.node,
     bun: runtime.bun,
-    leafNodeVersion: "26.12.1",
+    leafNodeVersion: "26.15.1",
   });
 });
 
@@ -764,7 +764,7 @@ void test("parser spike qualification dispatch uses pinned Node without a packag
   assert.equal(report.endToEndExtractionBenchmark, undefined);
   assert.deepEqual(JSON.parse(await readFile(observation, "utf8")), {
     execPath: runtime.node,
-    node: "26.12.1",
+    node: "26.15.1",
     bun: null,
   });
 });

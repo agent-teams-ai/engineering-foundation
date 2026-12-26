@@ -100,7 +100,7 @@ test("public qualification refuses the retained pnpm11.20 custody manager as the
   });
 });
 
-test("public qualification observes the separately provisioned real pnpm11.28.10 target", async (t) => {
+test("public qualification observes the separately provisioned real pnpm12.31.0 target", async (t) => {
   const [schemaInput, assetInput] = await Promise.all([
     readFile(new URL("../schemas/managed-runtime-policy/v1.schema.json", import.meta.url), "utf8"),
     readFile(new URL("../assets/runtime-policy.v1.json", import.meta.url), "utf8"),
@@ -446,7 +446,7 @@ test("real process observer refuses caller-spoofed runtime and declared profile 
   const wrongPlatform = createDocsProtocolQualificationV3(
     observeLockfile,
     () => ({
-      nodeVersion: "26.12.1",
+      nodeVersion: "26.15.1",
       platform: "macos",
       architecture: "x64",
     }),
@@ -456,7 +456,7 @@ test("real process observer refuses caller-spoofed runtime and declared profile 
   const missingPnpm = createDocsProtocolQualificationV3(
     observeLockfile,
     () => ({
-      nodeVersion: "26.12.1",
+      nodeVersion: "26.15.1",
       platform: "linux",
       architecture: "x64",
     }),

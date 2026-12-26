@@ -6,6 +6,10 @@ import type {
   QualificationRuntime,
   RuntimeObservation,
 } from "./public-managed-registry-canary-qualification-types.mts";
+import {
+  COHORT_V3_POLICY_VERSION,
+  COHORT_V3_RUNTIME,
+} from "./public-managed-registry-canary-validation.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -115,8 +119,8 @@ export function assertCohortV3Consistency({
   if (
     observed.runtimeClosureDigest !== cohort.runtime.runtimeClosure.digest ||
     canonicalJson(observedRuntime) !== canonicalJson(runtimeObservation) ||
-    runtimeObservation.nodeVersion !== "26.12.1" ||
-    runtimeObservation.pnpmVersion !== "11.28.10" ||
+    runtimeObservation.nodeVersion !== COHORT_V3_RUNTIME.qualificationRuntime.nodeVersion ||
+    runtimeObservation.pnpmVersion !== COHORT_V3_RUNTIME.qualificationRuntime.pnpmVersion ||
     runtimeObservation.platform !== "linux" ||
     runtimeObservation.architecture !== "x64" ||
     canonicalJson(receipt.cohort) !==
@@ -264,7 +268,7 @@ export function normalizePackedRuntimePolicy(
   const lanes = normalizeLanes(shape.lanes);
   if (
     policyId !== "agent-teams.docs-protocol-current-policy" ||
-    policyVersion !== "3.3.0" ||
+    policyVersion !== COHORT_V3_POLICY_VERSION ||
     sourceDigest !== normalization.sourceDigest ||
     pnpm !== normalization.expected.pnpm
   ) {

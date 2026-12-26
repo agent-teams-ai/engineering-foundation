@@ -63,13 +63,13 @@ function interceptProcesses(t: TestContext, f: SandboxFixture, effects: Effects)
             const node =
               executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
                 ? "24.22.3"
-                : "26.12.1";
+                : "26.15.1";
             return JSON.stringify({ node, platform: "linux", architecture: "x64" });
           }
           if (args[0] === corepack && args.includes("--version")) {
             return executable === f.environment["AGENT_TEAMS_DOCS_UPGRADE_NODE24_EXECUTABLE"]
               ? "11.20.0\n"
-              : "11.28.10\n";
+              : "12.31.0\n";
           }
           if (args[0] === corepack && args.includes("install")) {
             const phase =
@@ -218,7 +218,7 @@ async function managedSandboxSelection(t: TestContext): Promise<void> {
     effects.tamper = "capture";
     await assert.rejects(prepare(f.selectedBytes), /Captured target lock/u);
     assert.deepEqual(await readFile(join(f.consumer, "pnpm-lock.yaml")), f.beforeBytes);
-    assert.equal(await readFile(join(f.consumer, ".node-version"), "utf8"), "26.12.1\n");
+    assert.equal(await readFile(join(f.consumer, ".node-version"), "utf8"), "26.15.1\n");
     assert.equal(
       await readFile(join(f.consumer, "packages/host/package.json"), "utf8"),
       JSON.stringify({

@@ -148,9 +148,9 @@ test("versioned Docs Protocol current policy validates and freezes its historica
 test("Node compatibility qualification selects current policy and rejects historical runtime lanes", async () => {
   const current = await readNodeCompatibilityPolicy(repositoryRoot);
   const repositoryDefault = (await readFile(fromRoot(".node-version"), "utf8")).trim();
-  assert.equal(current.policyVersion, "3.3.0");
-  assert.equal(repositoryDefault, "26.12.1");
-  for (const version of ["24.22.3", "26.12.1"]) {
+  assert.equal(current.policyVersion, "3.4.0");
+  assert.equal(repositoryDefault, "26.15.1");
+  for (const version of ["24.22.3", "26.15.1"]) {
     assert.doesNotThrow(() => assertNodeLane(version, current, repositoryDefault));
   }
   for (const version of [
@@ -195,9 +195,9 @@ test("current policy binds package engines, schema generations and the real qual
     const manifest = await json(path);
     assert.equal(manifest.engines.node, policy.runtime.packageEngine, path);
   }
-  // The repository default is Node 26.12.1; the frozen v1 policy keeps its historical 24.21.0 / 26.10.0 tuple.
+  // The repository default is Node 26.15.1; the frozen v1 policy keeps its historical 24.21.0 / 26.10.0 tuple.
   const repositoryDefault = (await readFile(fromRoot(".node-version"), "utf8")).trim();
-  assert.equal(repositoryDefault, "26.12.1");
+  assert.equal(repositoryDefault, "26.15.1");
   assert.equal(Number(repositoryDefault.split(".")[0]), policy.runtime.compatibilityLane.nodeMajor);
   assert.doesNotThrow(() => assertNodeLane(repositoryDefault, policy, repositoryDefault));
   assert.doesNotThrow(() =>

@@ -54,7 +54,7 @@ const cohort = () =>
       runtime: {
         policy: { id: policy.policyId, version: policy.policyVersion, digest: policy.sourceDigest },
         selectedLane: "node-26-managed-qualified",
-        node: ">=26.12.1 <27",
+        node: ">=26.15.1 <27",
         pnpm: policy.managedRuntime.pnpm,
         qualificationRuntime:
           policy.managedRuntime.lanes["node-26-managed-qualified"].qualificationRuntime,
@@ -113,7 +113,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const manifest = await read("../package.json");
   assert.equal(manifest.exports["./schemas/*"], "./schemas/*");
   assert.ok(manifest.files.includes("schemas"));
-  assert.equal(policy.policyVersion, "3.3.0");
+  assert.equal(policy.policyVersion, "3.4.0");
   assert.equal(policy.managedCandidate.status, "candidate-unqualified");
   assert.notEqual(policy.productionDefault.status, "QUALIFIED");
   assert.notEqual(policy.productionDefault.status, "CANARY");
@@ -136,7 +136,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const { stateDigest, ...body } = state;
   assert.equal(
     stateDigest,
-    "sha256:fd3eeaf3000409c08abe8f4455d218a26707954ad3109f62e6a74af39464cb29",
+    "sha256:e4d807cfb98e68dee6ed6e08cff0d72efba560fc9fe3deb0f85800f6b1b75ab2",
   );
   assert.equal(
     stateDigest,
@@ -203,13 +203,11 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
   previous.cohort.runtime.policy.version = "3.1.0";
   await assert.rejects(assertConsumerIntegrationProfileSchema(previous), {
     name: "TypeError",
-    message:
-      "docs-consumer-integration-profile-v4 validation failed: /cohort/runtime/policy/version must be equal to constant",
+    message: "Managed successor profile v4 is invalid or unsupported.",
   });
   await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), {
     name: "TypeError",
-    message:
-      /^Invalid managed profile v4: \[\{"instancePath":"\/cohort\/runtime\/policy\/version","schemaPath":"[^"]+","keyword":"const","params":\{"allowedValue":"3\.3\.0"\},"message":"must be equal to constant"\}\]$/u,
+    message: "Cohort v3 runtime differs from the packed managed policy lane.",
   });
 });
 test("profile refuses mixed generations and policy swaps", async () => {

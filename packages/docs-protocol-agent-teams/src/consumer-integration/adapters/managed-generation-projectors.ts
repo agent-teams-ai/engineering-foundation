@@ -1,6 +1,7 @@
 import { applyEdits, modify } from "jsonc-parser";
 import type { QualifiedDocsCohortBindingV2, ManagedSuccessorProfile } from "../domain/model.js";
 import { assertConsumerIntegrationProfileSchema } from "./consumer-integration-schema-validator.js";
+import { admitsManagedPnpm, pinnedPnpmVersion, selectManagedPnpm } from "../application-api.js";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
 import { parseJsonRecord } from "./strict-json-record.js";
 
@@ -67,23 +68,30 @@ function hasDeclaredNodeEngine(engines: unknown): boolean {
 export function projectManagedGenerationRuntime(
   bytes: Uint8Array,
   node: string,
-  pnpmVersion: "11.20.0" | "11.28.10",
+  pnpmVersion: string,
   preserveDeclaredNodeEngine = false,
 ): Uint8Array {
   let source = decode(bytes, "package.json");
   const manifest = parseJsonRecord(source);
+  const currentPnpm = pinnedPnpmVersion(manifest["packageManager"]);
   if (
-    typeof manifest["packageManager"] !== "string" ||
-    !/^pnpm@11\.[0-9]+\.[0-9]+(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.test(manifest["packageManager"])
+    currentPnpm === undefined ||
+    !(currentPnpm.startsWith("11.") || admitsManagedPnpm(currentPnpm))
   ) {
     throw new TypeError("Managed generation transition requires the exact existing pnpm manager.");
   }
+  const targetPnpm = admitsManagedPnpm(pnpmVersion)
+    ? selectManagedPnpm(currentPnpm, pnpmVersion)
+    : pnpmVersion;
   const engines = manifest["engines"];
   const preserveNode = preserveDeclaredNodeEngine && hasDeclaredNodeEngine(engines);
   for (const [path, value] of [
-    [["packageManager"], `pnpm@${pnpmVersion}`],
+    [
+      ["packageManager"],
+      targetPnpm === currentPnpm ? manifest["packageManager"] : `pnpm@${targetPnpm}`,
+    ],
     ...(typeof engines === "object" && engines !== null && Object.hasOwn(engines, "pnpm")
-      ? [[["engines", "pnpm"], pnpmVersion] as const]
+      ? [[["engines", "pnpm"], targetPnpm] as const]
       : []),
     ...(preserveNode ? [] : [[["engines", "node"], node] as const]),
   ] as const) {

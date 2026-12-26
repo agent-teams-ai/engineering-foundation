@@ -190,16 +190,16 @@ vendor authenticity nor central authorization.
 Artifact provenance, managed behavioral receipts, canary, release, consumer
 adoption, activation, backup and recovery belong to later checkpoints/owners.
 
-## Current policy 3.3 offline metadata qualification
+## Current policy 3.4 offline metadata qualification
 
-[ADR-0080](../decisions/0080-patched-managed-pnpm-policy.md) retains the
-current pnpm 11.28.10 offline regression to the closed Linux x64 inventory in
+[ADR-0081](../decisions/0081-tolerant-managed-runtime-policy.md) retains the
+current pnpm 12.31.0 offline regression to the closed Linux x64 inventory in
 shard 4. The independent historical custody tests and their exact pnpm 11.20.0
 package remain unchanged. `scripts/provision-current-managed-pnpm.ts` verifies
 the pinned public archive and actual executable before exporting
 `CURRENT_MANAGED_TEST_PNPM_ROOT` to shards 4, 6 and 8. Shard 6 retains actual
 public canary receipt observation. Shard 8 also checks strict
-installation on physical Node 24.22.3 and 26.12.1. A missing required tool fails.
+installation on physical Node 24.22.3 and 26.15.1. A missing required tool fails.
 
 The new test obtains metadata and tarball bytes from an owned loopback registry
 through genuine online pnpm installation. It then proves cold offline metadata

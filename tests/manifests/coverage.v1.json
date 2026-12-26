@@ -42,6 +42,7 @@
       "packages/docs-protocol/tests/cli-contract.test.mjs",
       "packages/docs-protocol-agent-teams/tests/consumer-integration-e2e.test.mjs",
       "packages/docs-protocol-agent-teams/tests/consumer-runtime-closure.test.mjs",
+      "packages/docs-protocol-agent-teams/tests/consumer-runtime-coordinates.test.ts",
       "packages/docs-protocol/tests/envelope-schema.test.mjs",
       "packages/docs-protocol/tests/qualification.test.mjs"
     ],
@@ -105,6 +106,7 @@
     "packages/docs-protocol-agent-teams/tests/consumer-upgrade-authority.test.mjs",
     "packages/docs-protocol-agent-teams/tests/consumer-upgrade.test.mjs",
     "packages/docs-protocol-agent-teams/tests/consumer-runtime-closure.test.mjs",
+    "packages/docs-protocol-agent-teams/tests/consumer-runtime-coordinates.test.ts",
     "packages/docs-protocol-agent-teams/tests/direct-split-structure.test.mjs",
     "packages/docs-protocol-agent-teams/tests/qualification.test.mjs",
     "packages/docs-protocol/tests/adoption.test.mjs",

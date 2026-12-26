@@ -51,8 +51,8 @@ async function pnpmEntry(): Promise<string> {
     await readFile(join(root, "package.json"), "utf8"),
   );
   assert.equal(manifest.name, "pnpm");
-  assert.equal(manifest.version, "11.28.10");
-  assert.equal(manifest.bin?.pnpm, "bin/pnpm.mjs");
+  assert.equal(manifest.version, "12.31.0");
+  assert.equal(manifest.bin?.pnpm, "pnpm");
   const entry = join(root, "bin/pnpm.mjs");
   assert.ok((await lstat(entry)).isFile(), "current pnpm entry must be a regular file");
   return entry;
@@ -104,6 +104,41 @@ function runPnpm(
   });
 }
 
+const PNPM_INTEGRITY =
+  "sha512-kM3+6MZe+YIIFSUmk7DKFNFrsVKD+1cp2Cs33DPEb2mg3CU5wMyop/c3paHiCjUdYwYRzggJUE+CTap+NvS50A==";
+const PNPM_NATIVE = "@pnpm/exe.linux-x64";
+const PNPM_NATIVE_INTEGRITY =
+  "sha512-FbXjzFxWxRxmNgeD6M6/YIHQuA+z3/hyvlPqCvrfe8aN0vekv+QUp7FrutIwqd2iqhOSuZWQHCTulRdCV/Qz6g==";
+
+/** Published identities pnpm 12 records about itself; no archive is ever served for them. */
+function managerMetadata(route: string, origin: string): string | undefined {
+  const name = [PNPM_NATIVE, "pnpm"].find((candidate) => route === `/${candidate}`);
+  if (name === undefined) {
+    return undefined;
+  }
+  const native = name === PNPM_NATIVE;
+  const version = "12.31.0";
+  return JSON.stringify({
+    name,
+    "dist-tags": { latest: version },
+    modified: "2020-01-02T00:00:00.000Z",
+    time: { [version]: "2020-01-01T00:00:00.000Z" },
+    versions: {
+      [version]: {
+        name,
+        version,
+        ...(native
+          ? { os: ["linux"], cpu: ["x64"], libc: ["glibc"] }
+          : { bin: { pnpm: "pnpm" }, optionalDependencies: { [PNPM_NATIVE]: version } }),
+        dist: {
+          integrity: native ? PNPM_NATIVE_INTEGRITY : PNPM_INTEGRITY,
+          tarball: `${origin}/${name}/-/${name.split("/").at(-1)}-${version}.tgz`,
+        },
+      },
+    },
+  });
+}
+
 async function registry(context: TestContext) {
   const archive = packageArchive();
   const integrity = `sha512-${createHash("sha512").update(archive).digest("base64")}`;
@@ -133,6 +168,11 @@ async function registry(context: TestContext) {
         }),
       );
     } else {
+      const manager = managerMetadata(decodeURIComponent(request.url ?? ""), origin);
+      if (request.method === "GET" && manager !== undefined) {
+        response.writeHead(200, { "content-type": "application/json" }).end(manager);
+        return;
+      }
       response.writeHead(404).end("unknown fixture registry route");
     }
   });
@@ -172,14 +212,14 @@ export async function offlineFixture(context: TestContext) {
   // Identify the provisioned tool before creating any consumer hook or configuration.
   const version = await runPnpm(entry, ["--version"], project, root);
   succeeded(version);
-  assert.equal(version.stdout.trim(), "11.28.10");
+  assert.equal(version.stdout.trim(), "12.31.0");
   const server = await registry(context);
   const inputs = {
     "package.json":
       JSON.stringify({
         name: "managed-offline-policy-consumer",
         private: true,
-        packageManager: "pnpm@11.28.10",
+        packageManager: "pnpm@12.31.0",
         dependencies: { [packageName]: "1.0.0" },
         scripts: { preinstall: markerScript },
       }) + "\n",
@@ -233,7 +273,7 @@ export async function runtimeProbeFixture(context: TestContext) {
   const dispatcher = join(root, "TEST-corepack-dispatch.mjs");
   const globalHook = join(root, "global-pnpmfile.cjs");
   const inputs = new Map([
-    [join(project, "package.json"), '{"private":true,"packageManager":"pnpm@11.28.10"}\n'],
+    [join(project, "package.json"), '{"private":true,"packageManager":"pnpm@12.31.0"}\n'],
     [join(project, "pnpm-workspace.yaml"), "packages: []\nignorePnpmfile: false\n"],
     [join(project, ".pnpmfile.cjs"), hookSource(markers[0]!)],
     [globalHook, hookSource(markers[1]!)],
@@ -259,7 +299,14 @@ export async function runtimeProbeFixture(context: TestContext) {
     markers,
     inputs,
     environment,
-    unsafeVersion: () =>
-      runPnpm(entry, ["--ignore-pnpmfile", "--version"], project, root, environment),
+    unguardedVersion: () => runPnpm(entry, ["--version"], project, root, environment),
+    /** pnpm 12 loads hooks for project commands; this proves the poisoned settings are effective. */
+    unguardedList: () => runPnpm(entry, ["list"], project, root, environment),
+    guardedList: () =>
+      runPnpm(entry, ["list"], project, root, {
+        ...environment,
+        pnpm_config_ignore_pnpmfile: "true",
+        PNPM_CONFIG_IGNORE_PNPMFILE: "true",
+      }),
   };
 }

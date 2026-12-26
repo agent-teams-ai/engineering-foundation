@@ -35,6 +35,7 @@ import {
   observeSupportingMcp,
   qualifySupportingMcp,
 } from "./public-managed-registry-canary-mcp.mjs";
+import { COHORT_V3_RUNTIME } from "./public-managed-registry-canary-validation.ts";
 import { observeQualificationRuntime } from "./public-managed-registry-canary-runtime-policy.mts";
 import {
   assertCanonicalManagedState,
@@ -111,8 +112,8 @@ async function installConsumer(root, authority, manager, runtimeObservation) {
     authority.cohort.schemaVersion === 3 &&
     manager === "pnpm" &&
     (runtimeObservation === undefined ||
-      runtimeObservation.nodeVersion !== "26.12.1" ||
-      runtimeObservation.pnpmVersion !== "11.28.10" ||
+      runtimeObservation.nodeVersion !== COHORT_V3_RUNTIME.qualificationRuntime.nodeVersion ||
+      runtimeObservation.pnpmVersion !== COHORT_V3_RUNTIME.qualificationRuntime.pnpmVersion ||
       runtimeObservation.platform !== "linux" ||
       runtimeObservation.architecture !== "x64")
   ) {

@@ -870,6 +870,7 @@
               "roots": [
                 "packages/docs-protocol-agent-teams/src/consumer-integration/application",
                 "packages/docs-protocol-agent-teams/src/consumer-integration/application-api.ts",
+                "packages/docs-protocol-agent-teams/src/consumer-integration/domain/managed-runtime-coordinates.ts",
                 "packages/docs-protocol-agent-teams/src/consumer-integration/domain/model.ts",
                 "packages/docs-protocol-agent-teams/src/consumer-integration/generated"
               ]
@@ -905,6 +906,7 @@
             "packages/docs-protocol-agent-teams/tests/consumer-managed-state-schema.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-manifest-v2-policy.test.mjs",
             "packages/docs-protocol-agent-teams/tests/consumer-runtime-closure.test.mjs",
+            "packages/docs-protocol-agent-teams/tests/consumer-runtime-coordinates.test.ts",
             "packages/docs-protocol-agent-teams/tests/managed-runtime-attempt-close.test.mjs",
             "packages/docs-protocol-agent-teams/tests/managed-runtime-attempt.test.mjs",
             "packages/docs-protocol-agent-teams/tests/managed-runtime-custody.test.mts",

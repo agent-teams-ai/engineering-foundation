@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { lstat, realpath, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { dirname, isAbsolute, delimiter, join } from "node:path";
+import { admitsManagedNode, admitsManagedPnpm, pinnedPnpmVersion } from "../application-api.js";
 import type {
   ConsumerIntegrationDesiredStateV3,
   ManagedSuccessorProfile,
@@ -48,12 +49,15 @@ function assertRuntimeObservation(observation: unknown, major: number): void {
     observation.platform !== "linux" ||
     !("architecture" in observation) ||
     observation.architecture !== "x64" ||
-    observation.node !==
-      (major === 26 ? MANAGED_TARGET_NODE_VERSION : MANAGED_CONTROLLER_NODE_VERSION)
+    typeof observation.node !== "string" ||
+    !admitsManagedNode(
+      observation.node,
+      major === 26 ? MANAGED_TARGET_NODE_VERSION : MANAGED_CONTROLLER_NODE_VERSION,
+    )
   ) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
-      `Managed migration requires physical Node${MANAGED_CONTROLLER_NODE_VERSION} or Node${MANAGED_TARGET_NODE_VERSION} on Linux/x64.`,
+      `Managed migration requires physical Node${MANAGED_CONTROLLER_NODE_VERSION} or Node${MANAGED_TARGET_NODE_VERSION}, or a newer release of the same major, on Linux/x64.`,
     );
   }
 }
@@ -113,14 +117,16 @@ export async function managedUpgradeRuntime(
   const manager = parseJsonRecord(Buffer.from(observedManifest.bytes).toString("utf8"))[
     "packageManager"
   ];
-  const pin =
-    typeof manager === "string"
-      ? /^pnpm@(11\.([0-9]+)\.[0-9]+)(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u.exec(manager)
-      : null;
-  if (pin === null || Number(pin[2]) < 17 || (major === 26 && pin[1] !== "11.28.10")) {
+  const pin = pinnedPnpmVersion(manager);
+  if (
+    pin === undefined ||
+    !(major === 26
+      ? admitsManagedPnpm(pin)
+      : /^11\.(?:1[7-9]|[2-9][0-9]|[1-9][0-9]{2,})\./u.test(pin))
+  ) {
     throw new ConsumerIntegrationNodeError(
       "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
-      "Managed migration packageManager does not match its exact qualified pnpm coordinate.",
+      "Managed migration packageManager is not an exact pnpm pin admitted by its runtime policy.",
     );
   }
   // With project selection disabled, pnpm must not inspect the consumer's
@@ -138,7 +144,7 @@ export async function managedUpgradeRuntime(
       PNPM_CONFIG_IGNORE_PNPMFILE: "true",
       ...(offline ? { COREPACK_ENABLE_NETWORK: "0" } : {}),
     });
-    if (managerProbe.stdout.trim() !== pin[1]) {
+    if (managerProbe.stdout.trim() !== pin) {
       throw new ConsumerIntegrationNodeError(
         "DOCS_CONSUMER_UPGRADE_RUNTIME_INVALID",
         "Observed pnpm differs from the exact consumer packageManager pin.",

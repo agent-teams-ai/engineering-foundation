@@ -1,4 +1,4 @@
-import { isNode, parseDocument, visit } from "yaml";
+import { isNode, visit } from "yaml";
 import type {
   ConsumerIntegrationDesiredStateV1,
   ConsumerIntegrationDesiredStateV3,
@@ -6,6 +6,7 @@ import type {
 } from "../domain/model.js";
 import { requireRestoration, restorationJson } from "../application-api.js";
 import { assertQualifiedPnpmLockfileV1 } from "./pnpm-lockfile-validator-v1.js";
+import { pnpmLockfileDocument } from "./pnpm-lockfile-document.js";
 import { observeQualifiedPnpmLockfileV2 } from "./pnpm-lockfile-validator-v2.js";
 
 type RecordValue = Record<string, unknown>;
@@ -23,10 +24,11 @@ function record(value: unknown): RecordValue {
   return value as RecordValue;
 }
 function parse(bytes: Uint8Array) {
-  const document = parseDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes), {
-    uniqueKeys: true,
-  });
-  requireRestoration(document.errors.length === 0, "invalid lock YAML.");
+  // pnpm's own leading document follows packageManager and is not consumer-owned policy.
+  const document = pnpmLockfileDocument(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (document === undefined) {
+    throw new TypeError("invalid lock YAML.");
+  }
   const comments = [document.commentBefore, document.comment].filter(
     (value): value is string => typeof value === "string",
   );

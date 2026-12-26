@@ -97,7 +97,7 @@ owns release baselines. Do not create a second API checker or auto-accept a base
 This runnable example has two sibling directories, `sdk` and `consumer`. It is
 a pure, same-release library: the exported result type and implementation share
 one package. An independently versioned contract needs its own package instead.
-The qualification uses the repository pins: Node 26.12.1 and pnpm 11.28.10.
+The qualification uses the repository pins: Node 26.15.1 and pnpm 11.28.10.
 
 Save this as `sdk/package.json`:
 

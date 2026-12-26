@@ -20,8 +20,8 @@ import type { ManagedSuccessorProfile } from "../dist/consumer-integration/domai
 import type { PackedManagedRuntimePolicy } from "../dist/consumer-integration/application/policies/qualified-docs-cohort-v3.js";
 
 type Node26RuntimeFixture = {
-  readonly nodeVersion: "26.12.1";
-  readonly pnpmVersion: "11.28.10";
+  readonly nodeVersion: "26.15.1";
+  readonly pnpmVersion: "12.31.0";
   readonly platform: "linux";
   readonly architecture: "x64";
 };
@@ -30,7 +30,7 @@ export type PackedRuntimePolicyFixture = Omit<
   "sourceDigest" | "pnpm" | "lanes"
 > & {
   readonly sourceDigest: `sha256:${string}`;
-  readonly pnpm: ">=11.17.0 <12";
+  readonly pnpm: ">=11.17.0 <13";
   readonly lanes: {
     readonly "node-24-production-default": {
       readonly node: ">=24.22.3 <25";
@@ -43,7 +43,7 @@ export type PackedRuntimePolicyFixture = Omit<
       readonly default: false;
     };
     readonly "node-26-managed-qualified": {
-      readonly node: ">=26.12.1 <27";
+      readonly node: ">=26.15.1 <27";
       readonly qualificationRuntime: Node26RuntimeFixture;
       readonly default: true;
     };
@@ -62,12 +62,12 @@ type CohortFixture = Omit<
   > & {
     readonly policy: {
       readonly id: "agent-teams.docs-protocol-current-policy";
-      readonly version: "3.3.0";
+      readonly version: string;
       readonly digest: `sha256:${string}`;
     };
     readonly selectedLane: "node-26-managed-qualified";
-    readonly node: ">=26.12.1 <27";
-    readonly pnpm: ">=11.17.0 <12";
+    readonly node: ">=26.15.1 <27";
+    readonly pnpm: ">=11.17.0 <13";
     readonly qualificationRuntime: Node26RuntimeFixture;
   };
 };
@@ -150,9 +150,9 @@ const lockfileBytes = Buffer.from(stringify(lockfile));
 const sourceDigest = digest("f");
 export const policy: PackedRuntimePolicyFixture = {
   policyId: "agent-teams.docs-protocol-current-policy",
-  policyVersion: "3.3.0",
+  policyVersion: "3.4.0",
   sourceDigest,
-  pnpm: ">=11.17.0 <12",
+  pnpm: ">=11.17.0 <13",
   lanes: {
     "node-24-production-default": {
       node: ">=24.22.3 <25",
@@ -165,10 +165,10 @@ export const policy: PackedRuntimePolicyFixture = {
       default: false,
     },
     "node-26-managed-qualified": {
-      node: ">=26.12.1 <27",
+      node: ">=26.15.1 <27",
       qualificationRuntime: {
-        nodeVersion: "26.12.1",
-        pnpmVersion: "11.28.10",
+        nodeVersion: "26.15.1",
+        pnpmVersion: "12.31.0",
         platform: "linux",
         architecture: "x64",
       },
@@ -283,8 +283,8 @@ export const createRequestFixture = (
 };
 export const request = createRequestFixture(policy);
 export const exactRuntime: DocsProtocolQualificationRuntimeObservation = {
-  nodeVersion: "26.12.1",
-  pnpmVersion: "11.28.10",
+  nodeVersion: "26.15.1",
+  pnpmVersion: "12.31.0",
   platform: "linux",
   architecture: "x64",
 };

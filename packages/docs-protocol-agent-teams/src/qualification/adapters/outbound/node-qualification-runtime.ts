@@ -8,14 +8,17 @@ import type {
 const SEMVER =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
 
-function isQualifiedNodeRuntime(): boolean {
+/** Only this lane needs a pnpm observation; the use case compares the exact release. */
+function isNode26QualificationHost(): boolean {
   return (
-    process.versions.node === "26.12.1" && process.platform === "linux" && process.arch === "x64"
+    process.versions.node.startsWith("26.") &&
+    process.platform === "linux" &&
+    process.arch === "x64"
   );
 }
 
 function observeResolvedPnpmVersion(): string | undefined {
-  if (!isQualifiedNodeRuntime()) {
+  if (!isNode26QualificationHost()) {
     return undefined;
   }
   // Observe the executable without claiming package-manager authority over cwd.

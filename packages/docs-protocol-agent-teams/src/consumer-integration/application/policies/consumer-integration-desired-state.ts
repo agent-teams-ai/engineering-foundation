@@ -5,6 +5,7 @@ import type {
   QualifiedDocsCohortBindingV1,
   QualifiedDocsCohortBindingV2,
 } from "../../domain/model.js";
+import { CURRENT_MANAGED_RUNTIME } from "../../domain/managed-runtime-coordinates.js";
 import { QUALIFIED_DOCS_COHORT_V2_PACKAGES } from "./qualified-docs-cohort-v2.js";
 
 const COHORT_ID = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/u;
@@ -233,7 +234,7 @@ function hasValidCohort3Policy(value: unknown): boolean {
   return (
     hasExactKeys(value, ["id", "version", "digest"]) &&
     value["id"] === "agent-teams.docs-protocol-current-policy" &&
-    value["version"] === "3.3.0" &&
+    value["version"] === CURRENT_MANAGED_RUNTIME.policyVersion &&
     matches(value["digest"], NONZERO_SHA256)
   );
 }
@@ -274,8 +275,8 @@ function hasValidCohort3Runtime(value: unknown): boolean {
     value["node"] ===
       (value["selectedLane"] === "node-24-production-default"
         ? ">=24.22.3 <25"
-        : ">=26.12.1 <27") &&
-    value["pnpm"] === ">=11.17.0 <12"
+        : CURRENT_MANAGED_RUNTIME.node) &&
+    value["pnpm"] === CURRENT_MANAGED_RUNTIME.pnpm
   );
 }
 

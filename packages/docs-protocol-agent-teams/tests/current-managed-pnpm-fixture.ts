@@ -15,7 +15,7 @@ import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 export const isCurrentManagedTestRuntime =
-  process.versions.node === "26.12.1" && process.platform === "linux" && process.arch === "x64";
+  process.versions.node === "26.15.1" && process.platform === "linux" && process.arch === "x64";
 
 type PnpmFixture = {
   readonly root: string;
@@ -43,10 +43,13 @@ async function selectedPnpmEntry(current: boolean): Promise<string> {
   assert.ok(typeof manifest === "object" && manifest !== null);
   assert.ok("name" in manifest && "version" in manifest && "bin" in manifest);
   assert.equal(manifest.name, "pnpm");
-  assert.equal(manifest.version, current ? "11.28.10" : "11.20.0");
+  assert.equal(manifest.version, current ? "12.31.0" : "11.20.0");
   assert.ok(typeof manifest.bin === "object" && manifest.bin !== null && "pnpm" in manifest.bin);
-  assert.equal(manifest.bin.pnpm, "bin/pnpm.mjs");
-  const entry = join(canonicalRoot, "bin", "pnpm.mjs");
+  assert.equal(manifest.bin.pnpm, current ? "pnpm" : "bin/pnpm.mjs");
+  // pnpm 12 ships a native program; its JavaScript entry is for Corepack and is not executable.
+  const entry = current
+    ? join(canonicalRoot, "pnpm-native")
+    : join(canonicalRoot, "bin", "pnpm.mjs");
   assert.equal((await lstat(entry)).isFile(), true);
   assert.equal(await realpath(entry), entry);
   return entry;
@@ -55,7 +58,7 @@ async function selectedPnpmEntry(current: boolean): Promise<string> {
 export async function createManagedPnpmFixture(
   t: TestContext,
   name: string,
-  packageManager: "bun@1.4.3" | "pnpm@11.28.10",
+  packageManager: "bun@1.4.3" | "pnpm@12.31.0",
   current = true,
 ): Promise<PnpmFixture> {
   const root = await mkdtemp(join(tmpdir(), `${name}-`));

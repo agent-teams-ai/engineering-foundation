@@ -63,6 +63,7 @@ export async function assertManagedRestorationEffects(input: {
     },
     manifest: original("package.json"),
     profile: original(INTEGRATION_PROFILE_PATH),
+    nodeVersion: original(".node-version"),
     ...(workspace === undefined ? {} : { workspace }),
   });
   const desired = parseJsonRecord(Buffer.from(projected.profile).toString("utf8"));

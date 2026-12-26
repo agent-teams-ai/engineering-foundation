@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  CURRENT_MANAGED_RUNTIME,
   QUALIFIED_DOCS_COHORT_V2_PACKAGES,
   type PackedManagedRuntimePolicy,
   type UnselectedCohortV3,
@@ -23,6 +24,7 @@ import type {
 } from "../model/v3-contract.js";
 
 const NONZERO_SHA256 = /^sha256:(?!0{64}$)[0-9a-f]{64}$/u;
+const QUALIFICATION = CURRENT_MANAGED_RUNTIME.qualification;
 const MAXIMUM_LOCKFILE_BYTES = 32 * 1024 * 1024;
 
 type IntrinsicGetter = (receiver: object) => unknown;
@@ -324,8 +326,8 @@ function freezeObservedQualificationRuntime(
 ) {
   const observedPnpmVersion = observedRuntime.pnpmVersion;
   if (
-    observedRuntime.nodeVersion !== "26.12.1" ||
-    observedPnpmVersion !== "11.28.10" ||
+    observedRuntime.nodeVersion !== QUALIFICATION.nodeVersion ||
+    observedPnpmVersion !== QUALIFICATION.pnpmVersion ||
     observedRuntime.platform !== "linux" ||
     observedRuntime.architecture !== "x64"
   ) {
@@ -372,10 +374,10 @@ function qualifyCohortV3(
   const expectedRuntime = cohort.runtime;
   if (
     expectedRuntime.selectedLane !== "node-26-managed-qualified" ||
-    expectedRuntime.node !== ">=26.12.1 <27" ||
-    expectedRuntime.pnpm !== ">=11.17.0 <12" ||
-    expectedRuntime.qualificationRuntime.nodeVersion !== "26.12.1" ||
-    expectedRuntime.qualificationRuntime.pnpmVersion !== "11.28.10" ||
+    expectedRuntime.node !== CURRENT_MANAGED_RUNTIME.node ||
+    expectedRuntime.pnpm !== CURRENT_MANAGED_RUNTIME.pnpm ||
+    expectedRuntime.qualificationRuntime.nodeVersion !== QUALIFICATION.nodeVersion ||
+    expectedRuntime.qualificationRuntime.pnpmVersion !== QUALIFICATION.pnpmVersion ||
     expectedRuntime.qualificationRuntime.platform !== "linux" ||
     expectedRuntime.qualificationRuntime.architecture !== "x64"
   ) {

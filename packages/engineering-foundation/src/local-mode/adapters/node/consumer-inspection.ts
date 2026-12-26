@@ -1,6 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { parseAllDocuments } from "yaml";
 import {
   inspectBunRegistryProvenance,
   readBoundedConsumerManifest,
@@ -10,6 +10,8 @@ import {
   inspectConsumerManifest,
   inspectLockfile,
   isSupportedPnpmManager,
+  packageManagerDocumentVersion,
+  supportsLocalMutation,
 } from "../../application/consumer-policy.js";
 import type {
   ConsumerPolicyInspection,
@@ -45,14 +47,22 @@ export async function inspectFoundationDevOnly(
   return inspectConsumerManifest(consumerRoot, manifest, issues);
 }
 
-function readLockfileObject(source: string): Record<string, unknown> {
-  const document = parseDocument(source, {
-    uniqueKeys: true,
-  });
-  if (document.errors.length > 0) {
-    throw new Error(document.errors.map((error) => error.message).join("; "));
+/** A leading document is admitted only for the root lock and only for the selected manager. */
+function readLockfileObject(source: string, packageManager?: string): Record<string, unknown> {
+  const documents = [...parseAllDocuments(source, { uniqueKeys: true })];
+  const errors = documents.flatMap((document) => document.errors);
+  if (errors.length > 0) {
+    throw new Error(errors.map((error) => error.message).join("; "));
   }
-  const value = document.toJS({ maxAliasCount: 0 }) as unknown;
+  const values = documents.map((document) => document.toJS({ maxAliasCount: 0 }) as unknown);
+  const recorded = values.length === 2 ? packageManagerDocumentVersion(values[0]) : undefined;
+  if (
+    values.length > 2 ||
+    (values.length === 2 && (recorded === undefined || packageManager !== `pnpm@${recorded}`))
+  ) {
+    throw new Error("pnpm-lock.yaml contains an unsupported additional document.");
+  }
+  const value = values.at(-1);
   if (!isRecord(value)) {
     throw new Error("pnpm-lock.yaml must contain an object.");
   }
@@ -84,7 +94,7 @@ export async function inspectFoundationRegistryProvenance(
   const lockfilePath = join(consumerRoot, "pnpm-lock.yaml");
   let lockfile: Record<string, unknown>;
   try {
-    lockfile = readLockfileObject(await readFile(lockfilePath, "utf8"));
+    lockfile = readLockfileObject(await readFile(lockfilePath, "utf8"), consumer.packageManager);
   } catch {
     return {
       issues: ["Consumer pnpm-lock.yaml cannot be parsed safely."],
@@ -143,7 +153,7 @@ export async function inspectCanonicalConsumerDevOnly(
 /** Concrete Node mutation boundary; abstract lifecycle ports remain manager-neutral. */
 export async function assertNodeLocalMutationSupported(consumerPath: string): Promise<void> {
   const consumer = await inspectCanonicalConsumerDevOnly(consumerPath);
-  if (consumer.packageManager === undefined || !isSupportedPnpmManager(consumer.packageManager)) {
+  if (consumer.packageManager === undefined || !supportsLocalMutation(consumer.packageManager)) {
     throw bunLocalMutationUnsupported();
   }
 }

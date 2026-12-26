@@ -78,10 +78,12 @@ async function readUpgradeFiles(stagedRoot: string) {
     MAXIMUM_WORKSPACE_BYTES,
     false,
   );
+  const nodeVersion = await readStableConsumerFile(stagedRoot, ".node-version", 128, false);
   const fileInput = {
     profile: profile.bytes,
     manifest: manifest.bytes,
     ...(workspace.state === "file" ? { workspace: workspace.bytes } : {}),
+    ...(nodeVersion.state === "file" ? { nodeVersion: nodeVersion.bytes } : {}),
   };
   return fileInput;
 }

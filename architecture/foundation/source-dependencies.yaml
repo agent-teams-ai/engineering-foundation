@@ -457,6 +457,7 @@ boundaries:
     roots:
       - packages/docs-protocol-agent-teams/src/consumer-integration/application
       - packages/docs-protocol-agent-teams/src/consumer-integration/application-api.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/domain/managed-runtime-coordinates.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/domain/model.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/generated
     allow:
@@ -474,6 +475,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/application/ports/consumer-upgrade.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/application/use-cases/plan-consumer-integration.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/application/use-cases/upgrade-consumer-integration.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/domain/managed-runtime-coordinates.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/domain/model.ts
   - id: docs-protocol-agent-teams.adapters
     roots:
@@ -530,6 +532,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/cohort-authority-fetch.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/node-managed-runtime.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/package-consumer-asset-catalog.ts
+      - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-document.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-policy-v1.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-validator-v1.ts
       - packages/docs-protocol-agent-teams/src/consumer-integration/adapters/pnpm-lockfile-validator-v2.ts
@@ -760,6 +763,7 @@ boundaries:
       - packages/docs-protocol-agent-teams/tests/consumer-managed-state-schema.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-manifest-v2-policy.test.mjs
       - packages/docs-protocol-agent-teams/tests/consumer-runtime-closure.test.mjs
+      - packages/docs-protocol-agent-teams/tests/consumer-runtime-coordinates.test.ts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-fixtures.mjs
       - packages/docs-protocol-agent-teams/tests/managed-runtime-fixtures.d.mts
       - packages/docs-protocol-agent-teams/tests/managed-runtime-attempt-close.test.mjs
@@ -4194,7 +4198,6 @@ boundaries:
       - packages/engineering-foundation/tests/repository-mutation-public-api.test.mjs
       - packages/engineering-foundation/tests/docs-protocol-public-api.test.mjs
       - packages/engineering-foundation/tests/managed-public-api.test.mjs
-      - packages/engineering-foundation/tests/managed-runtime-signature-fixture.ts
     allow:
       boundaries:
         - capability.public-api-compatibility.adapters

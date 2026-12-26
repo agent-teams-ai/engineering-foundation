@@ -5,6 +5,7 @@ import {
   sha256Bytes,
 } from "@agent-teams/repository-mutation";
 import {
+  admitsManagedNode,
   assertConsumerIntegrationDesiredStateV3,
   assertManagedSuccessorProfileV4,
   assertQualifiedDocsCohortBindingV2,
@@ -62,8 +63,8 @@ export function assertManagedGenerations(source: unknown, target: unknown, rever
 
 export function assertManagedControllerRuntime(): void {
   requireRestoration(
-    process.versions.node === MANAGED_CONTROLLER_NODE_VERSION,
-    `externally retained controller requires actual Node${MANAGED_CONTROLLER_NODE_VERSION}; no engine fallback.`,
+    admitsManagedNode(process.versions.node, MANAGED_CONTROLLER_NODE_VERSION),
+    `externally retained controller requires actual Node${MANAGED_CONTROLLER_NODE_VERSION} or a newer Node 24 release; no engine fallback.`,
   );
 }
 

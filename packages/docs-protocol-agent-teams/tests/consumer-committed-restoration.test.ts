@@ -45,7 +45,7 @@ async function published(t: TestContext, sourceNodePin: RetainedSourceNodePin) {
   await assertRetainedImages(f, true);
   assert.equal(
     result.receipt.operations.some(({ path }) => path === ".node-version"),
-    sourceNodePin !== "26.12.1\n",
+    sourceNodePin !== "26.15.1\n",
   );
   return { ...f, prepared, sourceRevision };
 }
@@ -239,7 +239,7 @@ scenario(
     assert.equal(result.receipt?.outcome, "applied");
     assert.equal(
       result.receipt?.operations.some(({ path }) => path === ".node-version"),
-      f.sourceNodePin !== "26.12.1\n",
+      f.sourceNodePin !== "26.15.1\n",
     );
     await assertBytes(current, f.originals);
     await assertBytes(f.root, untouched);
@@ -299,7 +299,7 @@ scenario(
     commit(f.root, "test: foreign managed postimage");
     await assert.rejects(
       restoreCommittedManagedConsumer(options(f), ports),
-      f.sourceNodePin === "26.12.1\n"
+      f.sourceNodePin === "26.15.1\n"
         ? { code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED" }
         : /committed managed postimage changed|committed target runtime pin or mode differs/u,
     );
@@ -312,7 +312,7 @@ scenario(
     assert.equal((await lstat(pin)).mode & 0o777, 0o755);
     await assert.rejects(
       restoreCommittedManagedConsumer(options(f), ports),
-      f.sourceNodePin === "26.12.1\n"
+      f.sourceNodePin === "26.15.1\n"
         ? { code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED" }
         : /committed managed postimage changed|committed target runtime pin or mode differs/u,
     );
@@ -327,7 +327,7 @@ scenario(
     );
     await assert.rejects(
       restoreCommittedManagedConsumer(options(f), ports),
-      f.sourceNodePin === "26.12.1\n"
+      f.sourceNodePin === "26.15.1\n"
         ? { code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED" }
         : /committed target runtime pin or mode differs/u,
     );

@@ -9,7 +9,11 @@ import {
   assertCohortEventChainV2,
 } from "./cohort-v2-authority-validator.js";
 import { ConsumerIntegrationNodeError } from "./consumer-integration-node-error.js";
-import type { ConsumerIntegrationDesiredStateV1, UnselectedCohortV3 } from "../application-api.js";
+import {
+  CURRENT_MANAGED_RUNTIME,
+  type ConsumerIntegrationDesiredStateV1,
+  type UnselectedCohortV3,
+} from "../application-api.js";
 
 const GIT_SHA = /^(?!0{40}$)[0-9a-f]{40}$/u;
 const SHA256 = /^sha256:(?!0{64}$)[0-9a-f]{64}$/u;
@@ -163,7 +167,7 @@ function validateCohortV3Source(
   if (
     !hasExactKeys(policy, ["id", "version", "digest"]) ||
     policy["id"] !== "agent-teams.docs-protocol-current-policy" ||
-    policy["version"] !== "3.3.0"
+    policy["version"] !== CURRENT_MANAGED_RUNTIME.policyVersion
   ) {
     invalid("Qualification Cohort v3 policy identity is invalid.");
   }
@@ -355,7 +359,7 @@ export function projectCohortV3Binding(
     runtime: {
       policy: {
         id: "agent-teams.docs-protocol-current-policy",
-        version: "3.3.0",
+        version: CURRENT_MANAGED_RUNTIME.policyVersion,
         digest: policy["digest"] as string,
       },
       selectedLane: "node-26-managed-qualified",

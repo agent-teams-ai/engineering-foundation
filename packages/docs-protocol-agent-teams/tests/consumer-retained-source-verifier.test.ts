@@ -24,7 +24,7 @@ import {
 type Fixture = Awaited<ReturnType<typeof retainedFixture>>;
 
 function sourceScenario(name: string, run: (fixture: Fixture) => Promise<void>): void {
-  for (const sourceNodePin of ["26.11.1\n", "26.12.1\n"] as const) {
+  for (const sourceNodePin of ["26.11.1\n", "26.15.1\n"] as const) {
     const identity = `${name} [preserved host Node${sourceNodePin.trim()}]`;
     void test(
       process.platform === "win32" ? `${identity} [Windows runtime refusal]` : identity,
@@ -132,17 +132,18 @@ sourceScenario(
     for (const bytes of [
       "26.11.1",
       "26.11.1\r\n",
-      "26.11.2\n",
-      "26.12.1",
-      "26.12.1\r\n",
-      "26.12.2\n",
+      "26.11.0\n",
+      "26.15.1",
+      "26.15.1\r\n",
+      "26.15.1-rc.1\n",
+      "27.0.0\n",
       "25.9.0\n",
       "24.17.0\n",
     ]) {
       await writeFile(pin, bytes);
       await assert.rejects(read(), { code: "DOCS_CONSUMER_NODE_VERSION_GATE_INVALID" });
     }
-    const otherQualifiedPin = fixture.sourceNodePin === "26.11.1\n" ? "26.12.1\n" : "26.11.1\n";
+    const otherQualifiedPin = fixture.sourceNodePin === "26.11.1\n" ? "26.15.1\n" : "26.11.1\n";
     await writeFile(pin, otherQualifiedPin);
     await assert.rejects(read(), { code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED" });
     await writeFile(pin, fixture.sourceNodePin);
@@ -188,7 +189,7 @@ test(
     assert.equal(process.versions.node, "24.22.3");
     const pin = join(fixture.root, ".node-version");
     assert.equal(git(fixture.root, "show", "HEAD:.node-version"), "24.21.0");
-    for (const sourceNodePin of ["26.11.1\n", "26.12.1\n"] as const) {
+    for (const sourceNodePin of ["26.11.1\n", "26.15.1\n"] as const) {
       await writeFile(pin, sourceNodePin);
       await assert.rejects(
         nodeManagedGeneration2SourceInputReader.read({ consumerRoot: fixture.root }),
@@ -201,7 +202,7 @@ test(
   },
 );
 
-for (const sourceNodePin of ["26.11.1\n", "26.12.1\n"] as const) {
+for (const sourceNodePin of ["26.11.1\n", "26.15.1\n"] as const) {
   test(`preserved source restoration requires its verifier before environment resolution or installation [Node${sourceNodePin.trim()}]`, async (context: TestContext) => {
     const fixture = await retainedFixture(context, sourceNodePin);
     let environmentReads = 0;
@@ -233,7 +234,7 @@ sourceScenario(
   async (fixture) => {
     const sourceRevision = git(fixture.root, "rev-parse", "HEAD");
     const pin = join(fixture.root, ".node-version");
-    const otherPin = fixture.sourceNodePin === "26.11.1\n" ? "26.12.1\n" : "26.11.1\n";
+    const otherPin = fixture.sourceNodePin === "26.11.1\n" ? "26.15.1\n" : "26.11.1\n";
     await writeFile(pin, otherPin);
     git(fixture.root, "add", ".node-version");
     git(fixture.root, "commit", "-qm", "test: commit distinct target pin");
@@ -339,7 +340,7 @@ scenario(
   "retained preparation keeps exact pin ownership and rejects a forged no-op pin write",
   async (_t, f) => {
     const writesPin = f.plan.operations.some(({ path }) => path === ".node-version");
-    assert.equal(writesPin, f.sourceNodePin !== "26.12.1\n");
+    assert.equal(writesPin, f.sourceNodePin !== "26.15.1\n");
     if (!writesPin) {
       const noop = compileKnownFileTransactionPlan({
         operations: [
@@ -415,7 +416,7 @@ scenario(
           prepare: true,
           restorationProofPath: f.options.proofPath,
         }),
-        f.sourceNodePin === "26.12.1\n"
+        f.sourceNodePin === "26.15.1\n"
           ? { code: "DOCS_CONSUMER_UPGRADE_SOURCE_CHANGED" }
           : /current bytes or mode differ/u,
       );

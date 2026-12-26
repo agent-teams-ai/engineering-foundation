@@ -78,7 +78,110 @@ function inspectDependencyOverrides(
 }
 
 export function isSupportedPnpmManager(value: string): boolean {
-  return /^pnpm@11\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(value);
+  return /^pnpm@1[12]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(value);
+}
+
+/** Local attach and detach mutate the installation and are qualified with pnpm 11 only. */
+export function supportsLocalMutation(value: string): boolean {
+  return isSupportedPnpmManager(value) && value.startsWith("pnpm@11.");
+}
+
+function mapping(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function onlyKeys(value: Record<string, unknown> | undefined, allowed: readonly string[]): boolean {
+  return value !== undefined && Object.keys(value).every((key) => allowed.includes(key));
+}
+
+const MANAGER_VERSION = /^(?:1[2-9]|[2-9][0-9])\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
+const MANAGER_EXECUTABLE = /^@pnpm\/exe\.[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const SHA512_INTEGRITY = /^sha512-[A-Za-z0-9+/]{86}==$/u;
+const MANAGER_PACKAGE_FIELDS = ["resolution", "cpu", "os", "libc", "engines", "hasBin"];
+
+function isRegistryArtifact(value: unknown): boolean {
+  const artifact = mapping(value);
+  const resolution = mapping(artifact?.["resolution"]);
+  return (
+    onlyKeys(artifact, MANAGER_PACKAGE_FIELDS) &&
+    onlyKeys(resolution, ["integrity"]) &&
+    typeof resolution?.["integrity"] === "string" &&
+    SHA512_INTEGRITY.test(resolution["integrity"])
+  );
+}
+
+function isManagerLocator(locator: string, version: string): boolean {
+  const suffix = `@${version}`;
+  const name = locator.endsWith(suffix) ? locator.slice(0, -suffix.length) : "";
+  return name === "pnpm" || MANAGER_EXECUTABLE.test(name);
+}
+
+function isManagerSnapshot(locator: string, value: unknown, version: string): boolean {
+  const snapshot = mapping(value);
+  if (locator !== `pnpm@${version}`) {
+    return (
+      onlyKeys(snapshot, ["optional"]) && typeof (snapshot?.["optional"] ?? true) === "boolean"
+    );
+  }
+  const executables = mapping(snapshot?.["optionalDependencies"] ?? {});
+  return (
+    onlyKeys(snapshot, ["optionalDependencies"]) &&
+    executables !== undefined &&
+    Object.entries(executables).every(
+      ([name, resolved]) => MANAGER_EXECUTABLE.test(name) && resolved === version,
+    )
+  );
+}
+
+/** Returns the exact pnpm release when the importer declares pnpm and nothing else. */
+function selectedManagerVersion(
+  importers: Record<string, unknown> | undefined,
+): string | undefined {
+  const root = mapping(importers?.["."]);
+  const managers = mapping(root?.["packageManagerDependencies"]);
+  const manager = mapping(managers?.["pnpm"]);
+  const version = manager?.["version"];
+  const closed =
+    onlyKeys(importers, ["."]) &&
+    onlyKeys(root, ["configDependencies", "packageManagerDependencies"]) &&
+    onlyKeys(mapping(root?.["configDependencies"] ?? {}), []) &&
+    onlyKeys(managers, ["pnpm"]) &&
+    onlyKeys(manager, ["specifier", "version"]) &&
+    manager?.["specifier"] === version;
+  return closed && typeof version === "string" && MANAGER_VERSION.test(version)
+    ? version
+    : undefined;
+}
+
+/**
+ * pnpm 12 records its own integrity in a separate leading document. It may describe one pnpm
+ * release and nothing else: every artifact must resolve from the registry by a single sha512
+ * integrity, so no tarball, directory, git or configuration dependency can hide here.
+ */
+export function packageManagerDocumentVersion(value: unknown): string | undefined {
+  const environment = mapping(value);
+  const version = selectedManagerVersion(mapping(environment?.["importers"]));
+  const packages = mapping(environment?.["packages"]);
+  const snapshots = mapping(environment?.["snapshots"]);
+  if (version === undefined || packages === undefined || snapshots === undefined) {
+    return undefined;
+  }
+  const locators = Object.keys(packages);
+  const closed =
+    onlyKeys(environment, ["lockfileVersion", "importers", "packages", "snapshots"]) &&
+    String(environment?.["lockfileVersion"]) === "9.0" &&
+    locators.includes(`pnpm@${version}`) &&
+    Object.keys(snapshots).length === locators.length &&
+    locators.every(
+      (locator) =>
+        isManagerLocator(locator, version) &&
+        isRegistryArtifact(packages[locator]) &&
+        Object.hasOwn(snapshots, locator) &&
+        isManagerSnapshot(locator, snapshots[locator], version),
+    );
+  return closed ? version : undefined;
 }
 
 function isSupportedBunManager(value: string): boolean {
@@ -100,7 +203,9 @@ export function inspectConsumerManifest(
     packageManager === undefined ||
     (!isSupportedPnpmManager(packageManager) && !isSupportedBunManager(packageManager))
   ) {
-    issues.push("Consumer packageManager must pin an exact pnpm 11 or stable Bun 1 version.");
+    issues.push(
+      "Consumer packageManager must pin an exact pnpm 11 or 12, or stable Bun 1 version.",
+    );
   }
 
   return {

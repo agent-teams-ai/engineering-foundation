@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
       - name: Install Homebrew SQLite for QMD on macOS
         if: runner.os == 'macOS'
         shell: bash

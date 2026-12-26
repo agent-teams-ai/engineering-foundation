@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@agent-teams/feature-module-standard",
-  "packageVersion": "0.4.17",
+  "packageVersion": "0.5.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -417,6 +417,20 @@
           "signature": "export type FeatureNode = Readonly<{\n    id: string;\n    name: string;\n    root: string;\n    parent?: string;\n    depth: number;\n}>;"
         },
         {
+          "canonicalReference": "@agent-teams/feature-module-standard!FeatureProfile:type",
+          "kind": "TypeAlias",
+          "parentReference": "@agent-teams/feature-module-standard!",
+          "parentKind": "EntryPoint",
+          "signature": "export type FeatureProfile = Readonly<{\n    modules: readonly FeatureProfileModule[];\n}>;"
+        },
+        {
+          "canonicalReference": "@agent-teams/feature-module-standard!FeatureProfileModule:type",
+          "kind": "TypeAlias",
+          "parentReference": "@agent-teams/feature-module-standard!",
+          "parentKind": "EntryPoint",
+          "signature": "export type FeatureProfileModule = Readonly<{\n    id: string;\n    root: string;\n    sourceRoot: string;\n    testRoots: readonly string[];\n    config: NodeCheckConfig;\n}>;"
+        },
+        {
           "canonicalReference": "@agent-teams/feature-module-standard!GraphEdge:type",
           "kind": "TypeAlias",
           "parentReference": "@agent-teams/feature-module-standard!",
@@ -527,6 +541,13 @@
           "parentReference": "@agent-teams/feature-module-standard!",
           "parentKind": "EntryPoint",
           "signature": "export declare function formatNodeReport(report: NodeReport): string;"
+        },
+        {
+          "canonicalReference": "@agent-teams/feature-module-standard!readFeatureProfile:function(1)",
+          "kind": "Function",
+          "parentReference": "@agent-teams/feature-module-standard!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function readFeatureProfile(root: string): Promise<FeatureProfile>;"
         }
       ]
     },

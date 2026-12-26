@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "stack-toolchain",
-  "packageVersion": "0.6.0",
+  "packageVersion": "0.7.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -236,7 +236,7 @@
           "kind": "PropertySignature",
           "parentReference": "stack-toolchain!CommandInput:interface",
           "parentKind": "Interface",
-          "signature": "readonly command: \"typecheck\" | \"lint\" | \"format:check\" | \"compile\" | \"doctor\";"
+          "signature": "readonly command: \"typecheck\" | \"lint\" | \"format:check\" | \"compile\" | \"doctor\" | \"consumer:check\";"
         },
         {
           "canonicalReference": "stack-toolchain!CommandInput#compileArgs:member",
@@ -328,6 +328,76 @@
           "parentReference": "stack-toolchain!",
           "parentKind": "EntryPoint",
           "signature": "export interface CommandReport"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#entry:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly entry: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#install:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly install: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#packages:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly packages: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile#portable:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumerProfile:interface",
+          "parentKind": "Interface",
+          "signature": "readonly portable: boolean;"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumerProfile:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ConsumerProfile"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumersConfiguration#packageRoots:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumersConfiguration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly packageRoots: readonly string[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumersConfiguration#profiles:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ConsumersConfiguration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly profiles: readonly ConsumerProfile[];"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ConsumersConfiguration:interface",
+          "kind": "Interface",
+          "parentReference": "stack-toolchain!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ConsumersConfiguration"
         },
         {
           "canonicalReference": "stack-toolchain!Engine:type",
@@ -433,6 +503,13 @@
           "parentReference": "stack-toolchain!",
           "parentKind": "EntryPoint",
           "signature": "export interface LintScope"
+        },
+        {
+          "canonicalReference": "stack-toolchain!ToolchainConfiguration#consumers:member",
+          "kind": "PropertySignature",
+          "parentReference": "stack-toolchain!ToolchainConfiguration:interface",
+          "parentKind": "Interface",
+          "signature": "readonly consumers?: ConsumersConfiguration;"
         },
         {
           "canonicalReference": "stack-toolchain!ToolchainConfiguration#format:member",

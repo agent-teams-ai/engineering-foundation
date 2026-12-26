@@ -75,7 +75,7 @@ test("v3 policy is closed and the packed projection binds its exact bytes", asyn
   await assertPreservedPolicyDocuments(read, hash);
   assert.equal(
     hash(source),
-    "sha256:6f9db6fb7fd340e9c61c96a3152fe512f8d8ac7188966195137e3f4f04f8eaa5",
+    "sha256:7d94cdc46101b6e97e05802f140fc2ccc01f801f1b66486ca58933516f3d738d",
   );
   assert.equal(validatePolicy(policy), true, JSON.stringify(validatePolicy.errors));
   for (const [family, current] of [

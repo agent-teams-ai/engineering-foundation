@@ -1,4 +1,3 @@
-export { CURRENT_MANAGED_RUNTIME } from "../consumer-integration/application-api.js";
 export type {
   ManagedRestorationArchiveBindingV1,
   ManagedRestorationLockV1,

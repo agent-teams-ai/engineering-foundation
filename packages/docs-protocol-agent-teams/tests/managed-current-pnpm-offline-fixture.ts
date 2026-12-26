@@ -198,6 +198,8 @@ export async function offlineFixture(context: TestContext) {
     `--config.userconfig=${join(root, "empty.npmrc")}`,
     `--config.globalconfig=${join(root, "empty.npmrc")}`,
     "--config.manage-package-manager-versions=false",
+    // The fixture registry serves no pnpm package, so the lock omits the package manager document.
+    "--pm-on-fail=ignore",
     "--config.update-notifier=false",
     "--config.fetch-retries=0",
     "--ignore-scripts",
@@ -259,7 +261,6 @@ export async function runtimeProbeFixture(context: TestContext) {
     markers,
     inputs,
     environment,
-    unsafeVersion: () =>
-      runPnpm(entry, ["--ignore-pnpmfile", "--version"], project, root, environment),
+    unguardedVersion: () => runPnpm(entry, ["--version"], project, root, environment),
   };
 }

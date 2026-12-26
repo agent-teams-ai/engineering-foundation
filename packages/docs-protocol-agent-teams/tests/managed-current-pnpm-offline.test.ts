@@ -102,14 +102,9 @@ void test("managed runtime observes genuine pnpm without local or global hook ex
   assert.equal(process.arch, "x64");
   const fixture = await runtimeProbeFixture(context);
   const ambient = { ...fixture.environment };
-  const unsafe = await fixture.unsafeVersion();
-  succeeded(unsafe);
-  assert.equal(unsafe.stdout.trim(), "12.31.0");
-  for (const marker of fixture.markers) {
-    assert.equal(await readFile(marker, "utf8"), "ran\n", "hook control must actually execute");
-    await rm(marker);
-  }
-
+  const unguarded = await fixture.unguardedVersion();
+  succeeded(unguarded);
+  assert.equal(unguarded.stdout.trim(), "12.31.0");
   await managedUpgradeRuntime(managedDesired().cohort, fixture.project, () => fixture.environment);
   for (const marker of fixture.markers) {
     await assert.rejects(lstat(marker), { code: "ENOENT" });

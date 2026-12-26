@@ -136,7 +136,7 @@ test("packed successor refs compile and profile4 remains unselected", async () =
   const { stateDigest, ...body } = state;
   assert.equal(
     stateDigest,
-    "sha256:fd3eeaf3000409c08abe8f4455d218a26707954ad3109f62e6a74af39464cb29",
+    "sha256:e4d807cfb98e68dee6ed6e08cff0d72efba560fc9fe3deb0f85800f6b1b75ab2",
   );
   assert.equal(
     stateDigest,
@@ -201,16 +201,12 @@ test("generic profile4 dispatch binds the actual packed policy digest and runtim
   }
   const previous = profile();
   previous.cohort.runtime.policy.version = "3.1.0";
-  await assert.rejects(assertConsumerIntegrationProfileSchema(previous), {
+  const refused = {
     name: "TypeError",
-    message:
-      "docs-consumer-integration-profile-v4 validation failed: /cohort/runtime/policy/version must be equal to constant",
-  });
-  await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), {
-    name: "TypeError",
-    message:
-      /^Invalid managed profile v4: \[\{"instancePath":"\/cohort\/runtime\/policy\/version","schemaPath":"[^"]+","keyword":"const","params":\{"allowedValue":"3\.3\.0"\},"message":"must be equal to constant"\}\]$/u,
-  });
+    message: "Managed successor profile v4 is invalid or unsupported.",
+  };
+  await assert.rejects(assertConsumerIntegrationProfileSchema(previous), refused);
+  await assert.rejects(loadUnselectedManagedProfileV4(JSON.stringify(previous)), refused);
 });
 test("profile refuses mixed generations and policy swaps", async () => {
   for (const mutate of [

@@ -46,7 +46,10 @@ async function selectedPnpmEntry(current: boolean): Promise<string> {
   assert.equal(manifest.version, current ? "12.31.0" : "11.20.0");
   assert.ok(typeof manifest.bin === "object" && manifest.bin !== null && "pnpm" in manifest.bin);
   assert.equal(manifest.bin.pnpm, current ? "pnpm" : "bin/pnpm.mjs");
-  const entry = join(canonicalRoot, "bin", "pnpm.mjs");
+  // pnpm 12 ships a native program; its JavaScript entry is for Corepack and is not executable.
+  const entry = current
+    ? join(canonicalRoot, "pnpm-native")
+    : join(canonicalRoot, "bin", "pnpm.mjs");
   assert.equal((await lstat(entry)).isFile(), true);
   assert.equal(await realpath(entry), entry);
   return entry;

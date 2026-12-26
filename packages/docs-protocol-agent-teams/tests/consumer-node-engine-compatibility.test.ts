@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { projectManagedGenerationRuntime } from "../dist/consumer-integration/adapters/managed-generation-projectors.js";
 import { projectConsumerUpgradeFiles } from "../dist/consumer-integration/adapters/consumer-upgrade-file-projectors.js";
@@ -111,7 +111,11 @@ async function assertStrictManagedInstall(
   await mkdir(root);
   const environment = (): NodeJS.ProcessEnv => ({
     ...process.env,
+    // Native pnpm 12 reads the Node version from PATH, which production also pins first.
+    PATH: [dirname(runtime.node), process.env.PATH ?? ""].join(delimiter),
     pnpm_config_engine_strict: "false",
+    // Offline pnpm 12 cannot resolve its own lock document; the engine gate is under test here.
+    pnpm_config_pm_on_fail: "ignore",
     pnpm_config_store_dir: join(parent, "store"),
   });
   // Exercise the installed pnpm with this actual interpreter; no Corepack/version simulation.

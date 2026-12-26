@@ -635,7 +635,7 @@ void test("managed public test tooling rejects wrong or missing runtime policy v
     schemaVersion: number;
     toolchain: { pnpm: { version?: string } };
   };
-  for (const version of ["11.19.0", undefined]) {
+  for (const version of ["11.28", "^11.28.10", undefined]) {
     const invalid = structuredClone(policy);
     if (version === undefined) {
       delete invalid.toolchain.pnpm.version;

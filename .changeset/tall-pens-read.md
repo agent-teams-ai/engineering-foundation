@@ -28,3 +28,5 @@ Migration:
    fields.
 5. Run `agent-teams-feature-modules topology --write` and review the diff, then
    delete the local reader and topology scripts.
+
+The package now also admits pnpm 12.

@@ -122,7 +122,7 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // the repository's own ESLint configuration.
     // 11.0.28 (signed npm gitHead e41000ee9d87bbf03de746bb895e977ad4ca1376)
     // preserves the dependency, engine and export contracts of 11.0.27 and
-    // fixes dot portions, partial trailing slashes and Windows UNC matching.
+    // fixes dot portions, empty-path/root confusion and Windows UNC matching.
     assert.ok(
       [
         "11.0.10",

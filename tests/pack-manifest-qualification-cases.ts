@@ -26,7 +26,9 @@ type InstalledSyntaxCase =
   | "split-scope"
   | "source-link"
   | "reviewed-minimatch"
-  | "unreviewed-minimatch";
+  | "reviewed-minimatch-successor"
+  | "unreviewed-minimatch"
+  | "unreviewed-minimatch-successor";
 
 async function installedSyntaxFixture(
   t: TestContext,
@@ -94,14 +96,13 @@ async function installedSyntaxFixture(
   }
   await packageRoot("eslint", "10.16.0");
   await packageRoot("@eslint/config-array", "1.0.0");
-  await packageRoot(
-    "minimatch",
-    scenario === "reviewed-minimatch"
-      ? "11.0.13"
-      : scenario === "unreviewed-minimatch"
-        ? "11.0.14"
-        : "11.0.10",
-  );
+  const minimatchVersions: Partial<Record<InstalledSyntaxCase, string>> = {
+    "reviewed-minimatch": "11.0.13",
+    "reviewed-minimatch-successor": "11.0.28",
+    "unreviewed-minimatch": "11.0.14",
+    "unreviewed-minimatch-successor": "11.0.29",
+  };
+  await packageRoot("minimatch", minimatchVersions[scenario] ?? "11.0.10");
   await packageRoot("cross-spawn", "7.1.2");
   const parser = await packageRoot("eslint-parser-oxc", "0.1.1");
   const scope = await packageRoot("@typescript-eslint/scope-manager", "8.73.0");
@@ -159,8 +160,9 @@ const target = join(consumer, "copied-presets");
 if (scenario === "source-link") {
   await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /Candidate must resolve from this installation/);
   await assert.rejects(copyInstalledToolchainPresets(target), /Fixture dependency escapes installed graph/);
-} else if (scenario === "unreviewed-minimatch") {
-  await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /Unadmitted minimatch: 11\\.0\\.14/);
+} else if (scenario === "unreviewed-minimatch" || scenario === "unreviewed-minimatch-successor") {
+  const version = scenario === "unreviewed-minimatch" ? "11.0.14" : "11.0.29";
+  await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), { message: "Unadmitted minimatch: " + version });
 } else if (scenario === "split-scope") {
   await assert.rejects(verifyInstalledEslintSyntaxArtifacts(consumer, expected), /same installed scope package/);
 } else {
@@ -351,7 +353,9 @@ export function registerManifestQualificationTests(): void {
     "split-scope",
     "source-link",
     "reviewed-minimatch",
+    "reviewed-minimatch-successor",
     "unreviewed-minimatch",
+    "unreviewed-minimatch-successor",
   ] as const) {
     void test(`installed ESLint metadata retains its package graph: ${scenario}`, async (t) => {
       await qualifyInstalledSyntaxFixture(await installedSyntaxFixture(t, scenario));

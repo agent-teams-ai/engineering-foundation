@@ -120,6 +120,9 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
     // CPU denial of service advisories (GHSA-p9q2-3w37-w9wr, and for 11.0.23
     // GHSA-5prq-qm3m-j776) that need a hostile glob; these patterns come from
     // the repository's own ESLint configuration.
+    // 11.0.28 (signed npm gitHead e41000ee9d87bbf03de746bb895e977ad4ca1376)
+    // preserves the dependency, engine and export contracts of 11.0.27 and
+    // fixes dot portions, partial trailing slashes and Windows UNC matching.
     assert.ok(
       [
         "11.0.10",
@@ -131,6 +134,7 @@ async function verifyInstalledSyntaxGraph(stackManifest: string, modules: string
         "11.0.25",
         "11.0.26",
         "11.0.27",
+        "11.0.28",
       ].includes(version),
       "Unadmitted minimatch: " + version,
     );

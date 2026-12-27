@@ -1,5 +1,57 @@
 # Changelog
 
+## 0.5.0
+
+### Minor Changes
+
+- [#551](https://github.com/agent-teams-ai/engineering-foundation/pull/551) [`98bc435`](https://github.com/agent-teams-ai/engineering-foundation/commit/98bc43524249fc408b646508e6713be53630efb1) Thanks [@777genius](https://github.com/777genius)! - Add the `agent-teams-feature-modules` command (`check`, `topology --check`,
+  `topology --write`) and `readFeatureProfile` in `./node`, which own the consumer
+  profile reader that projects previously copied. Flat profile quality topologies
+  now list `applicationRoots` among `packageRoots`.
+
+  The profile is now decoded strictly by both commands: `schemaVersion` 1, at least
+  one module, no unknown fields and the digest of the installed standard.
+
+  Migration:
+
+  1. Move `publicApi`, `internalApi`, `compositionContract`, `compositionSurfaces`
+     and `testing` under `surfaces` (`public`, `internalApi`, `compositionContract`,
+     `compositionSurface`, `testing`).
+  2. Remove `featureTests`. A module whose tests have feature owners declares
+     `testFeaturesRoot`; then every file in its `testRoots` is checked. Without it
+     the module tests are not checked, and nothing asks you to say so. Checking only
+     a part of `testRoots` is no longer possible.
+  3. Run `agent-teams-feature-modules check` where the local script ran. Keep every
+     other check that script started, such as a Consumer Module Standard check, as
+     its own command.
+  4. Move other imports of the local reader to `readFeatureProfile` from `./node`.
+     It returns `{ modules: [{ id, root, sourceRoot, testRoots, config }] }`, where
+     `config.surfaces` and `config.moduleComposition` replace the former module
+     fields.
+  5. Run `agent-teams-feature-modules topology --write` and review the diff, then
+     delete the local reader and topology scripts.
+
+  The package now also admits pnpm 12.
+
+### Patch Changes
+
+- [#549](https://github.com/agent-teams-ai/engineering-foundation/pull/549) [`9d39c3e`](https://github.com/agent-teams-ai/engineering-foundation/commit/9d39c3e407507dcd7c1a96a1662f87074dadbc02) Thanks [@777genius](https://github.com/777genius)! - Support Node 26.15.1 and pnpm 12.
+
+  Managed runtime policy 3.4.0 qualifies on Node 26.15.1 and pnpm 12.31.0.
+  Consumers may now pin any newer stable Node 26 release and any exact pnpm
+  within `>=11.28.10 <13`, so a patch release no longer needs a new Cohort. Check
+  and plan also run on macOS and Windows.
+
+  The registry and development-only checks accept pnpm 12 and its separate
+  package manager document in `pnpm-lock.yaml`. Local attach and detach still
+  need pnpm 11.
+
+  Migration: a managed consumer needs a Cohort qualified with policy 3.4. Move to
+  that Cohort, then set `.node-version` to 26.15.1 or newer and choose the pnpm
+  version. pnpm 12 needs Corepack 0.34.5 or newer. Published policy and runtime types are now `string` instead of one
+  literal version. Code that relied on the literal should compare with the packed
+  runtime policy.
+
 ## 0.4.17
 
 ### Patch Changes

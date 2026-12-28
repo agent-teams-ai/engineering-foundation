@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 import { STANDARD } from "../../../packages/feature-module-standard/dist/index.js";
 import {
   checkFeatureModuleOnDisk,
+  checkConsumerFeatureProfile,
   readFeatureProfile,
 } from "../../../packages/feature-module-standard/dist/node.js";
+import { projectQualitySourceTopology } from "../../../packages/feature-module-standard/dist/quality-topology.js";
 
 const cli = fileURLToPath(
   new URL("../../../packages/feature-module-standard/dist/cli.js", import.meta.url),
@@ -69,6 +71,12 @@ async function fixture(t: TestContext) {
     assert.ok(selected);
     return selected;
   };
+  const consumerCheck = async () => {
+    await save();
+    const [selected] = (await checkConsumerFeatureProfile(root)).modules;
+    assert.ok(selected);
+    return selected;
+  };
   await write(
     orderApi,
     'import { amount } from "../../billing/application/api.ts";\nexport const read = () => amount;\n',
@@ -88,6 +96,7 @@ async function fixture(t: TestContext) {
     write,
     save,
     read,
+    consumerCheck,
     check: async () => checkFeatureModuleOnDisk((await read()).config),
   };
 }
@@ -190,4 +199,112 @@ await test("the command checks the fixed profile and keeps its topology current"
   await f.save();
   assert.equal(run("check").status, 1);
   assert.equal(run("topology").status, 2);
+});
+
+await test("selection checks exact roots, catches new entries and keeps delegated coverage incomplete", async (t) => {
+  const f = await fixture(t);
+  f.module.sourceRoot = "src/features";
+  f.module.sourceSelection = { checkedRoots: [orders, billing], delegatedRoots: [] };
+  f.module.testRoots = ["tests/features/orders"];
+  f.module.testSelection = { delegatedRoots: [] };
+  await assert.rejects(f.check(), /require checkConsumerFeatureProfile/u);
+  const selected = await f.consumerCheck();
+  assert.deepEqual(selected.coverage, {
+    status: "complete",
+    canCheck: true,
+    issues: [],
+  });
+  assert.equal(selected.structuralReport?.ok, true);
+  assert.equal(selected.structuralReport.metrics.find(({ id }) => id === "orders")?.testFiles, 1);
+
+  await f.write("src/features/other.ts", "export const unexpected = 1;\n");
+  await mkdir(join(f.root, "src/features/payout"));
+  await mkdir(join(f.root, "tests/features/payout"));
+  const { coverage } = await f.consumerCheck();
+  assert.equal(coverage.status, "incomplete");
+  assert.equal(coverage.canCheck, true);
+  assert.deepEqual(coverage.issues, [
+    { path: "src/features/other.ts", scope: "source", code: "fms.profile-root-unclassified" },
+    { path: "src/features/payout", scope: "source", code: "fms.profile-root-unclassified" },
+    { path: "tests/features/payout", scope: "test", code: "fms.profile-root-unclassified" },
+  ]);
+
+  f.module.sourceSelection = {
+    checkedRoots: [orders, billing],
+    delegatedRoots: [{ path: "src/features/payout", owner: "repository.policy" }],
+  };
+  f.module.testSelection = {
+    delegatedRoots: [{ path: "tests/features/payout", owner: "repository.policy" }],
+  };
+  f.module.useEdges = {
+    delegated: {
+      policyPath: "architecture/source.yaml",
+      capability: "architecture.source-dependencies",
+    },
+  };
+  await mkdir(join(f.root, "src/features/missing-source-owner"));
+  await assert.rejects(f.check(), /require checkConsumerFeatureProfile/u);
+  const sourcePartial = await f.consumerCheck();
+  assert.ok(
+    sourcePartial.coverage.issues.some(({ path }) => path === "src/features/missing-source-owner"),
+  );
+  await mkdir(join(f.root, "tests/features/missing-test-owner"));
+  await assert.rejects(f.check(), /require checkConsumerFeatureProfile/u);
+  const { coverage: partial } = await f.consumerCheck();
+  assert.equal(partial.status, "incomplete");
+  assert.equal(partial.canCheck, true);
+  assert.deepEqual(
+    partial.issues.map(({ code }) => code),
+    [
+      "fms.profile-root-unclassified",
+      "fms.profile-root-unclassified",
+      "fms.profile-root-owner-unverified",
+      "fms.profile-root-unclassified",
+      "fms.profile-root-owner-unverified",
+      "fms.profile-use-edges-owner-unverified",
+    ],
+  );
+
+  await f.write(
+    orderApi,
+    'import { privateAmount } from "../../billing/domain/private.ts";\nexport const read = () => privateAmount;\n',
+  );
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      cwd: f.root,
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+  const result = run("check");
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stdout, /deep-import/u);
+  assert.match(result.stderr, /fms\.profile-use-edges-owner-unverified/u);
+  await f.write("architecture/foundation/quality-source-coverage.yaml", "schemaVersion: 5\n");
+  assert.equal(run("topology", "--write").status, 2);
+  assert.throws(
+    () => projectQualitySourceTopology(f.profile, "architecture/source.yaml"),
+    /unavailable in quality topology v1/u,
+  );
+});
+
+await test("selection rejects conflicting and unsafe paths without scanning selected symlinks", async (t) => {
+  const f = await fixture(t);
+  f.module.sourceRoot = "src/features";
+  f.module.sourceSelection = {
+    checkedRoots: [orders, "src/features/../outside"],
+    delegatedRoots: [],
+  };
+  await assert.rejects(f.read(), /normalized relative path/u);
+  f.module.sourceSelection = { checkedRoots: [orders, orders], delegatedRoots: [] };
+  await assert.rejects(f.read(), /distinct direct children/u);
+  f.module.sourceSelection = { checkedRoots: [orders, billing], delegatedRoots: [] };
+  await rm(join(f.root, billing), { recursive: true });
+  await symlink(join(f.root, orders), join(f.root, billing), "dir");
+  const { coverage, structuralReport } = await f.consumerCheck();
+  assert.equal(coverage.status, "incomplete");
+  assert.equal(coverage.canCheck, false);
+  assert.equal(structuralReport, undefined);
+  assert.deepEqual(coverage.issues, [
+    { path: billing, scope: "source", code: "fms.profile-root-unavailable" },
+  ]);
 });

@@ -1,5 +1,11 @@
 export { checkFeatureModuleOnDisk } from "./features/node-runner/composition/check-feature-module-on-disk.js";
-export { readFeatureProfile } from "./features/consumer-profile/composition/read-feature-profile.js";
+export {
+  checkConsumerFeatureProfile,
+  readFeatureProfile,
+  type ConsumerFeatureProfileCheck,
+  type FeatureProfileCoverageCheck,
+  type FeatureProfileCoverageIssue,
+} from "./features/consumer-profile/composition/read-feature-profile.js";
 export type {
   FeatureProfile,
   FeatureProfileModule,

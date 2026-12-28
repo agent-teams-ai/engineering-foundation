@@ -98,6 +98,16 @@ function flat(input: Record<string, unknown>, sourcePolicyPath: string): Quality
     invalid("the accepted source-policy mapping differs from the requested policy.");
   }
   const entries = modules(input["modules"]);
+  if (
+    entries.some(
+      (entry) =>
+        entry["sourceSelection"] !== undefined ||
+        entry["testSelection"] !== undefined ||
+        (entry["useEdges"] !== undefined && !Array.isArray(entry["useEdges"])),
+    )
+  ) {
+    invalid("selected roots and delegated policies are unavailable in quality topology v1.");
+  }
   const applications = paths(input["applicationRoots"]);
   return topology({
     censusRoots: [...paths(input["productionRoots"]), ...applications],

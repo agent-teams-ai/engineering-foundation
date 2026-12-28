@@ -85,12 +85,12 @@ agent-teams-feature-modules topology --write
 ```
 
 `check` needs the optional Engineering Foundation peer. It reads the profile,
-runs the on-disk check for every module and prints one report per module.
+runs the on-disk check for every module with available roots and prints its report.
 `topology` projects the profile into
 `architecture/foundation/quality-source-topology.json` and records the hashes of
 the profile and of `architecture/foundation/quality-source-coverage.yaml`. The
 paths are fixed. Exit 1 reports a finding or a stale topology; exit 2 reports
-invalid input or tooling failure.
+incomplete coverage, invalid input or tooling failure.
 
 The profile's `standard` must name the installed `STANDARD` id, version and
 digest. Each entry of `modules` accepts only:
@@ -107,6 +107,46 @@ digest. Each entry of `modules` accepts only:
 `readFeatureProfile(root)` from the `./node` entry point returns the same
 decoding as `{ modules: { id, root, sourceRoot, testRoots, config }[] }`, where
 `config` is the `NodeCheckConfig` of the runner, for repository-owned checks.
+
+When a module uses `sourceSelection`, its `sourceRoot` is the inventory anchor.
+Set `checkedRoots` to each direct child that FMS checks. To select feature
+tests individually, set `testSelection` and list the checked children of
+`testFeaturesRoot` in `testRoots`. Each selection declares `delegatedRoots`
+as an array of `{ path, owner }` records. Every remaining entry at the anchor
+requires classification. Paths are consumer-relative.
+
+A module whose dependency rules are owned by a Foundation policy can declare
+`useEdges: { delegated: { policyPath, capability: "architecture.source-dependencies" } }`.
+The FMS structural check still runs on safe declared roots and reports its
+findings. Delegation remains incomplete in the FMS check.
+`checkConsumerFeatureProfile(root)` reports that state alongside the scoped
+structural findings. `readFeatureProfile(root)` accepts the legacy profile
+shape and rejects the coverage-aware shape. The FMS command exits 2 for incomplete
+coverage. Qualification of the owning policy uses its existing gate.
+Quality topology v1 refuses profiles with selected roots or delegated policies.
+
+### Migrate from 0.5
+
+Keep `architecture/feature-module-standard.json` and the current standard
+pin. Existing profiles with an explicit `useEdges` array need no edits.
+Consumers that opt into selections or delegation should upgrade their checker
+before updating the profile. A 0.5 checker cannot read the new profile shape;
+the current `readFeatureProfile` also rejects it before returning a config.
+
+For a coverage-aware profile, replace the composition of
+`readFeatureProfile` and `checkFeatureModuleOnDisk` with
+`checkConsumerFeatureProfile(root)`. Report each module's structural findings
+and each coverage issue. A structural report can be clean while overall
+coverage is incomplete. When any module reports `coverage.status ===
+"incomplete"`, the built-in command exits 2. Callers using the API should
+preserve the same blocking result.
+
+Before classifying a root or dependency policy as delegated, identify its
+existing owner and keep that owner's check in the repository's gate. Record
+which exact source revision and policy the owner checked. The FMS status stays
+incomplete in its own report. Repository workflows that use quality topology
+v1 should keep their supported topology profile while qualifying any
+coverage-aware authoring path.
 
 ## Quality topology projection
 

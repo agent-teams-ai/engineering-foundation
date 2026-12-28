@@ -12,7 +12,7 @@ export type ProfileRootSelection = Readonly<{
   delegatedRoots: readonly Readonly<{ path: string; owner: string }>[];
 }>;
 
-export type ProfileCoverage = Readonly<{
+type ProfileCoverage = Readonly<{
   source?: ProfileRootSelection;
   tests?: ProfileRootSelection;
   delegatedUseEdges?: Readonly<{

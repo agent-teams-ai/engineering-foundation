@@ -17,6 +17,8 @@ import {
 /** Collect declarations before observing calls: lexical shadowing includes hoisting and TDZ. */
 export class LoaderLexicalScopes {
   readonly #nodeScopes = new WeakMap<Node, LexicalScope>();
+  readonly #enumScopes = new WeakMap<LexicalScope, Map<string, LexicalScope>>();
+  readonly #namespaceScopes = new WeakSet<LexicalScope>();
   readonly #redeclared = new WeakSet<LexicalBinding>();
   readonly #program: LexicalScope = { bindings: new Map(), kind: "program" };
 
@@ -72,7 +74,19 @@ export class LoaderLexicalScopes {
   }
 
   unmodifiedBinding(name: string, at: Node): LexicalBinding | undefined {
-    const binding = this.resolve(name, this.scope(at));
+    const scope = this.scope(at);
+    // Reopened TypeScript namespaces can share exports across lexical bodies.
+    // This source scanner cannot certify import provenance inside them.
+    for (
+      let current: LexicalScope | undefined = scope;
+      current !== undefined;
+      current = current.parent
+    ) {
+      if (this.#namespaceScopes.has(current)) {
+        return undefined;
+      }
+    }
+    const binding = this.resolve(name, scope);
     return binding?.mutable === false && !this.#redeclared.has(binding) ? binding : undefined;
   }
 
@@ -197,18 +211,12 @@ export class LoaderLexicalScopes {
   }
 
   #nestedScope(node: Node, parent: LexicalScope): LexicalScope {
-    if (node.type === "TSEnumBody") {
-      const scope = this.#childScope(parent, "block");
-      for (const member of node.members) {
-        const name = propertyName(member.id, member.computed);
-        if (name !== undefined) {
-          this.#declare(scope, name);
-        }
+    if (node.type === "StaticBlock" || node.type === "TSModuleBlock") {
+      const scope = this.#childScope(parent, "function");
+      if (node.type === "TSModuleBlock") {
+        this.#namespaceScopes.add(scope);
       }
       return scope;
-    }
-    if (node.type === "StaticBlock" || node.type === "TSModuleBlock") {
-      return this.#childScope(parent, "function");
     }
     if (node.type === "ClassDeclaration" || node.type === "ClassExpression") {
       if (node.type === "ClassDeclaration" && node.id !== null) {
@@ -261,6 +269,31 @@ export class LoaderLexicalScopes {
   }
 
   #collect(node: Node, parent: LexicalScope): void {
+    if (node.type === "TSEnumDeclaration") {
+      this.#collectDeclarations(node, parent);
+      this.#nodeScopes.set(node, parent);
+      this.#collect(node.id, parent);
+      let enums = this.#enumScopes.get(parent);
+      if (enums === undefined) {
+        enums = new Map();
+        this.#enumScopes.set(parent, enums);
+      }
+      let scope = enums.get(node.id.name);
+      if (scope === undefined) {
+        scope = this.#childScope(parent, "block");
+        enums.set(node.id.name, scope);
+      }
+      // Bodies with the same enum identity can see each other's members.
+      this.#nodeScopes.set(node.body, scope);
+      for (const member of node.body.members) {
+        const name = propertyName(member.id, member.computed);
+        if (name !== undefined) {
+          this.#declare(scope, name);
+        }
+        this.#collect(member, scope);
+      }
+      return;
+    }
     if (
       node.type === "FunctionDeclaration" ||
       node.type === "FunctionExpression" ||

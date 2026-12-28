@@ -280,7 +280,7 @@ void test("computed key facts preserve uncertainty for unsupported bindings and 
   );
 });
 
-void test("computed key provenance respects enum-member bindings without hiding other imports", async (t) => {
+void test("computed key provenance respects enum-member and namespace bindings without hiding other imports", async (t) => {
   const root = await fixture(t, ["src/producer.ts", "src/consumer.ts"]);
   await writeFile(
     join(root, "src/producer.ts"),
@@ -292,6 +292,14 @@ void test("computed key provenance respects enum-member bindings without hiding 
       'import { Inventory } from "./producer.ts";',
       'export enum Shadow { Inventory = "abc", X = Object.keys({ [Inventory.length]: true }).length }',
       'export enum Visible { Other = "abc", X = Object.keys({ [Inventory.length]: true }).length }',
+      'export enum Merged { Inventory = "abc" }',
+      "export enum Merged { X = Object.keys({ [Inventory.length]: true }).length }",
+      'export enum MergedVisible { Other = "abc" }',
+      "export enum MergedVisible { X = Object.keys({ [Inventory.length]: true }).length }",
+      'export namespace Scope { export const Inventory = "abc"; }',
+      "export namespace Scope { export const val = { [Inventory.length]: true }; }",
+      'export namespace Combined { export enum E { Inventory = "abc" } }',
+      "export namespace Combined { export enum E { X = Object.keys({ [Inventory.length]: true }).length } }",
       "export const external = { [Inventory.length]: true };",
     ].join("\n"),
   );
@@ -299,6 +307,14 @@ void test("computed key provenance respects enum-member bindings without hiding 
   assert.deepEqual(result.parseFailures, []);
   assert.deepEqual(
     result.keys.map((key) => key.kind),
-    ["unresolved", "factory-argument", "factory-argument"],
+    [
+      "unresolved",
+      "factory-argument",
+      "unresolved",
+      "factory-argument",
+      "unresolved",
+      "unresolved",
+      "factory-argument",
+    ],
   );
 });

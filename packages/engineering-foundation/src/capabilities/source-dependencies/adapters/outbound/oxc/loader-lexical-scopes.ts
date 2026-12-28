@@ -197,6 +197,16 @@ export class LoaderLexicalScopes {
   }
 
   #nestedScope(node: Node, parent: LexicalScope): LexicalScope {
+    if (node.type === "TSEnumBody") {
+      const scope = this.#childScope(parent, "block");
+      for (const member of node.members) {
+        const name = propertyName(member.id, member.computed);
+        if (name !== undefined) {
+          this.#declare(scope, name);
+        }
+      }
+      return scope;
+    }
     if (node.type === "StaticBlock" || node.type === "TSModuleBlock") {
       return this.#childScope(parent, "function");
     }

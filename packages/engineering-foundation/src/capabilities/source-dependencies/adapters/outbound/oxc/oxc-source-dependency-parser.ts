@@ -23,8 +23,7 @@ import type {
 } from "../../../application/model/source-workspace.js";
 import type { SourceDependencyParser } from "../../../application/ports/source-dependency-parser.js";
 
-import { observeComputedPropertySyntax } from "./computed-property-syntax.js";
-import { LoaderBindingAnalysis } from "./loader-binding-analysis.js";
+import { LoaderBindingAnalysis, observeComputedPropertySyntax } from "./loader-binding-analysis.js";
 
 function reference(
   kind: SourceDependencyKind,

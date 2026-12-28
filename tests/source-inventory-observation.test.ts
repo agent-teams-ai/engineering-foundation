@@ -279,3 +279,26 @@ void test("computed key facts preserve uncertainty for unsupported bindings and 
     ],
   );
 });
+
+void test("computed key provenance respects enum-member bindings without hiding other imports", async (t) => {
+  const root = await fixture(t, ["src/producer.ts", "src/consumer.ts"]);
+  await writeFile(
+    join(root, "src/producer.ts"),
+    'import { define } from "@example/contracts"; export const Inventory = define()({ length: "factory-input" });',
+  );
+  await writeFile(
+    join(root, "src/consumer.ts"),
+    [
+      'import { Inventory } from "./producer.ts";',
+      'export enum Shadow { Inventory = "abc", X = Object.keys({ [Inventory.length]: true }).length }',
+      'export enum Visible { Other = "abc", X = Object.keys({ [Inventory.length]: true }).length }',
+      "export const external = { [Inventory.length]: true };",
+    ].join("\n"),
+  );
+  const result = await observeComputedPropertyKeys({ consumerRoot: root, roots: ["src"] });
+  assert.deepEqual(result.parseFailures, []);
+  assert.deepEqual(
+    result.keys.map((key) => key.kind),
+    ["unresolved", "factory-argument", "factory-argument"],
+  );
+});

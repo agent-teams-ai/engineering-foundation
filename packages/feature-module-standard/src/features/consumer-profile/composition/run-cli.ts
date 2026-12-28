@@ -3,22 +3,31 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { formatNodeReport } from "../../node-runner/application/run-feature-module-check.js";
 import { projectQualitySourceTopology } from "../../quality-topology/application/project-quality-source-topology.js";
-import { PROFILE_PATH, readFeatureProfile } from "./read-feature-profile.js";
+import {
+  checkConsumerFeatureProfile,
+  PROFILE_PATH,
+  readFeatureProfile,
+} from "./read-feature-profile.js";
 
 const COVERAGE_PATH = "architecture/foundation/quality-source-coverage.yaml";
 const TOPOLOGY_PATH = "architecture/foundation/quality-source-topology.json";
 const USAGE = "Usage: agent-teams-feature-modules check | topology --check | topology --write\n";
 
 async function check(root: string): Promise<number> {
-  const { modules } = await readFeatureProfile(root);
-  // The runner needs the optional Foundation peer; topology projection does not.
-  const { checkFeatureModuleOnDisk } =
-    await import("../../node-runner/composition/check-feature-module-on-disk.js");
+  const { modules } = await checkConsumerFeatureProfile(root);
   let exitCode = 0;
-  for (const module of modules) {
-    const report = await checkFeatureModuleOnDisk(module.config);
-    process.stdout.write(`${module.id}: ${formatNodeReport(report)}\n`);
-    if (!report.ok) {
+  for (const { id, coverage, structuralReport } of modules) {
+    for (const issue of coverage.issues) {
+      process.stderr.write(`${id}: incomplete ${issue.code} ${issue.path}\n`);
+    }
+    if (coverage.status === "incomplete") {
+      exitCode = 2;
+    }
+    if (structuralReport === undefined) {
+      continue;
+    }
+    process.stdout.write(`${id}: ${formatNodeReport(structuralReport)}\n`);
+    if (!structuralReport.ok && exitCode === 0) {
       exitCode = 1;
     }
   }
@@ -83,7 +92,7 @@ async function dispatch(args: readonly string[], root: string): Promise<number> 
   return 2;
 }
 
-/** Exit 1 reports a finding; exit 2 reports invalid input or tooling failure. */
+/** Exit 1 reports findings; exit 2 reports incomplete coverage, invalid input or tooling failure. */
 export async function runCli(args: readonly string[]): Promise<number> {
   try {
     return await dispatch(args, process.cwd());

@@ -6,6 +6,21 @@ import type {
   UseEdge,
 } from "../../node-runner/application/run-feature-module-check.js";
 
+export type ProfileRootSelection = Readonly<{
+  anchor: string;
+  checkedRoots: readonly string[];
+  delegatedRoots: readonly Readonly<{ path: string; owner: string }>[];
+}>;
+
+export type ProfileCoverage = Readonly<{
+  source?: ProfileRootSelection;
+  tests?: ProfileRootSelection;
+  delegatedUseEdges?: Readonly<{
+    policyPath: string;
+    capability: "architecture.source-dependencies";
+  }>;
+}>;
+
 /** One production module of the consumer profile, ready for the on-disk check. */
 export type FeatureProfileModule = Readonly<{
   id: string;
@@ -15,6 +30,11 @@ export type FeatureProfileModule = Readonly<{
   config: NodeCheckConfig;
 }>;
 export type FeatureProfile = Readonly<{ modules: readonly FeatureProfileModule[] }>;
+export type DecodedFeatureProfileModule = FeatureProfileModule &
+  Readonly<{ coverage?: ProfileCoverage }>;
+export type DecodedFeatureProfile = Readonly<{
+  modules: readonly DecodedFeatureProfileModule[];
+}>;
 export type AdoptedStandard = Readonly<{ id: string; version: string; digest: string }>;
 
 function record(value: unknown, allowed?: readonly string[]): Record<string, unknown> {
@@ -125,7 +145,68 @@ function testOwnership(
   return { testRoots, testFeaturesRoot };
 }
 
-function profileModule(value: unknown, consumerRoot: string): FeatureProfileModule {
+function portablePath(value: unknown): string {
+  const path = text(value);
+  if (
+    /[\\:\0]/u.test(path) ||
+    path
+      .split("/")
+      .some((part) => part === "" || part === "." || part === ".." || /[. ]$/u.test(part))
+  ) {
+    throw new TypeError("FMS profile: expected a normalized relative path.");
+  }
+  return path;
+}
+
+function rootSelection(
+  anchorValue: string,
+  checkedValues: readonly unknown[],
+  delegatedValues: unknown,
+): ProfileRootSelection {
+  const anchor = portablePath(anchorValue);
+  const checkedRoots = checkedValues.map(portablePath);
+  const delegatedRoots = items(delegatedValues).map((value) => {
+    const item = record(value, ["path", "owner"]);
+    const owner = text(item["owner"]);
+    if (!/^[a-z][a-z0-9:.-]*$/u.test(owner)) {
+      throw new TypeError("FMS profile: invalid delegated root owner.");
+    }
+    return { path: portablePath(item["path"]), owner };
+  });
+  const declared = [...checkedRoots, ...delegatedRoots.map(({ path }) => path)];
+  if (
+    checkedRoots.length === 0 ||
+    new Set(declared).size !== declared.length ||
+    declared.some((path) => path.slice(0, path.lastIndexOf("/")) !== anchor)
+  ) {
+    throw new TypeError(
+      "FMS profile: selected roots must be distinct direct children of their anchor.",
+    );
+  }
+  return { anchor, checkedRoots, delegatedRoots };
+}
+
+function useEdgePolicy(value: unknown): {
+  readonly edges?: readonly UseEdge[];
+  readonly delegated?: ProfileCoverage["delegatedUseEdges"];
+} {
+  if (Array.isArray(value)) {
+    return { edges: value.map(useEdge) };
+  }
+  const item = record(value, ["delegated"]);
+  const delegated = record(item["delegated"], ["policyPath", "capability"]);
+  if (delegated["capability"] !== "architecture.source-dependencies") {
+    throw new TypeError("FMS profile: unsupported delegated use-edge capability.");
+  }
+  return {
+    delegated: {
+      policyPath: portablePath(delegated["policyPath"]),
+      capability: delegated["capability"],
+    },
+  };
+}
+
+function profileModule(value: unknown, consumerRoot: string): DecodedFeatureProfileModule {
   const module = record(value, [
     "id",
     "role",
@@ -141,27 +222,68 @@ function profileModule(value: unknown, consumerRoot: string): FeatureProfileModu
     "mappedFiles",
     "useEdges",
     "republications",
+    "sourceSelection",
+    "testSelection",
   ]);
   if (module["useEdges"] === undefined) {
     throw new TypeError("FMS profile: every module must declare useEdges, even when empty.");
   }
   const sourceRoot = text(module["sourceRoot"]);
   const testRoots = paths(module["testRoots"]);
+  const selectedSource =
+    module["sourceSelection"] === undefined
+      ? undefined
+      : record(module["sourceSelection"], ["checkedRoots", "delegatedRoots"]);
+  const source =
+    selectedSource === undefined
+      ? undefined
+      : rootSelection(
+          sourceRoot,
+          items(selectedSource["checkedRoots"]),
+          selectedSource["delegatedRoots"],
+        );
+  const selectedTests =
+    module["testSelection"] === undefined
+      ? undefined
+      : record(module["testSelection"], ["delegatedRoots"]);
+  const tests =
+    selectedTests === undefined
+      ? undefined
+      : rootSelection(text(module["testFeaturesRoot"]), testRoots, selectedTests["delegatedRoots"]);
+  const moduleRoot = text(module["root"]);
+  for (const selection of [source, tests]) {
+    if (
+      selection !== undefined &&
+      moduleRoot !== "." &&
+      !isWithin(selection.anchor, portablePath(moduleRoot))
+    ) {
+      throw new TypeError("FMS profile: a selection anchor must belong to its module.");
+    }
+  }
+  const { edges, delegated } = useEdgePolicy(module["useEdges"]);
+  const coverage = {
+    ...(source === undefined ? {} : { source }),
+    ...(tests === undefined ? {} : { tests }),
+    ...(delegated === undefined ? {} : { delegatedUseEdges: delegated }),
+  };
   return {
     id: text(module["id"]),
-    root: text(module["root"]),
+    root: moduleRoot,
     sourceRoot,
     testRoots,
+    ...(Object.keys(coverage).length === 0 ? {} : { coverage }),
     config: {
       consumerRoot,
-      sourceRoots: [sourceRoot],
+      sourceRoots: source?.checkedRoots ?? [sourceRoot],
       structure: structure(module),
       surfaces: surfaces(module["surfaces"]),
       mappedFiles: paths(module["mappedFiles"] ?? []),
       moduleComposition: paths(module["moduleComposition"]),
-      useEdges: items(module["useEdges"]).map(useEdge),
+      ...(edges === undefined ? {} : { useEdges: edges }),
       republications: items(module["republications"] ?? []).map(republication),
-      ...testOwnership(module, testRoots),
+      ...(tests === undefined
+        ? testOwnership(module, testRoots)
+        : { testRoots: tests.checkedRoots, testFeaturesRoot: tests.anchor }),
     },
   };
 }
@@ -171,7 +293,7 @@ export function decodeFeatureProfile(
   profile: unknown,
   consumerRoot: string,
   installed: AdoptedStandard,
-): FeatureProfile {
+): DecodedFeatureProfile {
   const input = record(profile);
   const adopted = record(input["standard"]);
   if (

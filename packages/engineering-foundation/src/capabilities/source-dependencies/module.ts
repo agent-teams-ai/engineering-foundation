@@ -22,8 +22,10 @@ import {
 import { loadStrictYamlFile } from "../../features/configuration-input/node.js";
 import { createSourceTreeReader } from "../../source-inventory/module.js";
 import {
+  observeComputedPropertyKeys as observeKeys,
   observeSourceGraph as observe,
   type ObserveSourceGraphInput,
+  type SourceComputedPropertyKeys,
   type SourceGraph,
 } from "./application/use-cases/observe-source-graph.js";
 import { readContainedRegularFile } from "../../source-inventory/node.js";
@@ -36,6 +38,8 @@ export { createSourceCensusReader } from "./adapters/outbound/node/source-census
 export { stronglyConnectedComponents } from "./application/use-cases/observe-source-graph.js";
 export type {
   ObserveSourceGraphInput,
+  SourceComputedPropertyKey,
+  SourceComputedPropertyKeys,
   SourceGraph,
   SourceGraphEdge,
   SourceGraphExport,
@@ -108,11 +112,22 @@ export function createSourceDependenciesCapability(
   });
 }
 
-/** The files under `input.roots` and their resolved import edges; no architecture vocabulary. */
-export function observeSourceGraph(input: ObserveSourceGraphInput): Promise<SourceGraph> {
-  return observe(input, {
-    parser: new OxcSourceDependencyParser(),
+function sourceGraphDependencies(computedPropertyKeys = false) {
+  return {
+    parser: new OxcSourceDependencyParser(computedPropertyKeys),
     resolver: new NodeSourceDependencyResolver(),
     sourceReader: createSourceTreeReader(),
-  });
+  };
+}
+
+/** The files under `input.roots` and their resolved import edges; no architecture vocabulary. */
+export function observeSourceGraph(input: ObserveSourceGraphInput): Promise<SourceGraph> {
+  return observe(input, sourceGraphDependencies());
+}
+
+/** Observe computed object keys and their supported literal factory input provenance without executing source. */
+export function observeComputedPropertyKeys(
+  input: ObserveSourceGraphInput,
+): Promise<SourceComputedPropertyKeys> {
+  return observeKeys(input, sourceGraphDependencies(true));
 }

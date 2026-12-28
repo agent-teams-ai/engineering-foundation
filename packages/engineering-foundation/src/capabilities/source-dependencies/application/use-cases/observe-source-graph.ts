@@ -11,6 +11,13 @@ import type { SourceDependencyParser } from "../ports/source-dependency-parser.j
 import type { SourceDependencyResolver } from "../ports/source-dependency-resolver.js";
 import { buildObservedSourceGraph } from "./build-observed-source-graph.js";
 
+import { observeKeys, type SourceComputedPropertyKeys } from "./observe-computed-property-keys.js";
+
+export type {
+  SourceComputedPropertyKey,
+  SourceComputedPropertyKeys,
+} from "./observe-computed-property-keys.js";
+
 // Public facts name their closed value sets without exposing private parser model types.
 export type SourceGraphReferenceKind =
   | "commonjs"
@@ -170,14 +177,12 @@ export interface SourceGraphDependencies {
   readonly sourceReader: SourceTreeReader;
 }
 
-/** Reads the files under `roots` and resolves their imports with the parser and resolver of `architecture.source-dependencies`. */
-export async function observeSourceGraph(
+async function collectSourceGraph(
   input: ObserveSourceGraphInput,
   dependencies: SourceGraphDependencies,
-): Promise<SourceGraph> {
+) {
   const files = await dependencies.sourceReader.read(input.consumerRoot, input.roots, input.signal);
   const { parser } = dependencies;
-  const sources = new Map(files.map((file) => [normalizeRepositoryPath(file.path), file.source]));
   const classifiedFiles: ClassifiedSourceFile[] = files.map((file) => ({
     ...file,
     path: normalizeRepositoryPath(file.path),
@@ -193,6 +198,33 @@ export async function observeSourceGraph(
     resolver: dependencies.resolver,
     ...(input.signal === undefined ? {} : { signal: input.signal }),
   });
+  return { classifiedFiles, graph };
+}
+
+/** Reads the files under `roots` and resolves their imports with the parser and resolver of `architecture.source-dependencies`. */
+export async function observeComputedPropertyKeys(
+  input: ObserveSourceGraphInput,
+  dependencies: SourceGraphDependencies,
+): Promise<SourceComputedPropertyKeys> {
+  const { classifiedFiles, graph } = await collectSourceGraph(input, dependencies);
+  const keys = observeKeys(classifiedFiles, graph.edges).toSorted(
+    (left, right) =>
+      compareBinaryStrings(left.path, right.path) ||
+      left.start - right.start ||
+      left.end - right.end,
+  );
+  return Object.freeze({
+    keys: Object.freeze(keys),
+    parseFailures: Object.freeze(graph.parseFailures.map(({ path }) => path)),
+  });
+}
+
+export async function observeSourceGraph(
+  input: ObserveSourceGraphInput,
+  dependencies: SourceGraphDependencies,
+): Promise<SourceGraph> {
+  const { classifiedFiles, graph } = await collectSourceGraph(input, dependencies);
+  const sources = new Map(classifiedFiles.map((file) => [file.path, file.source]));
   const line = (path: string, offset: number) => lineAt(sources.get(path) ?? "", offset);
   const edges: SourceGraphEdge[] = [];
   const unresolved: SourceGraphUnresolved[] = [];

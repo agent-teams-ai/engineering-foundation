@@ -1,4 +1,4 @@
-import type { CallExpression, Expression, Program } from "oxc-parser";
+import type { CallExpression, Expression, Node, Program } from "oxc-parser";
 
 import { LoaderLexicalScopes } from "./loader-lexical-scopes.js";
 import {
@@ -40,6 +40,10 @@ export class LoaderBindingAnalysis {
 
   constructor(program: Program, path: string) {
     this.#scopes = new LoaderLexicalScopes(program, path);
+  }
+
+  unmodifiedBinding(name: string, at: Node): LexicalBinding | undefined {
+    return this.#scopes.unmodifiedBinding(name, at);
   }
 
   callOrigins(call: CallExpression): readonly LoaderOrigin[] {

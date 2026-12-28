@@ -17,6 +17,7 @@ import {
 /** Collect declarations before observing calls: lexical shadowing includes hoisting and TDZ. */
 export class LoaderLexicalScopes {
   readonly #nodeScopes = new WeakMap<Node, LexicalScope>();
+  readonly #redeclared = new WeakSet<LexicalBinding>();
   readonly #program: LexicalScope = { bindings: new Map(), kind: "program" };
 
   constructor(program: Program, path: string) {
@@ -70,6 +71,11 @@ export class LoaderLexicalScopes {
     return undefined;
   }
 
+  unmodifiedBinding(name: string, at: Node): LexicalBinding | undefined {
+    const binding = this.resolve(name, this.scope(at));
+    return binding?.mutable === false && !this.#redeclared.has(binding) ? binding : undefined;
+  }
+
   #childScope(parent: LexicalScope, kind: LexicalScope["kind"]): LexicalScope {
     return { bindings: new Map(), kind, parent };
   }
@@ -77,6 +83,7 @@ export class LoaderLexicalScopes {
   #declare(scope: LexicalScope, name: string, input?: BindingInput, origin?: LoaderOrigin): void {
     const previous = scope.bindings.get(name);
     if (previous !== undefined) {
+      this.#redeclared.add(previous);
       if (input !== undefined) {
         previous.mutable = true;
         previous.inputs.push(input);

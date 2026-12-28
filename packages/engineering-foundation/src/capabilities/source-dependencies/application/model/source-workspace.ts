@@ -46,12 +46,38 @@ export interface UnsupportedSourceExport {
   readonly end: number;
 }
 
+/** A value named by one exact static import (the offset identifies its module request). */
+export interface StaticImportBinding {
+  readonly name: string;
+  readonly specifier: string;
+  readonly start: number;
+}
+
+export interface ComputedKeySyntax {
+  readonly start: number;
+  readonly end: number;
+  readonly member?: { readonly binding: StaticImportBinding; readonly field: string };
+}
+
+export interface FactoryExportSyntax {
+  readonly name: string;
+  readonly factory: StaticImportBinding;
+  readonly stringArguments: ReadonlyMap<string, string>;
+}
+
+/** Opt-in parse facts. They report declaration syntax and never evaluate factory calls. */
+export interface ComputedPropertySyntax {
+  readonly keys: readonly ComputedKeySyntax[];
+  readonly factoryExports: readonly FactoryExportSyntax[];
+}
+
 export interface ParsedSourceDependencies {
   readonly parseErrorCount: number;
   readonly references: readonly SourceDependencyReference[];
   readonly unresolved: readonly UnresolvedSourceDependency[];
   readonly runtimeExports: readonly SourceRuntimeExport[];
   readonly unsupportedExports: readonly UnsupportedSourceExport[];
+  readonly computedPropertySyntax?: ComputedPropertySyntax;
 }
 
 interface ParsedSourceFile extends SourceFileSnapshot {

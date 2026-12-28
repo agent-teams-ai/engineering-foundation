@@ -23,7 +23,7 @@ import type {
 } from "../../../application/model/source-workspace.js";
 import type { SourceDependencyParser } from "../../../application/ports/source-dependency-parser.js";
 
-import { LoaderBindingAnalysis } from "./loader-binding-analysis.js";
+import { LoaderBindingAnalysis, observeComputedPropertySyntax } from "./loader-binding-analysis.js";
 
 function reference(
   kind: SourceDependencyKind,
@@ -171,6 +171,12 @@ function observeRuntimeExports(parsed: ParseResult, path: string): ExportObserva
 }
 
 export class OxcSourceDependencyParser implements SourceDependencyParser {
+  readonly #computedPropertyKeys: boolean;
+
+  constructor(computedPropertyKeys = false) {
+    this.#computedPropertyKeys = computedPropertyKeys;
+  }
+
   parse(file: SourceFileSnapshot): ParsedSourceDependencies {
     const parsed = parseSync(file.path, file.source, { astType: "ts" });
     if (parsed.errors.length > 0) {
@@ -259,6 +265,9 @@ export class OxcSourceDependencyParser implements SourceDependencyParser {
     return {
       parseErrorCount: 0,
       ...observeRuntimeExports(parsed, file.path),
+      ...(this.#computedPropertyKeys
+        ? { computedPropertySyntax: observeComputedPropertySyntax(parsed, bindings) }
+        : {}),
       references: references.toSorted(
         (left, right) =>
           left.start - right.start ||

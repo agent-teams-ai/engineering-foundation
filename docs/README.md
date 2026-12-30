@@ -89,6 +89,8 @@ publication state; the language-neutral organization seed remains separate.
 
 ## Active bounded delivery
 
+- [Modularity checks integration](plans/modularity-checks.md): planned source graph and FMS integration, synthetic qualification and explicit consumer boundaries.
+
 - [Declarative CI workflows](reference/ci-workflow.md): shared cadence and guarded result names, with consumer-owned checks; producer release and GM/LMU adoption qualify separately.
 
 - [Docs delivery and context-link correctness](development/docs-context-link-correctness-plan.md): independently reviewed plan for a bounded public SDK link correction; implementation, qualification and npm delivery evidence tracked in PR #497.
